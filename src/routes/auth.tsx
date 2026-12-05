@@ -334,15 +334,15 @@ function AuthPage() {
         setResendCooldown(30);
         toast.success(`OTP code sent to ${res.maskedEmail}! Enter it below.`);
       } else {
-        const { error } = await supabase.auth.signInWithOtp({
-          email: otpStep.email,
-          options: { shouldCreateUser: false },
+        const { sendGuaranteedPasswordResetEmail } = await import("@/lib/broadcast-email.functions");
+        await sendGuaranteedPasswordResetEmail({
+          data: {
+            email: otpStep.email,
+            redirectTo: `${window.location.origin}/reset-password`,
+          },
         });
-        if (error) toast.error(error.message);
-        else {
-          setResendCooldown(30);
-          toast.success("OTP code sent to your email! Enter it below.");
-        }
+        setResendCooldown(30);
+        toast.success("Password reset link sent to your email! Check inbox or spam.");
       }
     } catch (err: any) {
       toast.error(err?.message || "Could not send OTP code.");

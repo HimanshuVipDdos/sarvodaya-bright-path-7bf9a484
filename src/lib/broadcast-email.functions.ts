@@ -128,3 +128,79 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
       failed,
     };
   });
+
+export const sendGuaranteedPasswordResetEmail = createServerFn({ method: "POST" })
+  .validator((input: unknown) =>
+    z
+      .object({
+        email: z.string().email("Enter a valid email address"),
+        redirectTo: z.string().url().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const resendKey = process.env.RESEND_API_KEY;
+    if (!resendKey) {
+      throw new Error("RESEND_API_KEY is not configured on the server.");
+    }
+    const fromEmail =
+      process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const email = data.email.trim().toLowerCase();
+
+    const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: {
+        redirectTo: data.redirectTo || "https://www.sarvodayadhyeta.online/reset-password",
+      },
+    });
+    if (linkErr) throw new Error(linkErr.message);
+
+    const actionLink = linkData?.properties?.action_link;
+    if (!actionLink) {
+      throw new Error("Could not generate password reset link.");
+    }
+
+    const html = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#ffffff;">
+        <div style="font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#4f46e5;margin-bottom:8px;">
+          Sarvodaya Adhyeta
+        </div>
+        <h2 style="margin:0 0 12px 0;font-size:20px;color:#0f172a;">Reset Your Password</h2>
+        <p style="font-size:14px;line-height:1.6;color:#334155;">
+          Click the button below to set a new password for your Sarvodaya Adhyeta account:
+        </p>
+        <div style="margin:24px 0;">
+          <a href="${actionLink}" style="display:inline-block;background:#4f46e5;color:#ffffff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;text-decoration:none;">
+            Reset Password
+          </a>
+        </div>
+        <p style="font-size:12px;color:#64748b;">
+          If you did not request this, you can safely ignore this email.
+        </p>
+      </div>
+    `;
+
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [email],
+        subject: "Reset Your Password — Sarvodaya Adhyeta",
+        html,
+      }),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      throw new Error(`Resend failed (${resp.status}): ${errText || "Check domain/API key"}`);
+    }
+
+    return { ok: true };
+  });
