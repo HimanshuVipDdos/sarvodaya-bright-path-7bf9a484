@@ -49,6 +49,8 @@ export function GuestTestSync() {
           },
         });
         localStorage.removeItem(GUEST_STORAGE_KEY);
+        syncingRef.current = false;
+        setSyncing(false);
         toast.success("Score & All-India Rank calculated!");
         navigate({
           to: "/cbt/$testId/result",

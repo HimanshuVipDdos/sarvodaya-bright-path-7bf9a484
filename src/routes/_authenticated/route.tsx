@@ -19,7 +19,13 @@ export const Route = createFileRoute("/_authenticated")({
     // Force any user (new signup OR an old user who never filled these in)
     // to complete their profile before reaching anything else. The /profile
     // route itself is excluded, or this would redirect in an infinite loop.
-    if (location.pathname !== "/profile") {
+    // Also allow guest-test post-login sync & result viewing without interrupting!
+    const hasPendingGuestTest =
+      typeof window !== "undefined" &&
+      Boolean(localStorage.getItem("pending_guest_test_submission"));
+    const isViewingTestResult = /^\/cbt\/[^/]+\/result\/?$/.test(location.pathname);
+
+    if (location.pathname !== "/profile" && !hasPendingGuestTest && !isViewingTestResult) {
       const { data: profile } = await supabase
         .from("profiles")
         .select("full_name,phone")

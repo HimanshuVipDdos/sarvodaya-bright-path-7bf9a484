@@ -1192,7 +1192,7 @@ function CustomYouTubePlayer({
 
   const cleanId = (videoId || "").trim();
   const originParam = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
-  const embedSrc = `https://www.youtube.com/embed/${cleanId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`;
+  const embedSrc = `https://www.youtube-nocookie.com/embed/${cleanId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`;
 
   if (!cleanId || cleanId.length < 5) {
     return (
@@ -1373,23 +1373,46 @@ function CustomYouTubePlayer({
         )}
       </AnimatePresence>
 
-      {/* End of Lecture Overlay — prevents YouTube's 12-grid suggestions */}
-      {isEnded && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/90 text-white p-6 text-center select-none">
-          <h3 className="text-lg font-bold">Lecture Completed</h3>
-          <p className="text-xs text-white/70 mt-1">You have reached the end of this lecture.</p>
-          <button
-            type="button"
-            onClick={() => {
+      {/* Branded Pause & End-Screen Curtain — covers YouTube paused recommendations & end-screen distractions */}
+      {hasStarted && (!playing || isEnded) && ytReadyRef.current && (
+        <div
+          onClick={() => {
+            if (isEnded) {
               setIsEnded(false);
               seekBy(-duration);
-              togglePlay();
-            }}
-            className="mt-4 flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 text-white px-5 py-2 text-xs font-bold transition shadow-lg active:scale-95"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>Replay Lecture</span>
-          </button>
+            }
+            togglePlay();
+          }}
+          className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-black/80 backdrop-blur-[2px] text-white p-6 text-center select-none cursor-pointer"
+        >
+          <div className="max-w-md w-full rounded-2xl border border-white/15 bg-zinc-900/90 p-6 shadow-2xl space-y-3">
+            <span className="inline-flex items-center rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+              Sarvodaya Adhyeta Classroom
+            </span>
+            {title && (
+              <h3 className="text-sm sm:text-base font-bold text-white line-clamp-2">
+                {title}
+              </h3>
+            )}
+            <p className="text-xs text-white/65">
+              {isEnded ? "Lecture completed. Tap below to watch again." : "Lecture paused. Tap below to continue."}
+            </p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isEnded) {
+                  setIsEnded(false);
+                  seekBy(-duration);
+                }
+                togglePlay();
+              }}
+              className="mt-2 inline-flex items-center justify-center gap-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2.5 text-xs sm:text-sm font-bold transition shadow-lg active:scale-95 cursor-pointer"
+            >
+              {isEnded ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+              <span>{isEnded ? "Replay Lecture" : "Resume Lecture"}</span>
+            </button>
+          </div>
         </div>
       )}
 

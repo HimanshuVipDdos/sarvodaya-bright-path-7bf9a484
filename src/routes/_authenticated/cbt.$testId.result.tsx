@@ -332,6 +332,9 @@ function ResultPage() {
             <Button onClick={downloadCertificate} size="sm" className="gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 border-0">
               <Award className="h-3.5 w-3.5" /> Certificate
             </Button>
+            <Button variant="outline" size="sm" asChild className="rounded-full">
+              <Link to="/batches">Explore Batches</Link>
+            </Button>
           </div>
         </div>
 
