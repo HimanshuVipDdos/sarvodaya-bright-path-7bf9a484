@@ -239,12 +239,14 @@ function LiveClassesAdmin() {
           });
         }
         await saveLiveClassRecord({ is_live: false, status: "ended" }, id);
+        const { purgeStreamCommentsOnEnd } = await import("@/lib/live-moderation.functions");
+        await purgeStreamCommentsOnEnd({ data: { streamId: id } }).catch(() => {});
       }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "live_classes"] });
       qc.invalidateQueries({ queryKey: ["admin", "lectures"] });
-      toast.success("Live class ended — recording archived to Lectures.");
+      toast.success("Live class ended — recording archived & live chat purged.");
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -16,10 +16,20 @@ import {
   X,
   AlertCircle,
   ShieldAlert,
+  Eye,
+  EyeOff,
+  Clock,
+  Ban,
 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import {
+  submitModeratedLiveComment,
+  getMyCommentBanStatus,
+  adminBanOrRemoveStudent,
+} from "@/lib/live-moderation.functions";
 
 export type ChatMessage = {
   id: string;
@@ -30,6 +40,7 @@ export type ChatMessage = {
   created_at: string;
   is_moderator?: boolean;
   is_pinned?: boolean;
+  is_flagged?: boolean;
 };
 
 type Props = {
@@ -66,6 +77,20 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isCurrentUserAdmin, setIsCurrentUserAdmin] = useState(false);
+
+  // Moderation & Ban states
+  const submitModerated = useServerFn(submitModeratedLiveComment);
+  const fetchMyBan = useServerFn(getMyCommentBanStatus);
+  const adminModerate = useServerFn(adminBanOrRemoveStudent);
+  const [revealedFlaggedIds, setRevealedFlaggedIds] = useState<Set<string>>(() => new Set());
+  const [banStatus, setBanStatus] = useState<{
+    blocked: boolean;
+    is_permanent: boolean;
+    comment_blocked_until: string | null;
+    ban_reason: string | null;
+  }>({ blocked: false, is_permanent: false, comment_blocked_until: null, ban_reason: null });
+  const [cooldownText, setCooldownText] = useState("");
+  const [banActionBusy, setBanActionBusy] = useState(false);
   
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -79,7 +104,7 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
   const listRef = useRef<HTMLDivElement>(null);
   const programmaticScroll = useRef(false);
 
-  // Check auth and admin status
+  // Check auth, admin status, and ban status
   useEffect(() => {
     async function checkAuth() {
       const { data: userData } = await supabase.auth.getUser();
@@ -87,16 +112,48 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
       setCurrentUserId(uid);
 
       if (uid) {
-        const { data: roles } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", uid)
-          .eq("role", "admin");
+        const [{ data: roles }, myBan] = await Promise.all([
+          supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin"),
+          fetchMyBan().catch(() => null),
+        ]);
         setIsCurrentUserAdmin((roles && roles.length > 0) || canModerate);
+        if (myBan) {
+          setBanStatus({
+            blocked: Boolean(myBan.blocked),
+            is_permanent: Boolean(myBan.is_permanent),
+            comment_blocked_until: myBan.comment_blocked_until ?? null,
+            ban_reason: myBan.ban_reason ?? null,
+          });
+        }
       }
     }
     checkAuth();
-  }, [canModerate]);
+  }, [canModerate, fetchMyBan]);
+
+  // Live cooldown countdown timer
+  useEffect(() => {
+    if (!banStatus.blocked || banStatus.is_permanent || !banStatus.comment_blocked_until) {
+      setCooldownText("");
+      return;
+    }
+    const tick = () => {
+      const diff = new Date(banStatus.comment_blocked_until!).getTime() - Date.now();
+      if (diff <= 0) {
+        setBanStatus((prev) => ({ ...prev, blocked: false, comment_blocked_until: null }));
+        setCooldownText("");
+        return;
+      }
+      const hrs = Math.floor(diff / 3600000);
+      const mins = Math.floor((diff % 3600000) / 60000);
+      const secs = Math.floor((diff % 60000) / 1000);
+      setCooldownText(
+        `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`,
+      );
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, [banStatus.blocked, banStatus.is_permanent, banStatus.comment_blocked_until]);
 
   const effectiveModerator = isCurrentUserAdmin || canModerate;
 
@@ -274,15 +331,20 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
   }
 
   // Check if current user is blocked
-  const isCurrentUserBlocked = currentUserId ? blockedUserIds.includes(currentUserId) : false;
+  const isCurrentUserBlocked =
+    banStatus.blocked || (currentUserId ? blockedUserIds.includes(currentUserId) : false);
 
-  // Send message
+  // Send message (real-time profanity moderation + 24h auto-ban)
   async function send() {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
 
     if (isCurrentUserBlocked) {
-      toast.error("You are blocked from sending messages in this live chat.");
+      toast.error(
+        banStatus.is_permanent
+          ? "You are permanently banned from commenting."
+          : "You are blocked from commenting for 24 hours due to repeated policy violations.",
+      );
       return;
     }
 
@@ -293,36 +355,45 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
 
     setSending(true);
     try {
-      const { data: userData, error: authError } = await supabase.auth.getUser();
-      const user = userData.user;
-      if (authError || !user) {
-        toast.error("Please log in to chat.");
+      const res: any = await submitModerated({
+        data: { liveClassId, message: trimmed.slice(0, 500) },
+      });
+
+      if (res?.blocked) {
+        setBanStatus({
+          blocked: true,
+          is_permanent: Boolean(res.is_permanent),
+          comment_blocked_until: res.comment_blocked_until ?? null,
+          ban_reason: res.ban_reason ?? null,
+        });
+        toast.error(res.ban_reason || "You are blocked from commenting.");
         return;
       }
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", user.id)
-        .maybeSingle();
-      const name = profile?.full_name || user.email?.split("@")[0] || "Student";
-
-      const { error } = await supabase.from("live_chat_messages").insert({
-        live_class_id: liveClassId,
-        user_id: user.id,
-        user_name: name,
-        message: trimmed.slice(0, 500),
-      } as never);
-
-      if (error) {
-        toast.error(error.message || "Failed to send message.");
-      } else {
+      if (res?.flagged) {
         setText("");
         setShowEmoji(false);
-        setAutoScroll(true);
+        if (res.autoBanned) {
+          setBanStatus({
+            blocked: true,
+            is_permanent: false,
+            comment_blocked_until: res.comment_blocked_until ?? null,
+            ban_reason: "You are blocked from commenting for 24 hours due to repeated policy violations.",
+          });
+          toast.error("Blocked for 24 hours due to repeated inappropriate comments.");
+        } else {
+          toast.warning(
+            `Comment hidden by moderation filter (Strike ${res.strikes}/3). After 3 strikes you will be auto-blocked for 24 hours.`,
+          );
+        }
+        return;
       }
-    } catch {
-      toast.error("Failed to send message. Please try again.");
+
+      setText("");
+      setShowEmoji(false);
+      setAutoScroll(true);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to send message. Please try again.");
     } finally {
       setSending(false);
     }
@@ -486,9 +557,12 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
   }
 
   const visibleMessages = useMemo(() => {
-    // Hide messages from blocked users (moderator banned OR locally muted)
-    return messages.filter((m) => !blockedUserIds.includes(m.user_id) && !localBlockedUsers[m.user_id]);
-  }, [messages, blockedUserIds, localBlockedUsers]);
+    // Shadow-hide flagged messages from all non-admin students; hide blocked/muted users
+    return messages.filter((m) => {
+      if (m.is_flagged && !effectiveModerator) return false;
+      return !blockedUserIds.includes(m.user_id) && !localBlockedUsers[m.user_id];
+    });
+  }, [messages, blockedUserIds, localBlockedUsers, effectiveModerator]);
 
   const totalBlockedCount = Object.keys(localBlockedUsers).length + (effectiveModerator ? blockedUserIds.length : 0);
 
@@ -710,9 +784,46 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
                     </span>
                   </div>
 
-                  <p className="mt-0.5 text-slate-100 text-[13px] leading-relaxed break-words [overflow-wrap:anywhere]">
-                    {m.message}
-                  </p>
+                  {m.is_flagged && effectiveModerator ? (
+                    <div className="mt-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1.5 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
+                          <ShieldAlert className="h-3 w-3" /> Flagged comment hidden
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevealedFlaggedIds((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(m.id)) next.delete(m.id);
+                              else next.add(m.id);
+                              return next;
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-200 transition cursor-pointer"
+                        >
+                          {revealedFlaggedIds.has(m.id) ? (
+                            <>
+                              <EyeOff className="h-3 w-3" /> Hide Comment
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3 w-3" /> View Comment
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      {revealedFlaggedIds.has(m.id) && (
+                        <p className="text-rose-200 text-[12px] leading-relaxed break-words [overflow-wrap:anywhere] border-t border-amber-500/20 pt-1">
+                          {m.message}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-0.5 text-slate-100 text-[13px] leading-relaxed break-words [overflow-wrap:anywhere]">
+                      {m.message}
+                    </p>
+                  )}
                 </div>
 
                 {/* Moderator / Self / Student Actions */}
@@ -793,43 +904,61 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
               </div>
             )}
 
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowEmoji((s) => !s)}
-                title="Add emoji"
-                className="shrink-0 rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
-              >
-                <Smile className="h-5 w-5" />
-              </button>
+            {isCurrentUserBlocked && !effectiveModerator ? (
+              <div className="rounded-xl border border-rose-500/35 bg-rose-500/15 px-3 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="h-4 w-4 text-rose-400 shrink-0" />
+                  <span className="leading-snug">
+                    {banStatus.is_permanent
+                      ? "You are permanently blocked from commenting due to policy violations."
+                      : "You are blocked from commenting for 24 hours due to repeated policy violations."}
+                  </span>
+                </div>
+                {cooldownText && (
+                  <span className="font-mono font-bold text-rose-100 bg-rose-600/40 px-2 py-0.5 rounded shrink-0">
+                    {cooldownText}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowEmoji((s) => !s)}
+                  title="Add emoji"
+                  className="shrink-0 rounded-full p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
+                >
+                  <Smile className="h-5 w-5" />
+                </button>
 
-              <input
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    send();
-                  }
-                }}
-                maxLength={500}
-                placeholder={effectiveModerator && isChatLocked ? "Chat (Teacher Mode)..." : "Chat..."}
-                className="min-w-0 flex-1 rounded-full border border-white/10 bg-[#2b2b2b] px-4 py-2 text-sm text-white placeholder-slate-400 outline-none focus:border-blue-500 transition"
-              />
+                <input
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                  maxLength={500}
+                  placeholder={effectiveModerator && isChatLocked ? "Chat (Teacher Mode)..." : "Chat..."}
+                  className="min-w-0 flex-1 rounded-full border border-white/10 bg-[#2b2b2b] px-4 py-2 text-sm text-white placeholder-slate-400 outline-none focus:border-blue-500 transition"
+                />
 
-              <Button
-                size="icon"
-                onClick={send}
-                disabled={sending || !text.trim()}
-                className="h-9 w-9 shrink-0 rounded-full bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 shadow-sm"
-              >
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
+                <Button
+                  size="icon"
+                  onClick={send}
+                  disabled={sending || !text.trim()}
+                  className="h-9 w-9 shrink-0 rounded-full bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-40 shadow-sm"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
 
-      {/* Block Single Student Confirmation Modal */}
+      {/* Block / Ban Student Modal */}
       {targetBlockUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
           <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-zinc-900 p-5 shadow-2xl text-white">
@@ -838,7 +967,7 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
                 <div className="p-1.5 rounded-full bg-red-500/20 text-red-400">
                   <UserX className="h-4 w-4" />
                 </div>
-                <h3 className="font-bold text-sm">Block Student</h3>
+                <h3 className="font-bold text-sm">Moderate Student</h3>
               </div>
               <button
                 onClick={() => setTargetBlockUser(null)}
@@ -850,7 +979,7 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
 
             <div className="py-4">
               <p className="text-xs text-slate-300 leading-relaxed">
-                Choose what to do with <span className="font-bold text-white">"{targetBlockUser.name}"</span>:
+                Choose an action for <span className="font-bold text-white">&quot;{targetBlockUser.name}&quot;</span>:
               </p>
 
               <div className="mt-4 space-y-2">
@@ -867,17 +996,104 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
                 </button>
 
                 {effectiveModerator && (
-                  <button
-                    type="button"
-                    onClick={() => handleBlockGlobal(targetBlockUser.id, targetBlockUser.name)}
-                    className="w-full flex items-center justify-between p-3 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition text-left text-xs font-semibold text-red-200 cursor-pointer"
-                  >
-                    <div>
-                      <div className="text-red-400 font-bold">Ban from Live Chat (Moderator)</div>
-                      <div className="text-[11px] text-red-300/70 font-normal mt-0.5">Block student from commenting for everyone</div>
+                  <div className="space-y-1.5 pt-2 border-t border-white/10">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Admin Ban &amp; Batch Controls
                     </div>
-                    <ShieldAlert className="h-4 w-4 text-red-400 shrink-0 ml-2" />
-                  </button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { action: "ban_1d", label: "1 Day Ban" },
+                        { action: "ban_7d", label: "7 Days Ban" },
+                        { action: "ban_30d", label: "1 Month Ban" },
+                        { action: "ban_permanent", label: "Permanent Ban" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.action}
+                          type="button"
+                          disabled={banActionBusy}
+                          onClick={async () => {
+                            setBanActionBusy(true);
+                            try {
+                              const res: any = await adminModerate({
+                                data: {
+                                  userId: targetBlockUser.id,
+                                  userName: targetBlockUser.name,
+                                  streamId: liveClassId,
+                                  action: opt.action as any,
+                                },
+                              });
+                              toast.success(res?.message || "Action applied");
+                              setTargetBlockUser(null);
+                            } catch (e: any) {
+                              toast.error(e?.message || "Failed to apply ban");
+                            } finally {
+                              setBanActionBusy(false);
+                            }
+                          }}
+                          className="flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 px-2.5 py-2 text-[11px] font-bold text-red-200 cursor-pointer disabled:opacity-50"
+                        >
+                          <Ban className="h-3 w-3 text-red-400" />
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        disabled={banActionBusy}
+                        onClick={async () => {
+                          setBanActionBusy(true);
+                          try {
+                            const res: any = await adminModerate({
+                              data: {
+                                userId: targetBlockUser.id,
+                                userName: targetBlockUser.name,
+                                streamId: liveClassId,
+                                action: "remove_from_batch",
+                              },
+                            });
+                            toast.success(res?.message || "Removed from batch");
+                            setTargetBlockUser(null);
+                          } catch (e: any) {
+                            toast.error(e?.message || "Failed to remove from batch");
+                          } finally {
+                            setBanActionBusy(false);
+                          }
+                        }}
+                        className="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-2 text-[11px] font-bold text-amber-200 cursor-pointer disabled:opacity-50"
+                      >
+                        Remove from Batch
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={banActionBusy}
+                        onClick={async () => {
+                          setBanActionBusy(true);
+                          try {
+                            const res: any = await adminModerate({
+                              data: {
+                                userId: targetBlockUser.id,
+                                userName: targetBlockUser.name,
+                                streamId: liveClassId,
+                                action: "unban",
+                              },
+                            });
+                            toast.success(res?.message || "Student unbanned");
+                            setTargetBlockUser(null);
+                          } catch (e: any) {
+                            toast.error(e?.message || "Failed to unban");
+                          } finally {
+                            setBanActionBusy(false);
+                          }
+                        }}
+                        className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-2 text-[11px] font-bold text-emerald-200 cursor-pointer disabled:opacity-50"
+                      >
+                        Unban Student
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
