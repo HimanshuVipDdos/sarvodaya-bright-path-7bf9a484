@@ -848,29 +848,56 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           </div>
 
           {/* Detected Subject / Section Breakdown for ANY exam */}
-          <div className="rounded-2xl border border-white/10 bg-slate-800/60 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5 text-indigo-400" /> Exam Portions & Section Breakdown:
-              </span>
-              <span className="text-[11px] text-slate-400 font-medium">
-                {sections.length} Section{sections.length > 1 ? "s" : ""}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {sections.map((sec) => (
-                <div key={sec.name} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-white/5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-base">{sec.meta.icon}</span>
-                    <span className="text-xs font-bold text-slate-200 truncate">{sec.name}</span>
-                  </div>
-                  <span className="text-xs font-mono font-bold text-indigo-300 px-2 py-0.5 rounded-md bg-indigo-500/10 shrink-0">
-                    {sec.count} Qs · {sec.totalMarks}m
+          {(() => {
+            const displaySections =
+              sections.length > 6
+                ? Array.from(
+                    sections.reduce((acc, sec) => {
+                      const mainName = sec.name.split(/\s+[-–:]\s+/)[0].trim() || sec.name;
+                      const existing = acc.get(mainName);
+                      if (existing) {
+                        existing.count += sec.count;
+                        existing.totalMarks += sec.totalMarks;
+                      } else {
+                        acc.set(mainName, {
+                          name: mainName,
+                          count: sec.count,
+                          totalMarks: sec.totalMarks,
+                          meta: sec.meta,
+                        });
+                      }
+                      return acc;
+                    }, new Map<string, { name: string; count: number; totalMarks: number; meta: (typeof sections)[number]["meta"] }>())
+                      .values()
+                  )
+                : sections;
+
+            return (
+              <div className="rounded-2xl border border-white/10 bg-slate-800/60 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-indigo-400" /> Exam Portions & Section Breakdown:
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    {displaySections.length} Section{displaySections.length > 1 ? "s" : ""}
                   </span>
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {displaySections.map((sec) => (
+                    <div key={sec.name} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-white/5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-base">{sec.meta.icon}</span>
+                        <span className="text-xs font-bold text-slate-200 truncate">{sec.name}</span>
+                      </div>
+                      <span className="text-xs font-mono font-bold text-indigo-300 px-2 py-0.5 rounded-md bg-indigo-500/10 shrink-0">
+                        {sec.count} Qs · {sec.totalMarks}m
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Pre-Test Option: Hint Feature Toggle */}
           <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between gap-4">
