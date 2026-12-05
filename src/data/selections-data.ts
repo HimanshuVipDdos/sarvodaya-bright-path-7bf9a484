@@ -47,9 +47,9 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
       return `Selected · ${marks}/300 Marks`;
     },
     testimonials: [
-      "Daily mock test aur Hindi ki class se mera score bahut acha gya h. Sir ne jo UP special padhaya wahi paper mei aaya.",
-      "Regular CBT practice helped me clear the cutoff easily. Thank you Sarvodaya Adhyeta.",
-      "Pehle mujhe GS mei bahut darr lagta tha par yahan ke notes se sab cover ho gya h.",
+      "Daily mock test aur Hindi ki class se mera score bahut acha gya h. Ravindra sir ne jo UP special padhaya wahi paper mei aaya.",
+      "Regular CBT practice helped me clear the cutoff easily. Thank you Ravindra Sir and all teachers.",
+      "Pehle mujhe GS mei bahut darr lagta tha par yahan ke teachers ke notes se sab cover ho gya h.",
     ],
   },
   {
@@ -57,8 +57,8 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "UP Police",
     formatRank: (i) => `Selected · Rank ${12 + i * 7} (State)`,
     testimonials: [
-      "Mool Vidhi aur Samvidhan ki classes best h yahan. Paper mei seedhe questions mile.",
-      "Consistent test series analysis improved my accuracy from 72% to 91%.",
+      "Ravindra sir ki Mool Vidhi aur Samvidhan ki classes best h yahan. Paper mei seedhe questions mile.",
+      "All teachers here explain every topic from basic level. Consistent test series improved my accuracy.",
     ],
   },
   {
