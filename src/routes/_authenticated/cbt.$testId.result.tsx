@@ -404,6 +404,18 @@ function ResultPage() {
                 >
                   <BookOpen className="h-3.5 w-3.5 mr-1.5" /> View Detailed Solutions
                 </Button>
+                {Number(a.wrong_count ?? 0) > 0 && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setActiveTab("solutions");
+                      setReviewFilter("wrong");
+                    }}
+                    className="rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold"
+                  >
+                    <XCircle className="h-3.5 w-3.5 mr-1.5" /> Review Wrong ({a.wrong_count})
+                  </Button>
+                )}
                 <Button
                   asChild
                   size="sm"

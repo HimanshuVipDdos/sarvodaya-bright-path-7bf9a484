@@ -247,6 +247,7 @@ function LeaderboardPage() {
                     <th className="py-2 pr-3 font-medium">Accuracy</th>
                     <th className="py-2 pr-3 font-medium">Correct / Wrong</th>
                     <th className="py-2 pr-3 font-medium">Time</th>
+                    <th className="py-2 pr-3 font-medium">Tab Switches</th>
                     <th className="py-2 pl-3 font-medium">Submitted</th>
                   </tr>
                 </thead>
@@ -268,6 +269,32 @@ function LeaderboardPage() {
                         <span className="text-rose-600 font-semibold">{a.wrong_count}</span>
                       </td>
                       <td className="py-3 pr-3 align-middle text-muted-foreground text-xs">{fmtTime(a.time_taken_seconds)}</td>
+                      <td className="py-3 pr-3 align-middle text-xs">
+                        {(a.proctoring_logs?.length ?? 0) === 0 ? (
+                          <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-700 border-emerald-500/20">
+                            0 (Clean)
+                          </Badge>
+                        ) : (
+                          <div className="space-y-1">
+                            <Badge variant="destructive" className="text-[10px]">
+                              {a.proctoring_logs.length} switch{a.proctoring_logs.length > 1 ? "es" : ""}
+                            </Badge>
+                            <div className="space-y-0.5 text-[11px] text-rose-700 dark:text-rose-300">
+                              {a.proctoring_logs.map((log: any, idx: number) => (
+                                <div key={idx} className="whitespace-nowrap">
+                                  Q{log.question_number} •{" "}
+                                  {new Date(log.timestamp).toLocaleTimeString("en-IN", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    second: "2-digit",
+                                  })}
+                                  {log.reason ? ` (${log.reason})` : ""}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 pl-3 align-middle text-muted-foreground text-xs">{new Date(a.submitted_at).toLocaleString("en-IN")}</td>
                     </tr>
                   ))}

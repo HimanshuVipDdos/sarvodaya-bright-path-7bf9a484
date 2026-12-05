@@ -218,10 +218,27 @@ function preloadQuestionImages(questions: any[]) {
 }
 
 /* ============ MAX SECURITY ANTI-CHEAT (5s Countdown Modal + Copy/DevTools Lock) ============ */
-function useAntiCheat(onDisqualify: () => void, enabled: boolean) {
+function useAntiCheat(
+  onDisqualify: () => void,
+  enabled: boolean,
+  currentQuestionNumber = 1,
+  currentQuestionId?: string
+) {
   const warningsRef = useRef(0);
   const onDisqualifyRef = useRef(onDisqualify);
+  const qNumRef = useRef(currentQuestionNumber);
+  const qIdRef = useRef(currentQuestionId);
+  const proctoringLogsRef = useRef<Array<{
+    question_number: number;
+    question_id?: string;
+    reason: string;
+    timestamp: string;
+  }>>([]);
   useEffect(() => { onDisqualifyRef.current = onDisqualify; }, [onDisqualify]);
+  useEffect(() => {
+    qNumRef.current = currentQuestionNumber;
+    qIdRef.current = currentQuestionId;
+  }, [currentQuestionNumber, currentQuestionId]);
 
   const [violation, setViolation] = useState<{
     active: boolean;
@@ -233,6 +250,12 @@ function useAntiCheat(onDisqualify: () => void, enabled: boolean) {
   const triggerViolation = useCallback((reason: string) => {
     setViolation((prev) => {
       if (prev.active) return prev;
+      proctoringLogsRef.current.push({
+        question_number: qNumRef.current,
+        question_id: qIdRef.current,
+        reason,
+        timestamp: new Date().toISOString(),
+      });
       const nextCount = warningsRef.current + 1;
       warningsRef.current = nextCount;
       if (nextCount > 2) {
@@ -316,7 +339,7 @@ function useAntiCheat(onDisqualify: () => void, enabled: boolean) {
     setViolation((prev) => ({ ...prev, active: false }));
   }, []);
 
-  return { violation, dismissViolation };
+  return { violation, dismissViolation, proctoringLogsRef };
 }
 
 /* ============ MAIN TEST TAKING PAGE ============ */
@@ -639,6 +662,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           attempt_id: data.attempt_id,
           answers: payload,
           time_spent_by_question: timeSpentRef.current,
+          proctoring_logs: proctoringLogsRef.current,
         },
       });
     },
@@ -702,7 +726,12 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     doSubmit();
   });
 
-  const { violation, dismissViolation } = useAntiCheat(doSubmit, started && !isPracticeSet);
+  const { violation, dismissViolation, proctoringLogsRef } = useAntiCheat(
+    doSubmit,
+    started && !isPracticeSet,
+    currentQIndex + 1,
+    questions[currentQIndex]?.id
+  );
 
   // Per-question time tracker (accumulates 1s while actively viewing question)
   useEffect(() => {

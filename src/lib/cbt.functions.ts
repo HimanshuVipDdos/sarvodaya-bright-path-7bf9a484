@@ -13,6 +13,12 @@ const submitCbtSchema = z.object({
   }).strict()),
   time_spent_by_question: z.record(z.string(), z.number().nonnegative()).optional(),
   bookmarked_question_ids: z.array(z.string()).optional(),
+  proctoring_logs: z.array(z.object({
+    question_number: z.number(),
+    question_id: z.string().optional(),
+    reason: z.string(),
+    timestamp: z.string(),
+  })).optional(),
 }).strict();
 
 export const syncCbtAttemptProgress = createServerFn({ method: "POST" })
@@ -373,6 +379,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
       __meta: {
         time_spent_by_question: data.time_spent_by_question ?? {},
         bookmarked_question_ids: data.bookmarked_question_ids ?? [],
+        proctoring_logs: data.proctoring_logs ?? [],
       },
     };
 
@@ -621,6 +628,7 @@ export const submitGuestTestAttempt = createServerFn({ method: "POST" })
       __meta: {
         time_spent_by_question: data.time_spent_by_question ?? {},
         bookmarked_question_ids: data.bookmarked_question_ids ?? [],
+        proctoring_logs: data.proctoring_logs ?? [],
       },
     };
 
@@ -1188,12 +1196,19 @@ export const getCbtLeaderboard = createServerFn({ method: "GET" })
         const diff = Math.max(0, Math.round((new Date(a.submitted_at).getTime() - new Date(a.started_at).getTime()) / 1000));
         timeTaken = durationMin > 0 ? Math.min(diff, durationMin * 60) : diff;
       }
+      const proctoringLogs = ((a.topic_breakdown as any)?.__meta?.proctoring_logs ?? []) as Array<{
+        question_number: number;
+        question_id?: string;
+        reason: string;
+        timestamp: string;
+      }>;
       return {
         ...a,
         rank: idx + 1,
         accuracy: att > 0 ? Math.round((c / att) * 1000) / 10 : 0,
         percentage: max > 0 ? Math.round((Number(a.score ?? 0) / max) * 1000) / 10 : 0,
         time_taken_seconds: timeTaken,
+        proctoring_logs: proctoringLogs,
         profile: profileById.get(a.user_id) ?? null,
       };
     });
@@ -1220,6 +1235,7 @@ export const getCbtLeaderboard = createServerFn({ method: "GET" })
     for (const a of rows) {
       if (a.topic_breakdown && typeof a.topic_breakdown === "object") {
         for (const [topic, st] of Object.entries(a.topic_breakdown as Record<string, any>)) {
+          if (topic === "__meta") continue;
           const cur = classTopicMap.get(topic) ?? { topic, correct: 0, wrong: 0, unanswered: 0 };
           cur.correct += Number(st?.correct ?? 0);
           cur.wrong += Number(st?.wrong ?? 0);
