@@ -47,9 +47,9 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
       return `Selected · ${marks}/300 Marks`;
     },
     testimonials: [
-      "Daily mock tests and Hindi grammar sessions at Sarvodaya Adhyeta helped me clear the cutoff comfortably.",
-      "GS and UP Special notes were crisp and directly matched the exam pattern.",
-      "Regular OMR & CBT practice removed my exam fear completely.",
+      "Daily mock test aur Hindi ki class se mera score bahut acha gya h. Sir ne jo UP special padhaya wahi paper mei aaya.",
+      "Regular CBT practice helped me clear the cutoff easily. Thank you Sarvodaya Adhyeta.",
+      "Pehle mujhe GS mei bahut darr lagta tha par yahan ke notes se sab cover ho gya h.",
     ],
   },
   {
@@ -57,7 +57,7 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "UP Police",
     formatRank: (i) => `Selected · Rank ${12 + i * 7} (State)`,
     testimonials: [
-      "Mool Vidhi and Constitution classes were the game changer for my UPSI selection.",
+      "Mool Vidhi aur Samvidhan ki classes best h yahan. Paper mei seedhe questions mile.",
       "Consistent test series analysis improved my accuracy from 72% to 91%.",
     ],
   },
@@ -66,8 +66,8 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "SSC",
     formatRank: (i) => `AIR ${145 + i * 19} · Selected`,
     testimonials: [
-      "Maths short tricks and Tier-2 mock drills boosted my speed tremendously.",
-      "English comprehension and vocab revision sheets were super helpful.",
+      "Maths ke short tricks aur Tier 2 mock test se meri speed kaafi tez ho gyi h.",
+      "English comprehension and vocab revision sheets were very helpful for my selection.",
     ],
   },
   {
@@ -75,8 +75,8 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "SSC",
     formatRank: (i) => `Selected · ${138 - (i % 22)}/160`,
     testimonials: [
-      "Focused reasoning and elementary maths practice got me into CAPF.",
-      "Weekly marathon classes kept my preparation on track.",
+      "Reasoning aur elementary maths ki daily practice ne mera selection pakka kar diya h.",
+      "Weekly marathon classes kept my preparation on track till the exam day.",
     ],
   },
   {
@@ -84,8 +84,8 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "SSC",
     formatRank: (i) => `AIR ${210 + i * 23} · LDC/JSA`,
     testimonials: [
-      "Tier-1 and Tier-2 integrated preparation made all the difference.",
-      "Time management in Quantitative Aptitude improved after joining CBT mocks.",
+      "Tier 1 aur Tier 2 dono ki taiyari saath mei karwayi gyi h. Bahut badhiya experience raha.",
+      "Time management in Quantitative Aptitude improved a lot after joining CBT mocks.",
     ],
   },
   {
@@ -93,8 +93,8 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "UPSSSC",
     formatRank: (i) => `${(99.4 - (i % 25) * 0.15).toFixed(2)}%ile · Qualified`,
     testimonials: [
-      "DI (Data Interpretation) and Current Affairs sessions were spot-on.",
-      "Scored 98+ percentile in first attempt with Sarvodaya Adhyeta's guidance.",
+      "DI aur Current Affairs ki classes se 98+ percentile aayi h first attempt mei.",
+      "The study material was crisp and easy to revise before the exam.",
     ],
   },
   {
@@ -102,7 +102,7 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "UPSSSC",
     formatRank: (i) => `Selected · Rank ${28 + i * 9}`,
     testimonials: [
-      "Gramin Vikas and UP GK coverage was unmatched.",
+      "Gramin Vikas aur UP GK ka content ekdam exam oriented h. Bahut help mili.",
     ],
   },
   {
@@ -110,7 +110,7 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "Railway",
     formatRank: (i) => `Selected · ${86 - (i % 14)}/100 (CBT-2)`,
     testimonials: [
-      "Static GK and Reasoning speed drills helped me crack both CBT-1 and CBT-2.",
+      "Static GK and Reasoning speed drills helped me crack both CBT 1 and CBT 2.",
     ],
   },
   {
@@ -118,7 +118,7 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "Railway",
     formatRank: (i) => `Selected · Zone Rank ${19 + i * 6}`,
     testimonials: [
-      "Basic Science & Engineering concepts were taught from zero level.",
+      "Basic Science aur Engineering ke concepts bilkul zero level se samjhaye gye h.",
     ],
   },
   {
@@ -126,7 +126,7 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "UPPSC & Teaching",
     formatRank: (i) => `Qualified · Mains & Final`,
     testimonials: [
-      "Hindi 60-marks section and GS test series gave me a huge edge.",
+      "Hindi 60 marks wala section aur GS test series ne mera score boost kiya h.",
     ],
   },
   {
@@ -134,7 +134,7 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
     category: "UPPSC & Teaching",
     formatRank: (i) => `Qualified · ${128 - (i % 20)}/150`,
     testimonials: [
-      "Child Development & Pedagogy classes were crystal clear.",
+      "Child Development and Pedagogy classes were crystal clear. Cleared in first attempt.",
     ],
   },
 ];
