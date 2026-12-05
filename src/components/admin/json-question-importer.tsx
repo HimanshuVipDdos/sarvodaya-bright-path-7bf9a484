@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { adminBulkInsertQuestions } from "@/lib/admin-resource.functions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -104,6 +105,7 @@ export function JsonQuestionImporter({
             D: "14 वर्ष (14 Years)",
           },
           correct_answer: "B",
+          hint: "यह महापर्व प्रत्येक 12 वर्ष में गंगा-यमुना-सरस्वती के संगम पर होता है।",
           explanation:
             "प्रयागराज में महाकुंभ मेला प्रत्येक 12 वर्ष के अंतराल पर तथा अर्धकुंभ 6 वर्ष के अंतराल पर आयोजित किया जाता है। (Maha Kumbh is held every 12 years and Ardh Kumbh every 6 years in Prayagraj.)",
           topic: "UP GK",
@@ -361,7 +363,8 @@ export function JsonQuestionImporter({
         const finalQuestionText = buildFinalQuestionText(
           q.question_text,
           q.explanation,
-          q.pyq
+          q.pyq,
+          q.hint
         );
 
         return {
@@ -378,12 +381,16 @@ export function JsonQuestionImporter({
         };
       });
 
-      // Insert in chunks of 50 to avoid network payload limits
-      const chunkSize = 50;
+      // Insert in chunks of 200 via server admin client (unlimited count, bypasses RLS & timeouts)
+      const chunkSize = 200;
       for (let i = 0; i < rowsToInsert.length; i += chunkSize) {
         const chunk = rowsToInsert.slice(i, i + chunkSize);
-        const { error } = await supabase.from("cbt_questions").insert(chunk);
-        if (error) throw error;
+        try {
+          await adminBulkInsertQuestions({ data: { test_id: testId, rows: chunk as any } });
+        } catch (srvErr: any) {
+          const { error } = await supabase.from("cbt_questions").insert(chunk);
+          if (error) throw new Error(error.message || srvErr?.message);
+        }
       }
 
       toast.success(
@@ -605,7 +612,7 @@ export function JsonQuestionImporter({
                   </div>
 
                   {/* Badges Count */}
-                  <div className="flex items-center gap-2 text-xs font-bold">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                     <span className="flex items-center gap-1 text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-lg">
                       <Layers className="w-3 h-3 text-slate-500" />
                       {parseResult.summary.total} Questions
@@ -620,6 +627,27 @@ export function JsonQuestionImporter({
                     </span>
                   </div>
                 </div>
+
+                {/* Section / Subject Breakdown */}
+                {parseResult.questions.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="font-semibold text-slate-500 mr-1">Sections:</span>
+                    {Object.entries(
+                      parseResult.questions.reduce((acc, q) => {
+                        const sec = q.topic?.trim() || "General";
+                        acc[sec] = (acc[sec] ?? 0) + 1;
+                        return acc;
+                      }, {} as Record<string, number>)
+                    ).map(([sec, count]) => (
+                      <span
+                        key={sec}
+                        className="rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/70 px-2 py-0.5 font-semibold"
+                      >
+                        {sec}: {count}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {/* Errors List */}
                 {parseResult.errors.length > 0 && (
@@ -670,8 +698,23 @@ export function JsonQuestionImporter({
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/60 text-[10px] font-bold">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-emerald-700">Correct: Option {q.correct_option.toUpperCase()}</span>
+                              {q.topic && (
+                                <span className="text-slate-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded">
+                                  {q.topic}
+                                </span>
+                              )}
+                              {q.hint && (
+                                <span className="text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                  Hint ✓
+                                </span>
+                              )}
+                              {q.explanation && (
+                                <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                  Solution ✓
+                                </span>
+                              )}
                               {q.has_diagram ? (
                                 <span className="text-indigo-600 flex items-center gap-1">
                                   <ImageIcon className="w-3 h-3" /> Diagram Attached ✓

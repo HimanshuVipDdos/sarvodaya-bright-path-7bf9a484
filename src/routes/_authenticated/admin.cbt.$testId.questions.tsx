@@ -19,6 +19,7 @@ import { PyqBadge } from "@/components/cbt/pyq-badge";
 import {
   extractPyqMetadata,
   buildFinalQuestionText,
+  parseQuestionRichContent,
 } from "@/lib/cbt-pyq-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,28 +94,26 @@ type QuestionRow = {
 };
 
 type DraftQuestion = Omit<QuestionRow, "id" | "test_id" | "sort_order"> & {
+  hint?: string;
   explanation?: string;
   pyq_exam?: string;
   pyq_year?: string;
   pyq_shift?: string;
 };
 
-// Extract question statement and attached solution/explanation
+// Extract question statement and attached solution/explanation cleanly (backwards compatible)
 function splitQuestionTextAndSolution(rawText: string) {
-  if (!rawText) return { questionText: "", explanation: "" };
-  const parts = rawText.split(/<!--\s*SOLUTION\s*-->|\[SOLUTION\]:|---SOLUTION---/i);
-  if (parts.length > 1) {
-    return {
-      questionText: parts[0].trim(),
-      explanation: parts.slice(1).join("\n").trim(),
-    };
-  }
-  return { questionText: rawText.trim(), explanation: "" };
+  const parsed = parseQuestionRichContent(rawText);
+  return {
+    questionText: parsed.cleanText,
+    hint: parsed.hint,
+    explanation: parsed.explanation,
+  };
 }
 
 const emptyDraft = (defaultMarks = 1, keepTopic = ""): DraftQuestion => ({
   question_text: "", option_a: "", option_b: "", option_c: "", option_d: "",
-  correct_option: "a", topic: keepTopic, marks: defaultMarks, explanation: "",
+  correct_option: "a", topic: keepTopic, marks: defaultMarks, hint: "", explanation: "",
   pyq_exam: "", pyq_year: "", pyq_shift: "",
 });
 
@@ -132,6 +131,7 @@ function QuestionsAdmin() {
   const [savingNext, setSavingNext] = useState(false);
   const [isJsonBulkOpen, setIsJsonBulkOpen] = useState(false);
   const [isStudioOpen, setIsStudioOpen] = useState(false);
+  const [sectionFilter, setSectionFilter] = useState<string>("ALL");
   const topRef = useRef<HTMLDivElement>(null);
   const qInputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -156,13 +156,50 @@ function QuestionsAdmin() {
   const { data: questions = [], isLoading } = useQuery({
     queryKey: ["admin", "cbt_questions", testId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("cbt_questions").select("*")
-        .eq("test_id", testId).order("sort_order", { ascending: true });
-      if (error) throw error;
-      return (data ?? []) as QuestionRow[];
+      const PAGE = 1000;
+      const all: QuestionRow[] = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from("cbt_questions")
+          .select("*")
+          .eq("test_id", testId)
+          .order("sort_order", { ascending: true })
+          .range(offset, offset + PAGE - 1);
+        if (error) throw error;
+        const batch = (data ?? []) as QuestionRow[];
+        all.push(...batch);
+        if (batch.length < PAGE) break;
+        offset += PAGE;
+      }
+      return all;
     },
   });
+
+  const sectionStats = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; totalMarks: number; withSolution: number; withHint: number }>();
+    for (const q of questions) {
+      const name = q.topic?.trim() || "General";
+      const cur = map.get(name) ?? { name, count: 0, totalMarks: 0, withSolution: 0, withHint: 0 };
+      const parsed = parseQuestionRichContent(q.question_text, q.topic);
+      cur.count += 1;
+      cur.totalMarks += Number(q.marks ?? 1);
+      if (parsed.explanation) cur.withSolution += 1;
+      if (parsed.hint) cur.withHint += 1;
+      map.set(name, cur);
+    }
+    return Array.from(map.values());
+  }, [questions]);
+
+  const filteredQuestions = useMemo(() => {
+    if (sectionFilter === "ALL") return questions;
+    return questions.filter((q) => (q.topic?.trim() || "General") === sectionFilter);
+  }, [questions, sectionFilter]);
+
+  const totalMarksAll = useMemo(
+    () => questions.reduce((sum, q) => sum + Number(q.marks ?? 1), 0),
+    [questions],
+  );
 
   const topicChips = useMemo(() => {
     const existing = questions.map((q) => q.topic?.trim()).filter(Boolean) as string[];
@@ -216,7 +253,8 @@ function QuestionsAdmin() {
       const finalQuestionText = buildFinalQuestionText(
         cleanBaseText,
         draft.explanation?.trim(),
-        pyqData
+        pyqData,
+        draft.hint?.trim()
       );
 
       const payload = {
@@ -443,8 +481,7 @@ function QuestionsAdmin() {
 
   function startEdit(q: QuestionRow) {
     setEditingId(q.id);
-    const { questionText, explanation } = splitQuestionTextAndSolution(q.question_text);
-    const { pyq, cleanText } = extractPyqMetadata(questionText, q.topic);
+    const { cleanText, hint, explanation, pyq } = parseQuestionRichContent(q.question_text, q.topic);
     setDraft({
       question_text: cleanText,
       option_a: q.option_a,
@@ -454,6 +491,7 @@ function QuestionsAdmin() {
       correct_option: q.correct_option,
       topic: q.topic ?? "",
       marks: q.marks,
+      hint,
       explanation,
       pyq_exam: pyq?.exam ?? "",
       pyq_year: pyq?.year ? String(pyq.year) : "",
@@ -671,6 +709,86 @@ function QuestionsAdmin() {
         </div>
       </div>
 
+      {/* ── SUBJECT / SECTION TRACKER & BREAKDOWN ── */}
+      {questions.length > 0 && (
+        <div className="mb-5 rounded-2xl border border-border/70 bg-card p-4 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <Layers className="h-4 w-4 text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Subject & Section Tracker
+              </span>
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                {sectionStats.length} Section{sectionStats.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+              <span>Total Questions: <strong className="text-foreground">{questions.length}</strong> (Unlimited)</span>
+              <span>Total Marks: <strong className="text-foreground">{totalMarksAll}</strong></span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSectionFilter("ALL")}
+              className={cn(
+                "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
+                sectionFilter === "ALL"
+                  ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                  : "border-border/70 bg-muted/40 text-foreground hover:bg-muted"
+              )}
+            >
+              <span>All Sections</span>
+              <span className={cn(
+                "rounded-md px-1.5 py-0.5 text-[10px] font-mono",
+                sectionFilter === "ALL" ? "bg-white/20" : "bg-background text-muted-foreground"
+              )}>
+                {questions.length} Q · {totalMarksAll}m
+              </span>
+            </button>
+
+            {sectionStats.map((sec) => {
+              const active = sectionFilter === sec.name;
+              return (
+                <button
+                  key={sec.name}
+                  type="button"
+                  onClick={() => {
+                    setSectionFilter(sec.name);
+                    if (!editingId) setDraft((d) => ({ ...d, topic: sec.name }));
+                  }}
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
+                    active
+                      ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
+                      : "border-border/70 bg-muted/40 text-foreground hover:bg-muted"
+                  )}
+                >
+                  <span>{sec.name}</span>
+                  <span className={cn(
+                    "rounded-md px-1.5 py-0.5 text-[10px] font-mono",
+                    active ? "bg-white/20" : "bg-background text-muted-foreground"
+                  )}>
+                    {sec.count} Q · {sec.totalMarks}m
+                  </span>
+                  {sec.withHint > 0 && (
+                    <span className={cn("text-[10px]", active ? "text-amber-200" : "text-amber-600")}>
+                      · {sec.withHint}H
+                    </span>
+                  )}
+                  {sec.withSolution > 0 && (
+                    <span className={cn("text-[10px]", active ? "text-emerald-200" : "text-emerald-600")}>
+                      · {sec.withSolution}S
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
         {/* ── LEFT: Question Bank List ── */}
         <div className="order-2 lg:order-1">
@@ -688,7 +806,10 @@ function QuestionsAdmin() {
                   ) : (
                     <Square className="w-4 h-4 text-slate-400" />
                   )}
-                  <span>Select All ({questions.length})</span>
+                  <span>
+                    Select All ({filteredQuestions.length}
+                    {sectionFilter !== "ALL" ? ` in ${sectionFilter}` : ""})
+                  </span>
                 </button>
                 {selectedIds.length > 0 && (
                   <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
@@ -745,13 +866,14 @@ function QuestionsAdmin() {
               <ListChecks className="h-10 w-10 text-muted-foreground/40 mb-3" />
               <p className="text-sm font-semibold text-foreground">No questions added yet</p>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                Use the Quick Editor on the right to type one-by-one, or click <strong>Bulk Upload / AI</strong> above to paste 50+ MCQs at once!
+                Use the Quick Editor on the right to type one-by-one, or click <strong>Bulk Upload / AI</strong> above to upload unlimited MCQs!
               </p>
             </div>
           ) : (
             <div className="space-y-2.5">
-              {questions.map((q, i) => {
-                const { questionText: cleanQText, explanation: hasSolution } = splitQuestionTextAndSolution(q.question_text);
+              {filteredQuestions.map((q) => {
+                const origIdx = questions.findIndex((item) => item.id === q.id);
+                const { questionText: cleanQText, hint: hasHint, explanation: hasSolution } = splitQuestionTextAndSolution(q.question_text);
                 return (
                   <div
                     key={q.id}
@@ -775,7 +897,7 @@ function QuestionsAdmin() {
                           )}
                         </button>
                         <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
-                          {i + 1}
+                          {origIdx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium text-foreground leading-snug line-clamp-3">
@@ -809,9 +931,14 @@ function QuestionsAdmin() {
                                 <ImageIcon className="w-2.5 h-2.5 text-indigo-600" /> Diagram
                               </span>
                             )}
-                            {hasSolution && (
+                            {hasHint && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                                <Lightbulb className="w-2.5 h-2.5 text-amber-600" /> Solution
+                                <Lightbulb className="w-2.5 h-2.5 text-amber-600" /> Hint
+                              </span>
+                            )}
+                            {hasSolution && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                <Check className="w-2.5 h-2.5 text-emerald-600" /> Solution
                               </span>
                             )}
                           </div>
@@ -1015,11 +1142,28 @@ function QuestionsAdmin() {
               </div>
             </div>
 
+            {/* Hint (संकेत - Optional pre-submit clue) */}
+            <div className="mb-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-xs font-semibold text-amber-700 uppercase tracking-wide flex items-center gap-1.5">
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                  Hint (संकेत - Optional)
+                </label>
+                <span className="text-[10px] text-slate-400">Shown if hint mode is ON</span>
+              </div>
+              <Textarea
+                value={draft.hint ?? ""}
+                onChange={(e) => setDraft((d) => ({ ...d, hint: e.target.value }))}
+                placeholder="Short clue or formula hint without giving away the final answer..."
+                className="min-h-[54px] text-xs resize-none rounded-xl bg-amber-50/15 border-amber-200/60 focus:border-amber-400"
+              />
+            </div>
+
             {/* Solution / Explanation (हल व व्याख्या - Optional) */}
             <div className="mb-4">
               <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-semibold text-amber-800 uppercase tracking-wide flex items-center gap-1.5">
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                <label className="text-xs font-semibold text-emerald-800 uppercase tracking-wide flex items-center gap-1.5">
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
                   Solution / Explanation (हल - Optional)
                 </label>
                 <span className="text-[10px] text-slate-400">Shown in test analysis</span>
@@ -1028,7 +1172,7 @@ function QuestionsAdmin() {
                 value={draft.explanation ?? ""}
                 onChange={(e) => setDraft((d) => ({ ...d, explanation: e.target.value }))}
                 placeholder="Step-by-step solution or formula explanation for students..."
-                className="min-h-[70px] text-xs resize-none rounded-xl bg-amber-50/20 border-amber-200/60 focus:border-amber-400"
+                className="min-h-[70px] text-xs resize-none rounded-xl bg-emerald-50/20 border-emerald-200/60 focus:border-emerald-400"
               />
             </div>
 

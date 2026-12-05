@@ -181,3 +181,68 @@ export const adminDeleteResource = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true, action: "deleted" };
   });
+
+const adminBulkQuestionsSchema = z
+  .object({
+    test_id: z.string().uuid(),
+    rows: z.array(z.record(z.unknown())).min(1),
+  })
+  .strict();
+
+export const adminBulkInsertQuestions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => adminBulkQuestionsSchema.parse(input))
+  .handler(async ({ data: input, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    let isAuthorized = false;
+    try {
+      const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
+        _user_id: context.userId,
+        _role: "admin",
+      });
+      if (isAdminRpc) isAuthorized = true;
+    } catch {}
+
+    if (!isAuthorized) {
+      const { data: roleRow } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (roleRow) isAuthorized = true;
+    }
+
+    if (!isAuthorized) {
+      try {
+        const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+        const email = (authUser.user?.email ?? "").toLowerCase().trim();
+        if (email && KNOWN_OWNER_EMAILS.includes(email)) {
+          isAuthorized = true;
+        }
+      } catch {}
+    }
+
+    if (!isAuthorized) {
+      throw new Error("Unauthorized: Only administrators can upload questions.");
+    }
+
+    const sanitizedRows = input.rows.map((r) => ({
+      ...r,
+      test_id: input.test_id,
+    }));
+
+    const chunkSize = 200;
+    let inserted = 0;
+    for (let i = 0; i < sanitizedRows.length; i += chunkSize) {
+      const chunk = sanitizedRows.slice(i, i + chunkSize);
+      const { error } = await (supabaseAdmin as any)
+        .from("cbt_questions")
+        .insert(chunk);
+      if (error) throw new Error(error.message);
+      inserted += chunk.length;
+    }
+
+    return { ok: true, inserted };
+  });

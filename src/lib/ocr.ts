@@ -15,6 +15,7 @@ export interface ParsedQuestion {
   topic: string | null;
   marks: number;
   sort_order: number;
+  hint?: string;
   explanation?: string;
   /** Where this question came from — undefined for local (non-AI) parsers.
    *  "extracted": question + all options were already present in the source.
@@ -548,6 +549,9 @@ export function parseFromJSON(
 
     const topic = item.topic || item.subject || defaultTopic;
     const marks = Number(item.marks || item.score || item.weightage) || defaultMarks;
+    const hint = typeof item.hint === "string" && item.hint.trim() ? item.hint.trim() : undefined;
+    const rawExplanation = item.explanation || item.solution || item.sol || item.rationale;
+    const explanation = typeof rawExplanation === "string" && rawExplanation.trim() ? rawExplanation.trim() : undefined;
 
     result.push({
       question_text: qText,
@@ -559,6 +563,8 @@ export function parseFromJSON(
       topic: topic || null,
       marks: marks > 0 ? marks : 1,
       sort_order: result.length,
+      hint,
+      explanation,
       source: "extracted",
     });
   });
@@ -636,6 +642,9 @@ export function toSupabaseFormat(
 }> {
   return questions.map((q) => {
     let qText = q.question_text;
+    if (q.hint && !qText.includes("<!-- HINT -->")) {
+      qText += `\n\n<!-- HINT -->\n${q.hint.trim()}\n<!-- /HINT -->`;
+    }
     if (q.explanation && !qText.includes("<!-- SOLUTION -->")) {
       qText += `\n\n<!-- SOLUTION -->\n${q.explanation.trim()}`;
     }

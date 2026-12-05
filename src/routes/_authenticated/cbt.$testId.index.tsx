@@ -7,13 +7,14 @@ import {
   Clock, Loader2, Send, ChevronLeft, ChevronRight, 
   Maximize2, Minimize2, RotateCcw, CheckCircle2, Bookmark, 
   AlertTriangle, FileText, HelpCircle, User, Sparkles, BookOpen,
-  LayoutGrid, X, Check, ShieldAlert
+  LayoutGrid, X, Check, ShieldAlert, Lightbulb
 } from "lucide-react";
 import { toast } from "sonner";
 import { startCbtAttempt, submitCbtAttempt } from "@/lib/cbt.functions";
-import { supabase } from "@/integrations/supabase/client";
+import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   AlertDialog,
@@ -42,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { StudentDiagramViewer } from "@/components/cbt/student-diagram-viewer";
 import { PyqBadge } from "@/components/cbt/pyq-badge";
 import { MathText } from "@/components/math-text";
+import { supabase } from "@/integrations/supabase/client";
 
 // -- Intelligent Section Icon & Badge Helper for Any Exam --
 function getSectionMeta(name: string) {
@@ -76,9 +78,8 @@ function getSectionMeta(name: string) {
 // -- Markdown / LaTeX / Diagram Image Renderer --
 function renderContent(text: string) {
   if (!text) return null;
-  // Clean any embedded solution or PYQ tags so test-takers see pristine text
-  let pureText = text.split(/<!--\s*SOLUTION\s*-->|\[SOLUTION\]:|---SOLUTION---/i)[0].trim();
-  pureText = pureText.replace(/<!--\s*PYQ:[\s\S]*?-->/gi, "").trim();
+  // Clean any embedded solution, hint, or PYQ tags so test-takers see pristine text
+  const pureText = parseQuestionRichContent(text).cleanText;
   if (!pureText) return null;
 
   // If it's literally just a raw image URL
@@ -276,6 +277,15 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   // Test state
   const [started, setStarted] = useState(false);
+  const hintPolicy: "optional" | "always" | "disabled" =
+    data?.test?.hint_policy === "always" || data?.test?.hint_policy === "disabled"
+      ? data.test.hint_policy
+      : "optional";
+  const [hintFeatureOn, setHintFeatureOn] = useState<boolean>(() => hintPolicy !== "disabled");
+  const [revealedHints, setRevealedHints] = useState<Set<string>>(() => new Set());
+  const effectiveHintOn = hintPolicy === "always" ? true : hintPolicy === "disabled" ? false : hintFeatureOn;
+  const questionsWithHintsCount = useMemo(() => questions.filter((q) => Boolean(q.hint)).length, [questions]);
+
   const [currentQIndex, setCurrentQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, "a" | "b" | "c" | "d">>({});
   const [reviewed, setReviewed] = useState<Set<string>>(new Set());
@@ -300,11 +310,13 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     }
     return Array.from(map.entries()).map(([name, qs]) => {
       const startIndex = questions.findIndex((q) => q.id === qs[0].id);
+      const totalMarks = qs.reduce((sum, q) => sum + Number(q.marks ?? 1), 0);
       return {
         name,
         questions: qs,
         startIndex,
         count: qs.length,
+        totalMarks,
         meta: getSectionMeta(name),
       };
     });
@@ -560,7 +572,9 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             </div>
             <div className="col-span-2 sm:col-span-1 bg-slate-800/80 p-3.5 rounded-2xl border border-white/5">
               <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Negative Marking</span>
-              <span className="text-lg font-black text-amber-400">-0.25 Marks</span>
+              <span className="text-lg font-black text-amber-400">
+                {data?.test?.negative_marking ? `-${data.test.negative_marks ?? 0} Marks` : "No Negative"}
+              </span>
             </div>
           </div>
 
@@ -581,12 +595,56 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                     <span className="text-base">{sec.meta.icon}</span>
                     <span className="text-xs font-bold text-slate-200 truncate">{sec.name}</span>
                   </div>
-                  <span className="text-xs font-mono font-bold text-indigo-300 px-2 py-0.5 rounded-md bg-indigo-500/10">
-                    {sec.count} Qs
+                  <span className="text-xs font-mono font-bold text-indigo-300 px-2 py-0.5 rounded-md bg-indigo-500/10 shrink-0">
+                    {sec.count} Qs · {sec.totalMarks}m
                   </span>
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Pre-Test Option: Hint Feature Toggle */}
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="text-xs sm:text-sm font-bold text-white">
+                  Question Hint Feature (संकेत सुविधा)
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-relaxed">
+                {hintPolicy === "disabled"
+                  ? "Strict Exam Mode: Hints are turned off during the test. Full solutions & hints unlock right after submitting."
+                  : hintPolicy === "always"
+                    ? `Enabled for this test (${questionsWithHintsCount} questions include hints). Full solutions unlock after submitting.`
+                    : `Choose before starting whether you want the "Show Hint" button ON or OFF during this test (${questionsWithHintsCount} Qs have hints).`}
+              </p>
+            </div>
+
+            {hintPolicy === "optional" ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={cn("text-xs font-bold", hintFeatureOn ? "text-amber-300" : "text-slate-400")}>
+                  {hintFeatureOn ? "ON" : "OFF"}
+                </span>
+                <Switch
+                  checked={hintFeatureOn}
+                  onCheckedChange={setHintFeatureOn}
+                  aria-label="Toggle Hint Feature before starting test"
+                />
+              </div>
+            ) : (
+              <Badge
+                variant="outline"
+                className={cn(
+                  "shrink-0 text-[11px]",
+                  hintPolicy === "always"
+                    ? "border-amber-400/50 text-amber-300 bg-amber-500/10"
+                    : "border-slate-600 text-slate-300 bg-slate-800/70"
+                )}
+              >
+                {hintPolicy === "always" ? "ON" : "OFF"}
+              </Badge>
+            )}
           </div>
 
           {/* Instructions Legend */}
@@ -893,6 +951,46 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                 );
               })}
             </div>
+
+            {/* Optional Question Hint Panel (Only when Hint Feature is ON) */}
+            {effectiveHintOn && currentQ?.hint && (
+              <div className="pt-1">
+                {!revealedHints.has(currentQ.id) ? (
+                  <button
+                    type="button"
+                    onClick={() => setRevealedHints((prev) => new Set(prev).add(currentQ.id))}
+                    className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800 transition shadow-2xs cursor-pointer"
+                  >
+                    <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Show Hint (संकेत देखें)</span>
+                  </button>
+                ) : (
+                  <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-4 text-xs sm:text-sm text-amber-950 space-y-1.5 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-amber-800 flex items-center gap-1.5 text-xs uppercase tracking-wide">
+                        <Lightbulb className="w-3.5 h-3.5 text-amber-600" /> Question Hint (संकेत)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedHints((prev) => {
+                            const next = new Set(prev);
+                            next.delete(currentQ.id);
+                            return next;
+                          })
+                        }
+                        className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer"
+                      >
+                        Hide
+                      </button>
+                    </div>
+                    <div className="leading-relaxed">
+                      <MathText text={currentQ.hint} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Keyboard shortcut hint for desktop */}
             <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 pt-2 font-medium">

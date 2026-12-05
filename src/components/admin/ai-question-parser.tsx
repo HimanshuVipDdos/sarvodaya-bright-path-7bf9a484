@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { adminSaveResource } from "@/lib/admin-resource.functions";
+import { adminBulkInsertQuestions, adminSaveResource } from "@/lib/admin-resource.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -133,7 +133,7 @@ export function AiQuestionParser({
         // Smart CSV / TSV split (handles quoted fields with commas, or tabs copied directly from Excel)
         const cols = splitCSVLine(line);
         if (cols.length < 5) return null;
-        const [q, a, b, c, d, correct, topic, marks, explanation] = cols.map((s) => s.trim().replace(/^"|"$/g, ""));
+        const [q, a, b, c, d, correct, topic, marks, explanation, hint] = cols.map((s) => s.trim().replace(/^"|"$/g, ""));
         const optMap: Record<string, "a" | "b" | "c" | "d"> = {
           a: "a", b: "b", c: "c", d: "d",
           "1": "a", "2": "b", "3": "c", "4": "d",
@@ -149,6 +149,7 @@ export function AiQuestionParser({
           topic: topic || defaultTopic || null,
           marks: Number(marks) || defaultMarks || 1,
           explanation: explanation || undefined,
+          hint: hint || undefined,
           sort_order: i,
         } satisfies ParsedQuestion;
       })
@@ -194,6 +195,7 @@ export function AiQuestionParser({
         correct_option: "b",
         topic: "General Knowledge",
         marks: 1,
+        hint: "Think of the city shifted from Calcutta in 1911.",
         explanation: "New Delhi was declared the capital of India in 1911 by King George V.",
       },
       {
@@ -205,6 +207,7 @@ export function AiQuestionParser({
         correct_option: "b",
         topic: "Mathematics",
         marks: 1,
+        hint: "Add two pairs together.",
         explanation: "Simple arithmetic addition: 2 + 2 = 4.",
       },
       {
@@ -216,6 +219,7 @@ export function AiQuestionParser({
         correct_option: "a",
         topic: "Hindi Literature",
         marks: 1,
+        hint: "Composed in Awadhi by Goswami ___.",
         explanation: "Goswami Tulsidas composed the Ramcharitmanas in the Awadhi language during the 16th century.",
       },
     ];
@@ -228,11 +232,11 @@ export function AiQuestionParser({
 
   // --- Download CSV Template ---
   function downloadCSVTemplate() {
-    const header = "question,option_a,option_b,option_c,option_d,correct,topic,marks,explanation";
+    const header = "question,option_a,option_b,option_c,option_d,correct,topic,marks,explanation,hint";
     const example = [
-      `"What is the capital of India?","Mumbai","New Delhi","Kolkata","Chennai","b","General Knowledge",1,"New Delhi is the official capital of India."`,
-      `"What is 2 + 2?","3","4","5","6","b","Mathematics",1,"Basic addition: 2 + 2 = 4."`,
-      `"Who wrote Ramcharitmanas?","Tulsidas","Surdas","Kabirdas","Mirabai","a","Hindi Literature",1,"Goswami Tulsidas composed the Ramcharitmanas in the Awadhi language."`,
+      `"What is the capital of India?","Mumbai","New Delhi","Kolkata","Chennai","b","General Knowledge",1,"New Delhi is the official capital of India.","Shifted from Calcutta in 1911"`,
+      `"What is 2 + 2?","3","4","5","6","b","Mathematics",1,"Basic addition: 2 + 2 = 4.","Simple addition of two pairs"`,
+      `"Who wrote Ramcharitmanas?","Tulsidas","Surdas","Kabirdas","Mirabai","a","Hindi Literature",1,"Goswami Tulsidas composed the Ramcharitmanas in the Awadhi language.","Awadhi poet Goswami"`,
     ].join("\n");
     const blob = new Blob([header + "\n" + example], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
@@ -435,21 +439,23 @@ export function AiQuestionParser({
 
       const toInsert = toSupabaseFormat(valid, testId);
 
-      // Insert in batches of 50 (Supabase limit)
-      const batchSize = 50;
+      const batchSize = 200;
       for (let i = 0; i < toInsert.length; i += batchSize) {
         setProcessingStep(`Saving ${Math.min(i + batchSize, toInsert.length)} of ${toInsert.length} questions...`);
         const batch = toInsert.slice(i, i + batchSize);
-        const { error } = await supabase.from("cbt_questions").insert(batch);
-        if (error) {
-          // RLS or session drift fallback: route batch through adminSaveResource
-          for (let j = 0; j < batch.length; j += 10) {
-            const sub = batch.slice(j, j + 10);
-            await Promise.all(
-              sub.map((row) =>
-                adminSaveResource({ data: { table: "cbt_questions", data: row as Record<string, unknown> } }),
-              ),
-            );
+        try {
+          await adminBulkInsertQuestions({ data: { test_id: testId, rows: batch as Record<string, unknown>[] } });
+        } catch {
+          const { error } = await supabase.from("cbt_questions").insert(batch);
+          if (error) {
+            for (let j = 0; j < batch.length; j += 10) {
+              const sub = batch.slice(j, j + 10);
+              await Promise.all(
+                sub.map((row) =>
+                  adminSaveResource({ data: { table: "cbt_questions", data: row as Record<string, unknown> } }),
+                ),
+              );
+            }
           }
         }
       }
@@ -1176,7 +1182,15 @@ Answer: B`}
                                 placeholder="Marks"
                               />
                             </div>
-                            <div>
+                            <div className="space-y-1.5">
+                              <Input
+                                value={q.hint || ""}
+                                onChange={(e) =>
+                                  updateQuestion(i, { hint: e.target.value })
+                                }
+                                className="text-xs h-7 border-amber-200/80 bg-amber-50/10"
+                                placeholder="Hint (संकेत - Optional clue before submit)"
+                              />
                               <Textarea
                                 value={q.explanation || ""}
                                 onChange={(e) =>

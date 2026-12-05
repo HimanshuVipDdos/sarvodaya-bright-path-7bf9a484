@@ -3,9 +3,10 @@ import { z } from "zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, ArrowLeft, XCircle, CheckCircle2, MinusCircle, BarChart3, Filter } from "lucide-react";
+import { Loader2, ArrowLeft, XCircle, CheckCircle2, MinusCircle, BarChart3, Filter, Lightbulb, BookOpen } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { getCbtAttemptResult } from "@/lib/cbt.functions";
+import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
 import { Section } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import { MathText } from "@/components/math-text";
@@ -194,59 +195,84 @@ function MistakesPage() {
               No questions match this filter.
             </div>
           ) : (
-            filteredAnswers.map((m: any, i: number) => (
-              <div key={m.question_id ?? i} className="glass-strong rounded-2xl border border-border/60 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5 text-sm font-semibold">
-                    {m.is_correct ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                    ) : m.selected_option ? (
-                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
-                    ) : (
-                      <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                    )}
-                    <div className="min-w-0">
-                      <span className="text-muted-foreground mr-1.5">Q{(m.sort_order ?? i) + 1}.</span>
-                      <MathText text={m.question_text} inline />
+            filteredAnswers.map((m: any, i: number) => {
+              const rich = parseQuestionRichContent(m.question_text, m.topic);
+              return (
+                <div key={m.question_id ?? i} className="glass-strong rounded-2xl border border-border/60 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-sm font-semibold min-w-0">
+                      {m.is_correct ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                      ) : m.selected_option ? (
+                        <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                      ) : (
+                        <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                      )}
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground mr-1.5">Q{(m.sort_order ?? i) + 1}.</span>
+                        <MathText text={rich.cleanText} inline />
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge variant="outline" className="text-[10px]">{m.topic || "General"}</Badge>
+                      <Badge variant="secondary" className="text-[10px]">+{m.marks ?? 1}m</Badge>
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Badge variant="outline" className="text-[10px]">{m.topic || "General"}</Badge>
-                    <Badge variant="secondary" className="text-[10px]">+{m.marks ?? 1}m</Badge>
-                  </div>
-                </div>
 
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs sm:text-sm">
-                  {(["a", "b", "c", "d"] as const).map((opt) => {
-                    const isCorrect = opt === m.correct_option;
-                    const isSelected = opt === m.selected_option;
-                    return (
-                      <div
-                        key={opt}
-                        className={cn(
-                          "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
-                          isCorrect
-                            ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
-                            : isSelected
-                              ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                              : "border-border/50 text-muted-foreground",
-                        )}
-                      >
-                        <span className="min-w-0">
-                          <strong className="uppercase mr-1">{opt})</strong>
-                          <MathText text={m[OPTION_LABELS[opt]]} inline />
-                        </span>
-                        {isCorrect && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
-                        {isSelected && !isCorrect && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs sm:text-sm">
+                    {(["a", "b", "c", "d"] as const).map((opt) => {
+                      const isCorrect = opt === m.correct_option;
+                      const isSelected = opt === m.selected_option;
+                      return (
+                        <div
+                          key={opt}
+                          className={cn(
+                            "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
+                            isCorrect
+                              ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                              : isSelected
+                                ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                : "border-border/50 text-muted-foreground",
+                          )}
+                        >
+                          <span className="min-w-0">
+                            <strong className="uppercase mr-1">{opt})</strong>
+                            <MathText text={m[OPTION_LABELS[opt]]} inline />
+                          </span>
+                          {isCorrect && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
+                          {isSelected && !isCorrect && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {!m.selected_option && (
+                    <div className="mt-2 text-xs text-muted-foreground">You skipped this question.</div>
+                  )}
+
+                  {rich.hint && (
+                    <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs">
+                      <div className="font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1.5 mb-1">
+                        <Lightbulb className="h-3.5 w-3.5" /> Hint
                       </div>
-                    );
-                  })}
+                      <div className="text-foreground/90">
+                        <MathText text={rich.hint} />
+                      </div>
+                    </div>
+                  )}
+
+                  {rich.explanation && (
+                    <div className="mt-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs">
+                      <div className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 mb-1">
+                        <BookOpen className="h-3.5 w-3.5" /> Solution / Explanation (हल)
+                      </div>
+                      <div className="text-foreground/90">
+                        <MathText text={rich.explanation} />
+                      </div>
+                    </div>
+                  )}
                 </div>
-                {!m.selected_option && (
-                  <div className="mt-2 text-xs text-muted-foreground">You skipped this question.</div>
-                )}
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

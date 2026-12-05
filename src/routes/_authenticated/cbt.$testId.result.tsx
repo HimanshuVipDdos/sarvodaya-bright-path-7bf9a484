@@ -7,7 +7,7 @@ import { motion } from "framer-motion";
 import {
   Loader2, Trophy, Search, ArrowLeft, Award, Clock, Target, TrendingUp,
   TrendingDown, CheckCircle2, XCircle, MinusCircle, Flame, Sparkles,
-  History, BarChart3, AlertTriangle, Zap, BookOpen, ExternalLink,
+  History, BarChart3, AlertTriangle, Zap, BookOpen, ExternalLink, Lightbulb,
 } from "lucide-react";
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
@@ -15,6 +15,7 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { getCbtAttemptResult } from "@/lib/cbt.functions";
+import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -757,51 +758,72 @@ function ResultPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredQuestions.slice(0, 25).map((q: any, idx: number) => (
-                  <div key={q.question_id ?? idx} className="rounded-2xl border border-border/60 bg-background/60 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-2.5 text-sm font-semibold min-w-0 flex-1">
-                        {q.is_correct ? (
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                        ) : q.selected_option ? (
-                          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
-                        ) : (
-                          <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <MathText text={q.question_text} />
-                        </div>
-                      </div>
-                      <Badge variant="outline" className="shrink-0 text-[10px]">{q.topic}</Badge>
-                    </div>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
-                      {OPTION_KEYS.map((opt) => {
-                        const isCorr = opt === q.correct_option;
-                        const isSel = opt === q.selected_option;
-                        return (
-                          <div
-                            key={opt}
-                            className={cn(
-                              "rounded-xl border px-3 py-2 flex items-center justify-between gap-2 min-w-0",
-                              isCorr
-                                ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
-                                : isSel
-                                  ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                                  : "border-border/50 text-muted-foreground",
-                            )}
-                          >
-                            <span className="flex items-baseline gap-1.5 min-w-0">
-                              <strong className="uppercase shrink-0">{opt})</strong>
-                              <MathText text={q[OPTION_FIELDS[opt]]} inline />
-                            </span>
-                            {isCorr && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
-                            {isSel && !isCorr && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
+                {filteredQuestions.slice(0, 25).map((q: any, idx: number) => {
+                  const rich = parseQuestionRichContent(q.question_text, q.topic);
+                  return (
+                    <div key={q.question_id ?? idx} className="rounded-2xl border border-border/60 bg-background/60 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 text-sm font-semibold min-w-0 flex-1">
+                          {q.is_correct ? (
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                          ) : q.selected_option ? (
+                            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                          ) : (
+                            <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <MathText text={rich.cleanText} />
                           </div>
-                        );
-                      })}
+                        </div>
+                        <Badge variant="outline" className="shrink-0 text-[10px]">{q.topic}</Badge>
+                      </div>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
+                        {OPTION_KEYS.map((opt) => {
+                          const isCorr = opt === q.correct_option;
+                          const isSel = opt === q.selected_option;
+                          return (
+                            <div
+                              key={opt}
+                              className={cn(
+                                "rounded-xl border px-3 py-2 flex items-center justify-between gap-2 min-w-0",
+                                isCorr
+                                  ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                                  : isSel
+                                    ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                    : "border-border/50 text-muted-foreground",
+                              )}
+                            >
+                              <span className="flex items-baseline gap-1.5 min-w-0">
+                                <strong className="uppercase shrink-0">{opt})</strong>
+                                <MathText text={q[OPTION_FIELDS[opt]]} inline />
+                              </span>
+                              {isCorr && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
+                              {isSel && !isCorr && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {rich.hint && (
+                        <div className="mt-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                          <div className="font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1 mb-0.5">
+                            <Lightbulb className="h-3.5 w-3.5" /> Hint
+                          </div>
+                          <MathText text={rich.hint} />
+                        </div>
+                      )}
+
+                      {rich.explanation && (
+                        <div className="mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                          <div className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1 mb-0.5">
+                            <BookOpen className="h-3.5 w-3.5" /> Solution (हल)
+                          </div>
+                          <MathText text={rich.explanation} />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {filteredQuestions.length > 25 && effectiveAttemptId && (
                   <div className="text-center pt-2">
                     <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }}>

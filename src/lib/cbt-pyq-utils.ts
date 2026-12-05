@@ -13,6 +13,42 @@ export interface PyqMeta {
   is_pyq?: boolean;
 }
 
+export type CbtHintPolicy = "optional" | "always" | "disabled";
+
+export interface CbtTestMeta {
+  hintPolicy: CbtHintPolicy;
+  cleanDescription: string;
+}
+
+export function parseCbtTestMeta(rawDescription: string | null | undefined): CbtTestMeta {
+  const raw = rawDescription ?? "";
+  const match = raw.match(/<!--\s*CBT_META:\s*(\{[\s\S]*?\})\s*-->/i);
+  let hintPolicy: CbtHintPolicy = "optional";
+  if (match) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      if (parsed?.hintPolicy === "always" || parsed?.hintPolicy === "disabled" || parsed?.hintPolicy === "optional") {
+        hintPolicy = parsed.hintPolicy;
+      }
+    } catch {
+      // ignore malformed tag
+    }
+  }
+  const cleanDescription = raw.replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "").trim();
+  return { hintPolicy, cleanDescription };
+}
+
+export function buildCbtTestDescription(
+  cleanDescription: string | null | undefined,
+  hintPolicy: CbtHintPolicy = "optional"
+): string | null {
+  const clean = (cleanDescription ?? "")
+    .replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "")
+    .trim();
+  const tag = `<!-- CBT_META: ${JSON.stringify({ hintPolicy })} -->`;
+  return clean ? `${clean}\n\n${tag}` : tag;
+}
+
 export interface NormalizedQuestionPayload {
   question_text: string;
   option_a: string;
@@ -22,6 +58,7 @@ export interface NormalizedQuestionPayload {
   correct_option: "a" | "b" | "c" | "d";
   topic?: string | null;
   marks?: number;
+  hint?: string;
   explanation?: string;
   pyq?: PyqMeta | null;
   has_diagram?: boolean;
@@ -177,12 +214,62 @@ export function formatPyqLabel(pyq: PyqMeta | null | undefined): string {
 }
 
 /**
- * Encodes PYQ metadata and Solution cleanly into the final `question_text` column.
+ * Extracts clean question text, PYQ tag, Hint, and Solution from stored question_text.
+ */
+export function parseQuestionRichContent(
+  rawText: string,
+  topic?: string | null
+): {
+  cleanText: string;
+  hint: string;
+  explanation: string;
+  pyq: PyqMeta | null;
+} {
+  if (!rawText) return { cleanText: "", hint: "", explanation: "", pyq: null };
+
+  let work = rawText;
+  let explanation = "";
+  let hint = "";
+
+  // 1. Extract Solution block (must come before Hint if placed after, or split cleanly)
+  const solSplit = work.split(/<!--\s*SOLUTION\s*-->|\[SOLUTION\]:|---SOLUTION---/i);
+  if (solSplit.length > 1) {
+    work = solSplit[0];
+    explanation = solSplit.slice(1).join("\n").trim();
+  }
+
+  // 2. Extract Hint block (<!-- HINT -->...<!-- /HINT --> or [HINT]: ...)
+  const hintBlockMatch = work.match(/<!--\s*HINT\s*-->([\s\S]*?)<!--\s*\/HINT\s*-->/i);
+  if (hintBlockMatch) {
+    hint = hintBlockMatch[1].trim();
+    work = work.replace(hintBlockMatch[0], "");
+  } else {
+    const hintBracket = work.match(/\[HINT\]:([\s\S]*)$/i);
+    if (hintBracket) {
+      hint = hintBracket[1].trim();
+      work = work.replace(hintBracket[0], "");
+    }
+  }
+
+  // 3. Extract PYQ tag & clean remaining text
+  const { pyq, cleanText } = extractPyqMetadata(work, topic);
+
+  return {
+    cleanText: cleanText.trim(),
+    hint,
+    explanation,
+    pyq,
+  };
+}
+
+/**
+ * Encodes PYQ metadata, Hint, and Solution cleanly into the final `question_text` column.
  */
 export function buildFinalQuestionText(
   baseQuestionText: string,
   explanation?: string,
-  pyq?: PyqMeta | null
+  pyq?: PyqMeta | null,
+  hint?: string
 ): string {
   let result = baseQuestionText.trim();
 
@@ -195,6 +282,11 @@ export function buildFinalQuestionText(
       tier: pyq.tier || undefined,
       paper: pyq.paper || undefined,
     })} -->`;
+  }
+
+  // Append structured Hint comment if present
+  if (hint && hint.trim()) {
+    result += `\n\n<!-- HINT -->\n${hint.trim()}\n<!-- /HINT -->`;
   }
 
   // Append structured Solution comment if present
@@ -418,13 +510,17 @@ export function parseTeacherJsonQuestions(rawInput: string): {
       "a";
     const correctOpt = normalizeCorrectOption(rawAnswer);
 
-    // Solution / Explanation
+    // Hint (optional pre-submit clue)
+    const hint = normalizeMarkdownImages(
+      String(item.hint ?? item.clue ?? "").trim()
+    );
+
+    // Solution / Explanation (post-submit explanation)
     const explanation = normalizeMarkdownImages(
       String(
         item.explanation ??
           item.solution ??
           item.sol ??
-          item.hint ??
           item.rationale ??
           ""
       ).trim()
@@ -480,6 +576,7 @@ export function parseTeacherJsonQuestions(rawInput: string): {
       optB.includes("![") ||
       optC.includes("![") ||
       optD.includes("![") ||
+      hint.includes("![") ||
       explanation.includes("![");
 
     if (hasDiagram) diagramCount++;
@@ -494,6 +591,7 @@ export function parseTeacherJsonQuestions(rawInput: string): {
       correct_option: correctOpt,
       topic,
       marks,
+      hint,
       explanation,
       pyq: itemPyq,
       has_diagram: hasDiagram,

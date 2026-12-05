@@ -4,11 +4,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   Plus, Loader2, Pencil, Trash2, ListChecks, BarChart3, ClipboardList,
-  Search, Sparkles, ArrowRight, CheckCircle2, FileText, Clock,
+  Search, Sparkles, ArrowRight, CheckCircle2, FileText, Clock, Lightbulb,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminDeleteResource, adminSaveResource } from "@/lib/admin-resource.functions";
+import { buildCbtTestDescription, parseCbtTestMeta, type CbtHintPolicy } from "@/lib/cbt-pyq-utils";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,7 @@ const emptyForm = {
   id: "", title: "", description: "", access_mode: "free" as "free" | "paid" | "batch",
   batch_id: "", duration_minutes: 30, marks_per_question: 1, is_published: false,
   negative_marking: false, negative_marks: 0.25, question_limit: "" as string | number,
+  hint_policy: "optional" as CbtHintPolicy,
 };
 
 const EXAM_PRESETS = [
@@ -94,15 +96,33 @@ function CbtAdmin() {
     },
   });
 
-  const { data: questionCounts = {} } = useQuery({
+  const { data: questionMeta = { counts: {} as Record<string, number>, sections: {} as Record<string, Record<string, number>> } } = useQuery({
     queryKey: ["admin", "cbt_question_counts"],
     queryFn: async () => {
-      const { data } = await supabase.from("cbt_questions").select("test_id");
       const counts: Record<string, number> = {};
-      for (const q of data ?? []) counts[q.test_id] = (counts[q.test_id] ?? 0) + 1;
-      return counts;
+      const sections: Record<string, Record<string, number>> = {};
+      const PAGE = 1000;
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase
+          .from("cbt_questions")
+          .select("test_id, topic")
+          .range(offset, offset + PAGE - 1);
+        if (error || !data) break;
+        for (const q of data) {
+          counts[q.test_id] = (counts[q.test_id] ?? 0) + 1;
+          const sec = q.topic?.trim() || "General";
+          sections[q.test_id] ??= {};
+          sections[q.test_id][sec] = (sections[q.test_id][sec] ?? 0) + 1;
+        }
+        if (data.length < PAGE) break;
+        offset += PAGE;
+      }
+      return { counts, sections };
     },
   });
+  const questionCounts = questionMeta.counts;
+  const questionSections = questionMeta.sections;
 
   const filteredTests = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -136,13 +156,15 @@ function CbtAdmin() {
 
   function openEdit(t: TestRow) {
     setEditingId(t.id);
+    const { hintPolicy, cleanDescription } = parseCbtTestMeta(t.description);
     setForm({
-      id: t.id, title: t.title, description: t.description ?? "", access_mode: t.access_mode,
+      id: t.id, title: t.title, description: cleanDescription, access_mode: t.access_mode,
       batch_id: t.batch_id ?? "", duration_minutes: t.duration_minutes, marks_per_question: t.marks_per_question,
       is_published: t.is_published,
       negative_marking: t.negative_marking ?? false,
       negative_marks: t.negative_marks ?? 0.25,
       question_limit: t.question_limit ?? "",
+      hint_policy: hintPolicy,
     });
     setOpen(true);
   }
@@ -152,7 +174,7 @@ function CbtAdmin() {
       if (!form.title.trim()) throw new Error("Enter a test title");
       const payload = {
         title: form.title.trim(),
-        description: form.description || null,
+        description: buildCbtTestDescription(form.description, form.hint_policy),
         access_mode: form.access_mode,
         batch_id: form.access_mode === "batch" ? form.batch_id || null : null,
         duration_minutes: Number(form.duration_minutes) || 30,
@@ -290,11 +312,27 @@ function CbtAdmin() {
               )}
               {filteredTests.map((t) => {
                 const qCount = questionCounts[t.id] ?? 0;
+                const secEntries = Object.entries(questionSections[t.id] ?? {}).sort((a, b) => b[1] - a[1]);
+                const { hintPolicy } = parseCbtTestMeta(t.description);
                 return (
                   <motion.tr key={t.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-border/40 last:border-0 hover:bg-muted/30">
                     <td className="py-3 pr-3 align-middle">
                       <div className="font-semibold text-foreground">{t.title}</div>
-                      {t.access_mode === "batch" && <div className="text-xs text-muted-foreground">{t.batch?.title}</div>}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {t.access_mode === "batch" && <span className="text-xs text-muted-foreground mr-1">{t.batch?.title}</span>}
+                        {secEntries.slice(0, 4).map(([sec, cnt]) => (
+                          <span key={sec} className="inline-flex items-center rounded-md bg-muted/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            {sec}: {cnt}
+                          </span>
+                        ))}
+                        {secEntries.length > 4 && (
+                          <span className="text-[10px] text-muted-foreground">+{secEntries.length - 4} sections</span>
+                        )}
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                          <Lightbulb className="h-2.5 w-2.5" />
+                          {hintPolicy === "disabled" ? "Hints Off" : hintPolicy === "always" ? "Hints On" : "Pre-Test Hint Choice"}
+                        </span>
+                      </div>
                     </td>
                     <td className="py-3 pr-3 align-middle">
                       <Badge variant={t.access_mode === "free" ? "secondary" : "outline"} className="capitalize">
@@ -431,12 +469,34 @@ function CbtAdmin() {
             <div>
               <Label className="text-xs">Question limit (optional)</Label>
               <Input
-                type="number" min={1} placeholder="Leave blank to use all questions"
+                type="number" min={1} placeholder="Leave blank to use unlimited / all questions"
                 value={form.question_limit}
                 onChange={(e) => setForm((f) => ({ ...f, question_limit: e.target.value === "" ? "" : Number(e.target.value) }))}
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
-                If set, each student gets this many random questions from your question bank.
+                Leave blank so students attempt all uploaded questions (supports unlimited questions).
+              </p>
+            </div>
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+                <Label className="text-xs font-semibold">Question Hint Feature (Pre-Test Setting)</Label>
+              </div>
+              <Select
+                value={form.hint_policy}
+                onValueChange={(v) => setForm((f) => ({ ...f, hint_policy: v as CbtHintPolicy }))}
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="optional">Pre-Test Option — Let Student toggle Hints ON/OFF before starting</SelectItem>
+                  <SelectItem value="always">Always ON — Show Hints button during test</SelectItem>
+                  <SelectItem value="disabled">Strict Exam Mode — Hints hidden during test (shown after submit)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Step-by-step Solutions & Hints are always visible in the scorecard analysis after submitting.
               </p>
             </div>
             <div className="rounded-xl border border-border/60 p-3">

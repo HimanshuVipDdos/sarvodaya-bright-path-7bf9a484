@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { parseCbtTestMeta, parseQuestionRichContent, buildFinalQuestionText } from "@/lib/cbt-pyq-utils";
 import { z } from "zod";
 
 const testIdSchema = z.object({ test_id: z.string().uuid("Invalid test ID format") }).strict();
@@ -11,6 +12,23 @@ const submitCbtSchema = z.object({
     selected_option: z.enum(["a", "b", "c", "d"]).nullable()
   }).strict())
 }).strict();
+
+async function fetchAllPaginated<T = any>(
+  buildPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>
+): Promise<T[]> {
+  const PAGE = 1000;
+  const all: T[] = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await buildPage(offset, offset + PAGE - 1);
+    if (error) throw new Error(error.message);
+    const batch = data ?? [];
+    all.push(...batch);
+    if (batch.length < PAGE) break;
+    offset += PAGE;
+  }
+  return all;
+}
 
 // ---------- Start (or resume) an attempt ----------
 export const startCbtAttempt = createServerFn({ method: "POST" })
@@ -30,6 +48,8 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     if (testErr) throw new Error(testErr.message);
     if (!test || !test.is_published) throw new Error("This test is not available.");
 
+    const { hintPolicy, cleanDescription } = parseCbtTestMeta(test.description);
+
     // Resume an existing attempt if one is already in progress or submitted.
     const { data: existing } = await (supabaseAdmin as any)
       .from("cbt_attempts")
@@ -46,10 +66,11 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         test: {
           id: test.id,
           title: test.title,
-          description: test.description,
+          description: cleanDescription || null,
           duration_minutes: test.duration_minutes,
           negative_marking: !!test.negative_marking,
           negative_marks: Number(test.negative_marks ?? 0),
+          hint_policy: hintPolicy,
         },
         questions: [],
       };
@@ -68,14 +89,16 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
       attemptId = created.id;
     }
 
-    const { data: allQuestions, error: qErr } = await supabaseAdmin
-      .from("cbt_questions")
-      .select("id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic")
-      .eq("test_id", data.test_id)
-      .order("sort_order", { ascending: true });
-    if (qErr) throw new Error(qErr.message);
+    const allQuestions = await fetchAllPaginated((from, to) =>
+      supabaseAdmin
+        .from("cbt_questions")
+        .select("id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic")
+        .eq("test_id", data.test_id)
+        .order("sort_order", { ascending: true })
+        .range(from, to)
+    );
 
-    let questions = allQuestions ?? [];
+    let questions = allQuestions;
 
     // If the admin capped the question count, give each student a fixed
     // random subset (picked once, then reused on resume so it never changes
@@ -90,17 +113,31 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
       questions = questions.filter((q: any) => idSet.has(q.id));
     }
 
+    // Never leak <!-- SOLUTION --> to client during live exam; extract hint separately
+    const safeQuestions = questions.map((q: any) => {
+      const parsed = parseQuestionRichContent(q.question_text, q.topic);
+      const safeText = parsed.pyq
+        ? buildFinalQuestionText(parsed.cleanText, undefined, parsed.pyq, undefined)
+        : parsed.cleanText;
+      return {
+        ...q,
+        question_text: safeText,
+        hint: hintPolicy === "disabled" ? null : (parsed.hint || null),
+      };
+    });
+
     return {
       attempt_id: attemptId,
       test: {
         id: test.id,
         title: test.title,
-        description: test.description,
+        description: cleanDescription || null,
         duration_minutes: test.duration_minutes,
         negative_marking: !!test.negative_marking,
         negative_marks: Number(test.negative_marks ?? 0),
+        hint_policy: hintPolicy,
       },
-      questions,
+      questions: safeQuestions,
     };
   });
 
@@ -128,19 +165,21 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
       .maybeSingle();
     if (testErr) throw new Error(testErr.message);
 
-    const { data: allQuestions, error: qErr } = await supabaseAdmin
-      .from("cbt_questions")
-      .select("id,correct_option,marks,topic")
-      .eq("test_id", attempt.test_id);
-    if (qErr) throw new Error(qErr.message);
+    const allQuestions = await fetchAllPaginated((from, to) =>
+      supabaseAdmin
+        .from("cbt_questions")
+        .select("id,correct_option,marks,topic")
+        .eq("test_id", attempt.test_id)
+        .range(from, to)
+    );
 
     // Only grade the subset the student was actually shown (relevant when
     // the test has a question_limit), so questions they never saw don't
     // count as "unanswered" against them.
     const attemptQuestionIds = attempt.question_ids as string[] | null;
     const questions = attemptQuestionIds && attemptQuestionIds.length > 0
-      ? (allQuestions ?? []).filter((q) => attemptQuestionIds.includes(q.id))
-      : (allQuestions ?? []);
+      ? allQuestions.filter((q) => attemptQuestionIds.includes(q.id))
+      : allQuestions;
 
     const negativeMarkingOn = !!test?.negative_marking;
     const negativeMarks = Number(test?.negative_marks ?? 0);
@@ -186,8 +225,11 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
     score = Math.round(score * 100) / 100;
     score = Math.max(0, score);
 
-    if (answerRows.length > 0) {
-      const { error: ansErr } = await supabaseAdmin.from("cbt_answers").upsert(answerRows, { onConflict: "attempt_id,question_id" });
+    for (let i = 0; i < answerRows.length; i += 500) {
+      const chunk = answerRows.slice(i, i + 500);
+      const { error: ansErr } = await supabaseAdmin
+        .from("cbt_answers")
+        .upsert(chunk, { onConflict: "attempt_id,question_id" });
       if (ansErr) throw new Error(ansErr.message);
     }
 
@@ -196,7 +238,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
       .update({
         status: "submitted",
         submitted_at: new Date().toISOString(),
-        total_questions: questions?.length ?? 0,
+        total_questions: questions.length,
         correct_count: correctCount,
         wrong_count: wrongCount,
         unanswered_count: unansweredCount,
@@ -239,19 +281,25 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
       return durationMinutes > 0 ? Math.min(diff, durationMinutes * 60) : diff;
     };
 
-    const [{ data: profile }, { data: allTestAttempts }, { data: answers }, { data: myHistoryRaw }] = await Promise.all([
+    const [{ data: profile }, allTestAttempts, answers, { data: myHistoryRaw }] = await Promise.all([
       supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
-      supabaseAdmin
-        .from("cbt_attempts")
-        .select("id,user_id,score,max_score,correct_count,wrong_count,unanswered_count,started_at,submitted_at")
-        .eq("test_id", attempt.test_id)
-        .eq("status", "submitted")
-        .order("score", { ascending: false })
-        .order("submitted_at", { ascending: true }),
-      supabaseAdmin
-        .from("cbt_answers")
-        .select("selected_option,is_correct,question:cbt_questions(id,question_text,option_a,option_b,option_c,option_d,correct_option,topic,marks,sort_order)")
-        .eq("attempt_id", attempt.id),
+      fetchAllPaginated((from, to) =>
+        supabaseAdmin
+          .from("cbt_attempts")
+          .select("id,user_id,score,max_score,correct_count,wrong_count,unanswered_count,started_at,submitted_at")
+          .eq("test_id", attempt.test_id)
+          .eq("status", "submitted")
+          .order("score", { ascending: false })
+          .order("submitted_at", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPaginated((from, to) =>
+        supabaseAdmin
+          .from("cbt_answers")
+          .select("selected_option,is_correct,question:cbt_questions(id,question_text,option_a,option_b,option_c,option_d,correct_option,topic,marks,sort_order)")
+          .eq("attempt_id", attempt.id)
+          .range(from, to)
+      ),
       supabaseAdmin
         .from("cbt_attempts")
         .select("id,test_id,score,max_score,correct_count,wrong_count,unanswered_count,total_questions,started_at,submitted_at,test:cbt_tests(id,title,duration_minutes)")
