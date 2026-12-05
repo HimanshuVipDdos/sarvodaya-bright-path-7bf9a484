@@ -538,17 +538,27 @@ function ResultPage() {
           let slowCorrect = 0;
           let rushWrong = 0;
           let conceptualWrong = 0;
+          let timeCorrect = 0;
+          let timeWrong = 0;
+          let timeSkipped = 0;
           for (const ans of answersList) {
             const sec = Number(ans.time_spent_seconds ?? 0);
-            if (!ans.selected_option) continue;
+            if (!ans.selected_option) {
+              timeSkipped += sec;
+              continue;
+            }
             if (ans.is_correct) {
+              timeCorrect += sec;
               if (sec <= 45) fastCorrect++;
               else slowCorrect++;
             } else {
+              timeWrong += sec;
               if (sec > 0 && sec <= 25) rushWrong++;
               else conceptualWrong++;
             }
           }
+          const totalTrackedSec = Math.max(1, timeCorrect + timeWrong + timeSkipped);
+          const hasTrackedTime = timeCorrect + timeWrong + timeSkipped > 0;
           const painTopics = (analytics?.topic_stats ?? [])
             .filter((t: any) => t.accuracy < 60)
             .sort((a: any, b: any) => a.accuracy - b.accuracy)
@@ -609,6 +619,24 @@ function ResultPage() {
                   <div className="text-[10px] text-muted-foreground">Needs revision</div>
                 </div>
               </div>
+
+              {hasTrackedTime && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-foreground">Quality of Time Spent</span>
+                    <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+                      <span className="text-emerald-600 font-semibold">Correct: {fmtDuration(timeCorrect)} ({Math.round((timeCorrect / totalTrackedSec) * 100)}%)</span>
+                      <span className="text-rose-600 font-semibold">Wrong: {fmtDuration(timeWrong)} ({Math.round((timeWrong / totalTrackedSec) * 100)}%)</span>
+                      <span className="font-semibold">Skipped: {fmtDuration(timeSkipped)} ({Math.round((timeSkipped / totalTrackedSec) * 100)}%)</span>
+                    </div>
+                  </div>
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div style={{ width: `${(timeCorrect / totalTrackedSec) * 100}%` }} className="bg-emerald-500" />
+                    <div style={{ width: `${(timeWrong / totalTrackedSec) * 100}%` }} className="bg-rose-500" />
+                    <div style={{ width: `${(timeSkipped / totalTrackedSec) * 100}%` }} className="bg-slate-400" />
+                  </div>
+                </div>
+              )}
 
               {painTopics.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
