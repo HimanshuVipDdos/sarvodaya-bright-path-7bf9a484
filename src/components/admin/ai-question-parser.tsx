@@ -722,24 +722,24 @@ export function AiQuestionParser({
 
                 {/* AI prompt helper */}
                 <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-primary">💡 ChatGPT / Gemini Prompt (Unlimited Batches + LaTeX + Hint + Solution)</p>
-                  <p className="text-[10px] text-muted-foreground">Copy this prompt to generate unlimited questions in clean 40Q batches with proper LaTeX, Hints &amp; Step-by-Step Solutions:</p>
+                  <p className="text-[11px] font-semibold text-primary">💡 Gemini / ChatGPT Prompt (Unlimited Questions + LaTeX + Hint + Solution)</p>
+                  <p className="text-[10px] text-muted-foreground">Copy and paste this into Gemini or ChatGPT to generate any number of exam-ready questions in valid JSON:</p>
                   <div className="bg-background rounded-lg p-2 text-[10px] font-mono text-slate-700 select-all overflow-x-auto whitespace-pre-wrap">
-                    {`Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] as a valid JSON array.
+                    {`Generate [NUMBER, e.g. 50 / 100 / 150] high-yield exam-level MCQ questions for [EXAM / SUBJECT] as a single valid JSON array.
 Rules:
-1. Unlimited batches: STOP cleanly after Q40 so I can say "Continue Batch 2" for Q41–Q80, etc.
+1. Output ONLY a valid JSON array (no markdown text outside JSON).
 2. LaTeX & Chemistry: Wrap math/chemistry in $...$ and DOUBLE-ESCAPE all backslashes inside JSON strings (e.g. "$\\\\frac{a}{b}$", "$\\\\sqrt{x}$", "$\\\\ce{H2O}$", "$\\\\times$", "$\\\\rightarrow$").
-3. Bilingual (optional): Use "English || हिंदी" inside question_text, options, hint, and explanation if bilingual is requested.
-4. Always include BOTH "hint" (1-line clue without revealing answer) and "explanation" (step-by-step solution).
+3. Bilingual (optional): Use "English || हिंदी" inside question_text, options, hint, and explanation if bilingual is needed.
+4. Always include BOTH "hint" (1-line clue without revealing the answer) and "explanation" (clear step-by-step solution).
 Schema per item:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`}
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      const prompt = `Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] as a valid JSON array.\nRules:\n1. Unlimited batches: STOP cleanly after Q40 so I can say "Continue Batch 2" for Q41–Q80, etc.\n2. LaTeX & Chemistry: Wrap math/chemistry in $...$ and DOUBLE-ESCAPE all backslashes inside JSON strings (e.g. "$\\\\frac{a}{b}$", "$\\\\sqrt{x}$", "$\\\\ce{H2O}$", "$\\\\times$", "$\\\\rightarrow$").\n3. Bilingual (optional): Use "English || हिंदी" inside question_text, options, hint, and explanation if bilingual is requested.\n4. Always include BOTH "hint" (1-line clue without revealing answer) and "explanation" (step-by-step solution).\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`;
+                      const prompt = `Generate [NUMBER, e.g. 50 / 100 / 150] high-yield exam-level MCQ questions for [EXAM / SUBJECT] as a single valid JSON array.\nRules:\n1. Output ONLY a valid JSON array (no markdown text outside JSON).\n2. LaTeX & Chemistry: Wrap math/chemistry in $...$ and DOUBLE-ESCAPE all backslashes inside JSON strings (e.g. "$\\\\frac{a}{b}$", "$\\\\sqrt{x}$", "$\\\\ce{H2O}$", "$\\\\times$", "$\\\\rightarrow$").\n3. Bilingual (optional): Use "English || हिंदी" inside question_text, options, hint, and explanation if bilingual is needed.\n4. Always include BOTH "hint" (1-line clue without revealing the answer) and "explanation" (clear step-by-step solution).\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`;
                       navigator.clipboard?.writeText(prompt);
-                      toast.success("Anti-cutoff LaTeX + Hint + Solution prompt copied!");
+                      toast.success("Unlimited Gemini/ChatGPT JSON prompt copied!");
                     }}
                     className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
                   >

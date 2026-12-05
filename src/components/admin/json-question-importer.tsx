@@ -664,7 +664,7 @@ Schema per question:
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white rounded-xl border border-indigo-100 p-2.5">
                 <p className="text-[11px] text-slate-600 leading-snug">
-                  {AI_PROMPTS[activePromptKey].desc} — asks AI for <strong>40Q batches</strong> so JSON never cuts off mid-way.
+                  {AI_PROMPTS[activePromptKey].desc} — supports <strong>unlimited questions</strong> with Hint, Solution &amp; LaTeX.
                 </p>
                 <Button
                   type="button"
