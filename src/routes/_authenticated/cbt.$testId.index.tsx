@@ -549,6 +549,32 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const isPracticeReattempt = Boolean(data?.is_practice_reattempt);
+  const isInstantPractice =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("instant") === "1";
+  const [practiceSolutions, setPracticeSolutions] = useState<
+    Record<string, { correct_option: string; explanation?: string | null }>
+  >({});
+
+  useEffect(() => {
+    if (!isInstantPractice || !testId) return;
+    let cancelled = false;
+    supabase
+      .from("questions")
+      .select("id, correct_option, explanation")
+      .eq("test_id", testId)
+      .then(({ data: rows }) => {
+        if (cancelled || !rows) return;
+        const map: Record<string, { correct_option: string; explanation?: string | null }> = {};
+        for (const r of rows as any[]) {
+          map[r.id] = { correct_option: r.correct_option, explanation: r.explanation };
+        }
+        setPracticeSolutions(map);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isInstantPractice, testId]);
   const [practiceResult, setPracticeResult] = useState<{
     score: number;
     max_score: number;
@@ -1226,7 +1252,12 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               {(["a", "b", "c", "d"] as const).map((opt) => {
                 const optText = currentQ[`option_${opt}`];
                 if (!optText) return null;
-                const isSelected = answers[currentQ.id] === opt;
+                const selectedVal = answers[currentQ.id];
+                const isSelected = selectedVal === opt;
+                const sol = isInstantPractice ? practiceSolutions[currentQ.id] : undefined;
+                const showInstant = Boolean(isInstantPractice && selectedVal && sol);
+                const isCorrectOpt = showInstant && sol?.correct_option === opt;
+                const isWrongSelected = showInstant && isSelected && sol?.correct_option !== opt;
 
                 return (
                   <button
@@ -1235,14 +1266,24 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                     onClick={() => handleAnswerSelect(opt)}
                     className={cn(
                       "w-full min-w-0 text-left flex items-start gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition-all duration-150",
-                      isSelected
-                        ? "border-[#6043ED] bg-indigo-50/50 shadow-sm ring-2 ring-indigo-200/50"
-                        : "border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 bg-white"
+                      isCorrectOpt
+                        ? "border-emerald-500 bg-emerald-50/70 shadow-sm ring-2 ring-emerald-200/60"
+                        : isWrongSelected
+                          ? "border-rose-500 bg-rose-50/70 shadow-sm ring-2 ring-rose-200/60"
+                          : isSelected
+                            ? "border-[#6043ED] bg-indigo-50/50 shadow-sm ring-2 ring-indigo-200/50"
+                            : "border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 bg-white"
                     )}
                   >
                     <span className={cn(
                       "w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 transition-colors",
-                      isSelected ? "bg-[#6043ED] text-white shadow-xs" : "bg-slate-100 text-slate-700 border border-slate-200"
+                      isCorrectOpt
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : isWrongSelected
+                          ? "bg-rose-600 text-white shadow-xs"
+                          : isSelected
+                            ? "bg-[#6043ED] text-white shadow-xs"
+                            : "bg-slate-100 text-slate-700 border border-slate-200"
                     )}>
                       {opt.toUpperCase()}
                     </span>
@@ -1259,15 +1300,58 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                     <div className="shrink-0 pt-0.5">
                       <div className={cn(
                         "w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
-                        isSelected ? "border-[#6043ED] bg-[#6043ED]" : "border-slate-300 bg-white"
+                        isCorrectOpt
+                          ? "border-emerald-600 bg-emerald-600"
+                          : isWrongSelected
+                            ? "border-rose-600 bg-rose-600"
+                            : isSelected
+                              ? "border-[#6043ED] bg-[#6043ED]"
+                              : "border-slate-300 bg-white"
                       )}>
-                        {isSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                        {(isSelected || isCorrectOpt) && <Check className="w-3 h-3 text-white stroke-[3]" />}
                       </div>
                     </div>
                   </button>
                 );
               })}
             </div>
+
+            {/* Instant Practice Mode: Immediate Right/Wrong + Detailed Solution */}
+            {isInstantPractice && answers[currentQ.id] && practiceSolutions[currentQ.id] && (
+              (() => {
+                const sol = practiceSolutions[currentQ.id];
+                const isCorrect = answers[currentQ.id] === sol.correct_option;
+                return (
+                  <div
+                    className={cn(
+                      "rounded-2xl border p-4 space-y-2",
+                      isCorrect
+                        ? "border-emerald-300 bg-emerald-50/70"
+                        : "border-rose-300 bg-rose-50/70"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          "text-xs sm:text-sm font-bold",
+                          isCorrect ? "text-emerald-800" : "text-rose-800"
+                        )}
+                      >
+                        {isCorrect
+                          ? "✓ Correct Answer!"
+                          : `✗ Wrong Answer — Correct Option: ${sol.correct_option.toUpperCase()}`}
+                      </span>
+                    </div>
+                    {sol.explanation && (
+                      <div className="pt-1 border-t border-black/5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        <span className="font-bold text-slate-900 block mb-1">Detailed Solution:</span>
+                        {renderContent(bilingualSplit(sol.explanation, langMode))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            )}
 
             {/* Optional Question Hint Panel (Only when Hint Feature is ON) */}
             {effectiveHintOn && currentQ?.hint && (

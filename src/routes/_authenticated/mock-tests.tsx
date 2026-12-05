@@ -106,6 +106,9 @@ export const Route = createFileRoute("/_authenticated/mock-tests")({
 
 function MockTestsPage() {
   const { data } = useSuspenseQuery(mockTestsQuery);
+  const isPracticeMode =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("mode") === "practice";
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-72px)] bg-[#F8FAFC]">
@@ -146,11 +149,13 @@ function MockTestsPage() {
              <div className="flex items-center justify-center gap-4 mb-2">
                 <div className="h-px w-8 bg-slate-800/20" />
                 <h1 className="text-4xl sm:text-6xl font-black text-slate-800 tracking-tight uppercase">
-                   TEST PASS
+                   {isPracticeMode ? "PRACTICE MODE" : "TEST PASS"}
                 </h1>
                 <div className="h-px w-8 bg-slate-800/20" />
              </div>
-             <p className="text-slate-700 font-medium tracking-widest uppercase text-sm">Target • Score • Achieve</p>
+             <p className="text-slate-700 font-medium tracking-widest uppercase text-sm">
+               {isPracticeMode ? "Instant Answer • Detailed Solution" : "Target • Score • Achieve"}
+             </p>
           </div>
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10">
@@ -215,7 +220,13 @@ function MockTestsPage() {
                          )}
                       </div>
                       
-                      {t.attempt?.status === "submitted" ? (
+                      {isPracticeMode ? (
+                        <Link to="/cbt/$testId" params={{ testId: t.id }} search={{ instant: "1" } as any}>
+                          <Button className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md px-8 py-6 font-bold shadow-md hover:scale-105 transition-transform">
+                             Practice Now
+                          </Button>
+                        </Link>
+                      ) : t.attempt?.status === "submitted" ? (
                         <div className="flex items-center gap-2">
                           <Link
                             to="/cbt/$testId/result"

@@ -303,7 +303,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </div>
             <nav className="space-y-0.5">
               <NavItem to="/batches" icon={Layers} label="Batches" active={pathname.startsWith("/batches") || pathname.startsWith("/my-batch")} onClick={() => setSidebarOpen(false)} />
-              <NavItem to="/mock-tests" icon={FileText} label="Test Series" active={pathname.startsWith("/mock-tests")} onClick={() => setSidebarOpen(false)} />
+              <NavItem to="/mock-tests" icon={FileText} label="Test Series" active={pathname.startsWith("/mock-tests") && !(typeof window !== "undefined" && window.location.search.includes("mode=practice"))} onClick={() => setSidebarOpen(false)} />
+              <NavItem to="/mock-tests?mode=practice" icon={FileText} label="Practice" active={pathname.startsWith("/mock-tests") && typeof window !== "undefined" && window.location.search.includes("mode=practice")} onClick={() => setSidebarOpen(false)} />
             </nav>
           </div>
 
