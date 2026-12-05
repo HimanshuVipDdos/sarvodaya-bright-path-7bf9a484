@@ -485,7 +485,8 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const sections = useMemo(() => {
     const map = new Map<string, any[]>();
     for (const q of questions) {
-      const sName = q.topic?.trim() || "General Section";
+      const rawTopic = q.topic?.trim() || "General Section";
+      const sName = rawTopic.split(/\s+[-–:]\s+/)[0].trim() || rawTopic;
       if (!map.has(sName)) {
         map.set(sName, []);
       }
@@ -530,6 +531,17 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     }
   }, [currentQ?.id]);
 
+  // Live Current Question Timer
+  const [questionElapsed, setQuestionElapsed] = useState(0);
+  useEffect(() => {
+    setQuestionElapsed(0);
+    if (!started) return;
+    const iv = window.setInterval(() => {
+      setQuestionElapsed((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [currentQ?.id, started]);
+
   // Identify which section current question belongs to
   const currentSection = useMemo(() => {
     return sections.find((s) => s.questions.some((q) => q.id === currentQ?.id)) || sections[0];
@@ -553,29 +565,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const isInstantPractice =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("instant") === "1";
-  const [practiceSolutions, setPracticeSolutions] = useState<
-    Record<string, { correct_option: string; explanation?: string | null }>
-  >({});
-
-  useEffect(() => {
-    if (!isInstantPractice || !testId) return;
-    let cancelled = false;
-    supabase
-      .from("questions")
-      .select("id, correct_option, explanation")
-      .eq("test_id", testId)
-      .then(({ data: rows }) => {
-        if (cancelled || !rows) return;
-        const map: Record<string, { correct_option: string; explanation?: string | null }> = {};
-        for (const r of rows as any[]) {
-          map[r.id] = { correct_option: r.correct_option, explanation: r.explanation };
-        }
-        setPracticeSolutions(map);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isInstantPractice, testId]);
+  const isPracticeSet = data?.test?.test_type === "practice" || isInstantPractice;
   const [practiceResult, setPracticeResult] = useState<{
     score: number;
     max_score: number;
@@ -595,7 +585,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           selected_option: selected,
         };
       });
-      if (isPracticeReattempt) {
+      if (isPracticeReattempt || isPracticeSet) {
         const graded = await gradePractice({ data: { test_id: testId, answers: payload } });
         return { practice: true, graded };
       }
@@ -785,11 +775,15 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       practiceResult.max_score > 0
         ? Math.round((practiceResult.score / practiceResult.max_score) * 1000) / 10
         : 0;
+    const attempted = practiceResult.correct_count + practiceResult.wrong_count;
+    const accuracy = attempted > 0 ? Math.round((practiceResult.correct_count / attempted) * 100) : 0;
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 font-sans">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-200 space-y-5">
           <div className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-bold text-sky-700">
-            Practice Re-attempt · Official Rank Unchanged
+            {isPracticeSet
+              ? `Practice Analysis · ${attempted}/${questions.length} Attempted`
+              : "Practice Re-attempt · Official Rank Unchanged"}
           </div>
           <h2 className="text-2xl font-black text-slate-900">{data.test?.title}</h2>
           <div className="rounded-2xl bg-slate-900 text-white p-5">
@@ -797,7 +791,11 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             <div className="mt-1 text-4xl font-black">
               {practiceResult.score} <span className="text-base font-normal text-slate-400">/ {practiceResult.max_score}</span>
             </div>
-            <div className="mt-1 text-xs text-emerald-300 font-semibold">{pct}%</div>
+            <div className="mt-1 flex items-center justify-center gap-3 text-xs font-semibold">
+              <span className="text-emerald-300">Overall: {pct}%</span>
+              <span className="text-slate-500">•</span>
+              <span className="text-sky-300">Accuracy: {accuracy}%</span>
+            </div>
           </div>
           <div className="grid grid-cols-3 gap-2 text-xs">
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
@@ -814,14 +812,36 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             </div>
           </div>
           <div className="space-y-2 pt-1">
-            <Button asChild size="lg" className="w-full bg-[#6043ED] hover:bg-[#4E36C2] text-white font-bold rounded-xl">
-              <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: data.attempt_id, tab: "solutions" } as any}>
-                View Official Solutions &amp; Scorecard →
-              </Link>
-            </Button>
-            <Button variant="outline" asChild className="w-full rounded-xl">
-              <Link to="/mock-tests">Back to Mock Tests</Link>
-            </Button>
+            {isPracticeSet ? (
+              <>
+                <Button
+                  size="lg"
+                  onClick={() => {
+                    setPracticeResult(null);
+                    setAnswers({});
+                    setCurrentIndex(0);
+                    hasSubmittedRef.current = false;
+                  }}
+                  className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold rounded-xl"
+                >
+                  Practice Again
+                </Button>
+                <Button variant="outline" asChild className="w-full rounded-xl">
+                  <Link to="/mock-tests" search={{ mode: "practice" } as any}>Back to Practice Sets</Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button asChild size="lg" className="w-full bg-[#6043ED] hover:bg-[#4E36C2] text-white font-bold rounded-xl">
+                  <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: data.attempt_id, tab: "solutions" } as any}>
+                    View Official Solutions &amp; Scorecard →
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild className="w-full rounded-xl">
+                  <Link to="/mock-tests">Back to Mock Tests</Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -829,193 +849,236 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   }
 
   if (!started) {
+    const groupedSubjects = Array.from(
+      sections.reduce((acc, sec) => {
+        const mainName = sec.name.split(/\s+[-–:]\s+/)[0].trim() || sec.name;
+        const existing = acc.get(mainName);
+        if (existing) {
+          existing.count += sec.count;
+          existing.totalMarks += sec.totalMarks;
+        } else {
+          acc.set(mainName, {
+            name: mainName,
+            count: sec.count,
+            totalMarks: sec.totalMarks,
+            meta: sec.meta,
+          });
+        }
+        return acc;
+      }, new Map<string, { name: string; count: number; totalMarks: number; meta: (typeof sections)[number]["meta"] }>())
+        .values()
+    );
+
+    const negText = data?.test?.negative_marking
+      ? `-${data.test.negative_marks ?? 0} Marks`
+      : "No Negative";
+
     return (
-      <div className="min-h-screen bg-[#0F172A] text-white flex items-center justify-center p-4 font-sans selection:bg-indigo-600 selection:text-white">
-        <div className="max-w-2xl w-full bg-slate-900/95 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-white/10 shadow-2xl space-y-6">
-          
-          {/* Header */}
-          <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white flex items-center justify-center font-black text-xl shadow-lg shadow-indigo-500/20">
-                CBT
-              </div>
-              <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-indigo-400">
-                  Official Online Examination
-                </span>
-                <h1 className="text-xl sm:text-2xl font-black text-white leading-tight">
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+        {/* Royal-Blue / Indigo Top Header Banner */}
+        <header className="bg-gradient-to-r from-[#1E3A8A] via-[#2563EB] to-[#4F46E5] text-white shadow-md">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center rounded-md bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+                    Official Online Examination
+                  </span>
+                  <span className="inline-flex items-center rounded-md bg-emerald-400/20 border border-emerald-300/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100">
+                    {isPracticeSet ? "Practice Mode" : "Live Mock Test"}
+                  </span>
+                </div>
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                   {data.test.title}
                 </h1>
-                <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
-                  <User className="h-3.5 w-3.5 text-indigo-400" /> Candidate: <span className="font-bold text-slate-200">{candidateName}</span>
+                <p className="text-xs text-blue-100 flex items-center gap-1.5">
+                  <User className="h-3.5 w-3.5" />
+                  Candidate: <span className="font-bold text-white">{candidateName}</span>
                 </p>
               </div>
-            </div>
-            <Badge variant="outline" className="border-indigo-500/40 text-indigo-300 bg-indigo-500/10 px-3 py-1 font-mono text-xs shrink-0">
-              Live Mock Test
-            </Badge>
-          </div>
 
-          {/* Quick Metrics */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <div className="bg-slate-800/80 p-3.5 rounded-2xl border border-white/5">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Total Questions</span>
-              <span className="text-lg font-black text-white">{totalQuestions} Questions</span>
+              {/* 3 Clean Metric Pills */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2 text-left">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-100">Total Questions</div>
+                  <div className="text-sm sm:text-base font-black text-white">{totalQuestions} Qs</div>
+                </div>
+                <div className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2 text-left">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-100">Duration</div>
+                  <div className="text-sm sm:text-base font-black text-white">{data.test.duration_minutes} Mins</div>
+                </div>
+                <div className="rounded-xl bg-white/10 border border-white/20 px-3.5 py-2 text-left">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-100">Negative Marking</div>
+                  <div className="text-sm sm:text-base font-black text-amber-200">{negText}</div>
+                </div>
+              </div>
             </div>
-            <div className="bg-slate-800/80 p-3.5 rounded-2xl border border-white/5">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Duration</span>
-              <span className="text-lg font-black text-white">{data.test.duration_minutes} Minutes</span>
-            </div>
-            <div className="col-span-2 sm:col-span-1 bg-slate-800/80 p-3.5 rounded-2xl border border-white/5">
-              <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Negative Marking</span>
-              <span className="text-lg font-black text-amber-400">
-                {data?.test?.negative_marking ? `-${data.test.negative_marks ?? 0} Marks` : "No Negative"}
+          </div>
+        </header>
+
+        {/* Main White Elevated Instruction Card */}
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 pb-28 space-y-6">
+          {/* 1. Exam Pattern Table */}
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-indigo-600" />
+                Exam Pattern &amp; Section Breakdown
+              </h2>
+              <span className="text-xs font-semibold text-slate-500">
+                {groupedSubjects.length} Section{groupedSubjects.length > 1 ? "s" : ""}
               </span>
             </div>
-          </div>
-
-          {/* Detected Subject / Section Breakdown for ANY exam */}
-          {(() => {
-            const displaySections =
-              sections.length > 6
-                ? Array.from(
-                    sections.reduce((acc, sec) => {
-                      const mainName = sec.name.split(/\s+[-–:]\s+/)[0].trim() || sec.name;
-                      const existing = acc.get(mainName);
-                      if (existing) {
-                        existing.count += sec.count;
-                        existing.totalMarks += sec.totalMarks;
-                      } else {
-                        acc.set(mainName, {
-                          name: mainName,
-                          count: sec.count,
-                          totalMarks: sec.totalMarks,
-                          meta: sec.meta,
-                        });
-                      }
-                      return acc;
-                    }, new Map<string, { name: string; count: number; totalMarks: number; meta: (typeof sections)[number]["meta"] }>())
-                      .values()
-                  )
-                : sections;
-
-            return (
-              <div className="rounded-2xl border border-white/10 bg-slate-800/60 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <BookOpen className="h-3.5 w-3.5 text-indigo-400" /> Exam Portions & Section Breakdown:
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-medium">
-                    {displaySections.length} Section{displaySections.length > 1 ? "s" : ""}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {displaySections.map((sec) => (
-                    <div key={sec.name} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-white/5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-base">{sec.meta.icon}</span>
-                        <span className="text-xs font-bold text-slate-200 truncate">{sec.name}</span>
-                      </div>
-                      <span className="text-xs font-mono font-bold text-indigo-300 px-2 py-0.5 rounded-md bg-indigo-500/10 shrink-0">
-                        {sec.count} Qs · {sec.totalMarks}m
-                      </span>
-                    </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-5">Section Name</th>
+                    <th className="py-3 px-4 text-center">No. of Questions</th>
+                    <th className="py-3 px-4 text-center">Maximum Marks</th>
+                    <th className="py-3 px-5 text-right">Marking / Timing</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {groupedSubjects.map((sec) => (
+                    <tr key={sec.name} className="hover:bg-slate-50/60">
+                      <td className="py-3 px-5 font-semibold text-slate-800">
+                        <span className="inline-flex items-center gap-2">
+                          <span>{sec.meta.icon}</span>
+                          <span>{sec.name}</span>
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center font-mono font-bold text-slate-700">
+                        {sec.count}
+                      </td>
+                      <td className="py-3 px-4 text-center font-mono font-bold text-indigo-700">
+                        {sec.totalMarks}
+                      </td>
+                      <td className="py-3 px-5 text-right text-xs text-slate-500 font-medium">
+                        {negText} · Shared {data.test.duration_minutes}m
+                      </td>
+                    </tr>
                   ))}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Pre-Test Option: Hint Feature Toggle */}
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between gap-4">
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="text-xs sm:text-sm font-bold text-white">
-                  Question Hint Feature (संकेत सुविधा)
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-300 leading-relaxed">
-                {hintPolicy === "disabled"
-                  ? "Strict Exam Mode: Hints are turned off during the test. Full solutions & hints unlock right after submitting."
-                  : hintPolicy === "always"
-                    ? `Enabled for this test (${questionsWithHintsCount} questions include hints). Full solutions unlock after submitting.`
-                    : `Choose before starting whether you want the "Show Hint" button ON or OFF during this test (${questionsWithHintsCount} Qs have hints).`}
-              </p>
+                </tbody>
+              </table>
             </div>
+          </section>
 
-            {hintPolicy === "optional" ? (
+          {/* Optional Hint Toggle (only in Practice Mode when Admin set hint_policy = optional) */}
+          {isPracticeSet && hintPolicy === "optional" && (
+            <section className="bg-amber-50/80 rounded-2xl border border-amber-200 p-4 flex items-center justify-between gap-4">
+              <div className="space-y-0.5 min-w-0">
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="text-xs sm:text-sm font-bold text-slate-900">
+                    Question Hint Feature (संकेत सुविधा)
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Show &quot;Hint&quot; button during practice ({questionsWithHintsCount} questions include hints).
+                </p>
+              </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className={cn("text-xs font-bold", hintFeatureOn ? "text-amber-300" : "text-slate-400")}>
+                <span className={cn("text-xs font-bold", hintFeatureOn ? "text-amber-700" : "text-slate-500")}>
                   {hintFeatureOn ? "ON" : "OFF"}
                 </span>
                 <Switch
                   checked={hintFeatureOn}
                   onCheckedChange={setHintFeatureOn}
-                  aria-label="Toggle Hint Feature before starting test"
+                  aria-label="Toggle Hint Feature before starting practice"
                 />
               </div>
-            ) : (
-              <Badge
-                variant="outline"
-                className={cn(
-                  "shrink-0 text-[11px]",
-                  hintPolicy === "always"
-                    ? "border-amber-400/50 text-amber-300 bg-amber-500/10"
-                    : "border-slate-600 text-slate-300 bg-slate-800/70"
-                )}
-              >
-                {hintPolicy === "always" ? "ON" : "OFF"}
-              </Badge>
-            )}
-          </div>
+            </section>
+          )}
 
-          {/* Instructions Legend */}
-          <div className="bg-slate-800/40 p-4 rounded-2xl border border-white/5 text-xs text-slate-300 space-y-2.5">
-            <h4 className="font-bold text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" /> Exam Rules & Palette Legend:
-            </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] pt-1">
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-emerald-600 shrink-0" />
-                <span>Answered</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-rose-500 shrink-0" />
-                <span>Not Answered</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-purple-600 shrink-0" />
-                <span>Marked for Review</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-purple-600 ring-2 ring-emerald-400 shrink-0" />
-                <span>Answered & Review</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded bg-slate-600 shrink-0" />
-                <span>Not Visited</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-amber-400 font-semibold">
-                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                <span>Anti-Cheat Enabled</span>
-              </div>
-            </div>
-          </div>
+          {/* 2. General Exam Instructions & 5-Color Palette Legend */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <section className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+              <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2.5">
+                General Exam Instructions (सामान्य निर्देश)
+              </h2>
+              <ul className="space-y-2 text-xs sm:text-sm text-slate-700 leading-relaxed list-disc pl-5">
+                <li>
+                  Total duration of examination is <strong>{data.test.duration_minutes} minutes</strong>. The clock will be set at the server.
+                  <span className="block text-slate-500 text-xs">परीक्षा की कुल अवधि {data.test.duration_minutes} मिनट है।</span>
+                </li>
+                <li>
+                  The Question Palette displayed on the right side will show the status of each question.
+                  <span className="block text-slate-500 text-xs">दाईं ओर दिया गया प्रश्न पैलेट प्रत्येक प्रश्न की स्थिति दर्शाएगा।</span>
+                </li>
+                <li>
+                  Click <strong>Save &amp; Next</strong> to save your answer and move to the next question.
+                  <span className="block text-slate-500 text-xs">अपना उत्तर सेव करने के लिए Save &amp; Next पर क्लिक करें।</span>
+                </li>
+                <li>
+                  Do not switch tabs or exit fullscreen during the live examination.
+                  <span className="block text-slate-500 text-xs">परीक्षा के दौरान टैब न बदलें और न ही फुलस्क्रीन से बाहर आएं।</span>
+                </li>
+              </ul>
+            </section>
 
-          {/* Action Button */}
-          <Button
-            size="lg"
-            onClick={() => {
-              preloadQuestionImages(questions);
-              enterFullscreen();
-              setStarted(true);
-            }}
-            className="w-full bg-gradient-to-r from-[#5338D9] via-[#6043ED] to-[#7B61FF] hover:opacity-95 text-white font-extrabold text-base py-6 rounded-2xl shadow-xl shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.98]"
-          >
-            <Maximize2 className="w-5 h-5" /> Start Examination (परीक्षा शुरू करें)
-          </Button>
-        </div>
+            <section className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+              <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2.5">
+                Question Palette Status Legend
+              </h2>
+              <div className="space-y-2.5 text-xs text-slate-700">
+                <div className="flex items-center gap-3">
+                  <span className="w-6 h-6 rounded-md bg-emerald-600 text-white font-bold flex items-center justify-center shrink-0">1</span>
+                  <span><strong>Answered</strong> — उत्तर दिया गया</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="w-6 h-6 rounded-md bg-rose-500 text-white font-bold flex items-center justify-center shrink-0">2</span>
+                  <span><strong>Not Answered</strong> — उत्तर नहीं दिया गया</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="w-6 h-6 rounded-md bg-slate-200 text-slate-700 border border-slate-300 font-bold flex items-center justify-center shrink-0">3</span>
+                  <span><strong>Not Visited</strong> — अभी तक नहीं देखा गया</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="w-6 h-6 rounded-md bg-purple-600 text-white font-bold flex items-center justify-center shrink-0">4</span>
+                  <span><strong>Marked for Review</strong> — समीक्षा के लिए चिह्नित</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="relative w-6 h-6 rounded-md bg-purple-600 text-white font-bold flex items-center justify-center shrink-0">
+                    5
+                    <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
+                  </span>
+                  <span><strong>Answered &amp; Marked for Review</strong></span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+
+        {/* Sticky Bottom Bar with Declaration Checkbox & Always-Visible Start Button */}
+        <footer className="sticky bottom-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <label className="flex items-start gap-2.5 cursor-pointer select-none text-xs sm:text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={agreedInstructions}
+                onChange={(e) => setAgreedInstructions(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600 cursor-pointer shrink-0"
+              />
+              <span>
+                I have read and understood all the instructions and agree to follow exam rules / मैंने सभी निर्देश पढ़ और समझ लिए हैं
+              </span>
+            </label>
+
+            <Button
+              size="lg"
+              disabled={!agreedInstructions}
+              onClick={() => {
+                preloadQuestionImages(questions);
+                enterFullscreen();
+                setStarted(true);
+              }}
+              className="w-full sm:w-auto shrink-0 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm px-6 py-5 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Maximize2 className="w-4 h-4" /> Start Examination (परीक्षा शुरू करें)
+            </Button>
+          </div>
+        </footer>
       </div>
     );
   }
@@ -1255,10 +1318,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                 if (!optText) return null;
                 const selectedVal = answers[currentQ.id];
                 const isSelected = selectedVal === opt;
-                const sol = isInstantPractice ? practiceSolutions[currentQ.id] : undefined;
-                const showInstant = Boolean(isInstantPractice && selectedVal && sol);
-                const isCorrectOpt = showInstant && sol?.correct_option === opt;
-                const isWrongSelected = showInstant && isSelected && sol?.correct_option !== opt;
+                const correctOpt = currentQ.correct_option as string | undefined;
+                const showInstant = Boolean(isPracticeSet && selectedVal && correctOpt);
+                const isCorrectOpt = showInstant && correctOpt === opt;
+                const isWrongSelected = showInstant && isSelected && correctOpt !== opt;
 
                 return (
                   <button
@@ -1309,7 +1372,11 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                               ? "border-[#6043ED] bg-[#6043ED]"
                               : "border-slate-300 bg-white"
                       )}>
-                        {(isSelected || isCorrectOpt) && <Check className="w-3 h-3 text-white stroke-[3]" />}
+                        {isWrongSelected ? (
+                          <X className="w-3 h-3 text-white stroke-[3]" />
+                        ) : (isSelected || isCorrectOpt) ? (
+                          <Check className="w-3 h-3 text-white stroke-[3]" />
+                        ) : null}
                       </div>
                     </div>
                   </button>
@@ -1318,10 +1385,9 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             </div>
 
             {/* Instant Practice Mode: Immediate Right/Wrong + Detailed Solution */}
-            {isInstantPractice && answers[currentQ.id] && practiceSolutions[currentQ.id] && (
+            {isPracticeSet && answers[currentQ.id] && currentQ.correct_option && (
               (() => {
-                const sol = practiceSolutions[currentQ.id];
-                const isCorrect = answers[currentQ.id] === sol.correct_option;
+                const isCorrect = answers[currentQ.id] === currentQ.correct_option;
                 return (
                   <div
                     className={cn(
@@ -1340,13 +1406,13 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                       >
                         {isCorrect
                           ? "✓ Correct Answer!"
-                          : `✗ Wrong Answer — Correct Option: ${sol.correct_option.toUpperCase()}`}
+                          : `✗ Wrong Answer — Correct Option: ${String(currentQ.correct_option).toUpperCase()}`}
                       </span>
                     </div>
-                    {sol.explanation && (
+                    {currentQ.solution && (
                       <div className="pt-1 border-t border-black/5 text-xs sm:text-sm text-slate-700 leading-relaxed">
                         <span className="font-bold text-slate-900 block mb-1">Detailed Solution:</span>
-                        {renderContent(bilingualSplit(sol.explanation, langMode))}
+                        {renderContent(bilingualSplit(currentQ.solution, langMode))}
                       </div>
                     )}
                   </div>

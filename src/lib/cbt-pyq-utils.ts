@@ -14,9 +14,11 @@ export interface PyqMeta {
 }
 
 export type CbtHintPolicy = "optional" | "always" | "disabled";
+export type CbtTestType = "test_series" | "practice";
 
 export interface CbtTestMeta {
   hintPolicy: CbtHintPolicy;
+  testType: CbtTestType;
   cleanDescription: string;
 }
 
@@ -24,28 +26,33 @@ export function parseCbtTestMeta(rawDescription: string | null | undefined): Cbt
   const raw = rawDescription ?? "";
   const match = raw.match(/<!--\s*CBT_META:\s*(\{[\s\S]*?\})\s*-->/i);
   let hintPolicy: CbtHintPolicy = "optional";
+  let testType: CbtTestType = "test_series";
   if (match) {
     try {
       const parsed = JSON.parse(match[1]);
       if (parsed?.hintPolicy === "always" || parsed?.hintPolicy === "disabled" || parsed?.hintPolicy === "optional") {
         hintPolicy = parsed.hintPolicy;
       }
+      if (parsed?.testType === "practice" || parsed?.testType === "test_series") {
+        testType = parsed.testType;
+      }
     } catch {
       // ignore malformed tag
     }
   }
   const cleanDescription = raw.replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "").trim();
-  return { hintPolicy, cleanDescription };
+  return { hintPolicy, testType, cleanDescription };
 }
 
 export function buildCbtTestDescription(
   cleanDescription: string | null | undefined,
-  hintPolicy: CbtHintPolicy = "optional"
+  hintPolicy: CbtHintPolicy = "optional",
+  testType: CbtTestType = "test_series"
 ): string | null {
   const clean = (cleanDescription ?? "")
     .replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "")
     .trim();
-  const tag = `<!-- CBT_META: ${JSON.stringify({ hintPolicy })} -->`;
+  const tag = `<!-- CBT_META: ${JSON.stringify({ hintPolicy, testType })} -->`;
   return clean ? `${clean}\n\n${tag}` : tag;
 }
 

@@ -110,12 +110,19 @@ function MockTestsPage() {
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("mode") === "practice";
 
+  const visibleTests = (data.tests ?? []).filter((t: any) => {
+    const { testType } = parseCbtTestMeta(t.description);
+    return isPracticeMode ? testType === "practice" : testType !== "practice";
+  });
+
   return (
     <div className="flex flex-col min-h-[calc(100vh-72px)] bg-[#F8FAFC]">
-      {data.tests.length === 0 ? (
-        // IMAGE 2: EMPTY STATE ("My Tests")
+      {visibleTests.length === 0 ? (
+        // IMAGE 2: EMPTY STATE ("My Tests" / "Practice Sets")
         <div className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
-           <h1 className="text-2xl font-bold text-slate-800 mb-6">My Tests</h1>
+           <h1 className="text-2xl font-bold text-slate-800 mb-6">
+             {isPracticeMode ? "Practice Sets" : "My Tests"}
+           </h1>
            <div className="bg-gradient-to-b from-[#E6F8ED] to-white rounded-3xl p-10 flex flex-col items-center justify-center min-h-[60vh] border border-slate-100 shadow-sm text-center">
               <div className="relative w-24 h-24 mb-6">
                  {/* Mocking the icon from Image 2 */}
@@ -160,7 +167,7 @@ function MockTestsPage() {
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10">
             <div className="grid md:grid-cols-2 gap-6">
-              {data.tests.map((t: any) => {
+              {visibleTests.map((t: any) => {
                 const { cleanDescription } = parseCbtTestMeta(t.description);
                 return (
                 <div key={t.id} className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-lg border border-slate-100 flex flex-col">

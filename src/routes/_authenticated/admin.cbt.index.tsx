@@ -9,7 +9,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminDeleteResource, adminSaveResource } from "@/lib/admin-resource.functions";
-import { buildCbtTestDescription, parseCbtTestMeta, type CbtHintPolicy } from "@/lib/cbt-pyq-utils";
+import { buildCbtTestDescription, parseCbtTestMeta, type CbtHintPolicy, type CbtTestType } from "@/lib/cbt-pyq-utils";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,7 @@ const emptyForm = {
   batch_id: "", duration_minutes: 30, marks_per_question: 1, is_published: false,
   negative_marking: false, negative_marks: 0.25, question_limit: "" as string | number,
   hint_policy: "optional" as CbtHintPolicy,
+  test_type: "test_series" as CbtTestType,
 };
 
 const EXAM_PRESETS = [
@@ -170,7 +171,7 @@ function CbtAdmin() {
 
   function openEdit(t: TestRow) {
     setEditingId(t.id);
-    const { hintPolicy, cleanDescription } = parseCbtTestMeta(t.description);
+    const { hintPolicy, testType, cleanDescription } = parseCbtTestMeta(t.description);
     setForm({
       id: t.id, title: t.title, description: cleanDescription, access_mode: t.access_mode,
       batch_id: t.batch_id ?? "", duration_minutes: t.duration_minutes, marks_per_question: t.marks_per_question,
@@ -179,6 +180,7 @@ function CbtAdmin() {
       negative_marks: t.negative_marks ?? 0.25,
       question_limit: t.question_limit ?? "",
       hint_policy: hintPolicy,
+      test_type: testType,
     });
     setOpen(true);
   }
@@ -188,7 +190,7 @@ function CbtAdmin() {
       if (!form.title.trim()) throw new Error("Enter a test title");
       const payload = {
         title: form.title.trim(),
-        description: buildCbtTestDescription(form.description, form.hint_policy),
+        description: buildCbtTestDescription(form.description, form.hint_policy, form.test_type),
         access_mode: form.access_mode,
         batch_id: form.access_mode === "batch" ? form.batch_id || null : null,
         duration_minutes: Number(form.duration_minutes) || 30,
@@ -496,6 +498,24 @@ function CbtAdmin() {
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
                 Leave blank so students attempt all uploaded questions (supports unlimited questions).
+              </p>
+            </div>
+            <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2">
+              <Label className="text-xs font-semibold">Publish Section (Test Series vs Practice)</Label>
+              <Select
+                value={form.test_type}
+                onValueChange={(v) => setForm((f) => ({ ...f, test_type: v as CbtTestType }))}
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="test_series">Test Series — Official Mock Test (Result &amp; Rank after Submit)</SelectItem>
+                  <SelectItem value="practice">Practice Set — Instant Green/Red Answer + Solution after every question</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Practice Sets appear in the student &quot;Practice&quot; tab with immediate answer &amp; solution feedback.
               </p>
             </div>
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">

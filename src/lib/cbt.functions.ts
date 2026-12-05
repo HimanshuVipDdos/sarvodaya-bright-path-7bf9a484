@@ -84,7 +84,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     if (testErr) throw new Error(testErr.message);
     if (!test || !test.is_published) throw new Error("This test is not available.");
 
-    const { hintPolicy, cleanDescription } = parseCbtTestMeta(test.description);
+    const { hintPolicy, testType, cleanDescription } = parseCbtTestMeta(test.description);
 
     // Check existing attempts for this user & test (oldest first = official attempt)
     const { data: existingList } = await (supabaseAdmin as any)
@@ -98,7 +98,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     const inProgress = attemptsForUser.find((a: any) => a.status === "in_progress");
     const firstSubmitted = attemptsForUser.find((a: any) => a.status === "submitted");
 
-    if (!inProgress && firstSubmitted && !data.reattempt) {
+    if (testType !== "practice" && !inProgress && firstSubmitted && !data.reattempt) {
       return {
         already_submitted: true,
         attempt_id: firstSubmitted.id,
@@ -111,6 +111,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
           negative_marking: !!test.negative_marking,
           negative_marks: Number(test.negative_marks ?? 0),
           hint_policy: hintPolicy,
+          test_type: testType,
         },
         questions: [],
       };
@@ -128,7 +129,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         .single();
       if (insErr) {
         if (
-          data.reattempt &&
+          (data.reattempt || testType === "practice") &&
           firstSubmitted &&
           (insErr.code === "23505" || String(insErr.message).includes("cbt_attempts_test_id_user_id_key"))
         ) {
@@ -143,10 +144,15 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
       }
     }
 
+    const selectCols =
+      testType === "practice"
+        ? "id,question_text,option_a,option_b,option_c,option_d,correct_option,marks,sort_order,topic"
+        : "id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic";
+
     const allQuestions = await fetchAllPaginated((from, to) =>
       supabaseAdmin
         .from("cbt_questions")
-        .select("id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic")
+        .select(selectCols)
         .eq("test_id", data.test_id)
         .order("sort_order", { ascending: true })
         .range(from, to)
@@ -168,6 +174,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     }
 
     // Never leak <!-- SOLUTION --> to client during live exam; extract hint separately
+    // For Practice Sets (testType === "practice"), include correct_option & solution for instant feedback
     const safeQuestions = questions.map((q: any) => {
       const parsed = parseQuestionRichContent(q.question_text, q.topic);
       const safeText = parsed.pyq
@@ -177,6 +184,12 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         ...q,
         question_text: safeText,
         hint: hintPolicy === "disabled" ? null : (parsed.hint || null),
+        ...(testType === "practice"
+          ? {
+              correct_option: q.correct_option,
+              solution: parsed.solution || null,
+            }
+          : {}),
       };
     });
 
@@ -191,6 +204,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         negative_marking: !!test.negative_marking,
         negative_marks: Number(test.negative_marks ?? 0),
         hint_policy: hintPolicy,
+        test_type: testType,
       },
       questions: safeQuestions,
     };
