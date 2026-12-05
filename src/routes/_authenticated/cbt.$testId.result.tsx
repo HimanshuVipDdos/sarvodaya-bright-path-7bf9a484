@@ -8,7 +8,7 @@ import {
   Loader2, Trophy, Search, ArrowLeft, Award, Clock, Target, TrendingUp,
   TrendingDown, CheckCircle2, XCircle, MinusCircle, Flame, Sparkles,
   History, BarChart3, AlertTriangle, Zap, BookOpen, ExternalLink, Lightbulb,
-  Bookmark, Share2, RotateCcw,
+  Bookmark, Share2, RotateCcw, ChevronDown,
 } from "lucide-react";
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
@@ -25,7 +25,11 @@ import { cn, formatScore } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/cbt/$testId/result")({
-  validateSearch: z.object({ attempt: z.string().optional() }),
+  validateSearch: z.object({
+    attempt: z.string().optional(),
+    tab: z.enum(["overview", "solutions", "leaderboard"]).optional(),
+    filter: z.enum(["all", "correct", "wrong", "unanswered", "bookmarked"]).optional(),
+  }),
   component: ResultPage,
 });
 
@@ -54,9 +58,15 @@ function ResultPage() {
   const { testId } = Route.useParams();
   const search = Route.useSearch();
   const fetchResult = useServerFn(getCbtAttemptResult);
-  const [reviewFilter, setReviewFilter] = useState<"wrong" | "all" | "correct" | "unanswered" | "bookmarked">("all");
-  const [activeTab, setActiveTab] = useState<"overview" | "solutions" | "leaderboard">("overview");
+  const [reviewFilter, setReviewFilter] = useState<"wrong" | "all" | "correct" | "unanswered" | "bookmarked">(
+    search?.filter ?? "all",
+  );
+  const [activeTab, setActiveTab] = useState<"overview" | "solutions" | "leaderboard">(
+    search?.tab ?? "overview",
+  );
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
+  const [topicFilter, setTopicFilter] = useState<string>("all");
+  const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
   const [langMode, setLangMode] = useState<"both" | "en" | "hi">("both");
   const bookmarkStorageKey = `cbt_bookmarks_${testId}`;
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => {
@@ -77,6 +87,15 @@ function ResultPage() {
       try {
         localStorage.setItem(bookmarkStorageKey, JSON.stringify(Array.from(next)));
       } catch {}
+      return next;
+    });
+  };
+
+  const toggleSubjectAccordion = (subj: string) => {
+    setExpandedSubjects((prev) => {
+      const next = new Set(prev);
+      if (next.has(subj)) next.delete(subj);
+      else next.add(subj);
       return next;
     });
   };
@@ -108,23 +127,46 @@ function ResultPage() {
     queryFn: () => fetchResult({ data: { attempt_id: effectiveAttemptId! } }),
   });
 
+  const splitSubjectTopic = (rawTopic?: string | null) => {
+    const t = (rawTopic || "General").trim();
+    const parts = t.split(/\s*[-–:]\s*/);
+    if (parts.length >= 2) {
+      return { subject: parts[0].trim(), topic: parts.slice(1).join(" - ").trim() };
+    }
+    return { subject: t, topic: t };
+  };
+
   const subjectsList = useMemo(() => {
     const s = new Set<string>();
-    ((data?.all_answers ?? []) as any[]).forEach((q) => s.add(q.topic || "General"));
+    ((data?.all_answers ?? []) as any[]).forEach((q) => s.add(splitSubjectTopic(q.topic).subject));
     return Array.from(s);
   }, [data?.all_answers]);
+
+  const topicsList = useMemo(() => {
+    const s = new Set<string>();
+    ((data?.all_answers ?? []) as any[]).forEach((q) => {
+      const parsed = splitSubjectTopic(q.topic);
+      if (subjectFilter === "all" || parsed.subject === subjectFilter) {
+        s.add(parsed.topic);
+      }
+    });
+    return Array.from(s);
+  }, [data?.all_answers, subjectFilter]);
 
   const filteredQuestions = useMemo(() => {
     let list = (data?.all_answers ?? []) as any[];
     if (subjectFilter !== "all") {
-      list = list.filter((q) => (q.topic || "General") === subjectFilter);
+      list = list.filter((q) => splitSubjectTopic(q.topic).subject === subjectFilter);
+    }
+    if (topicFilter !== "all") {
+      list = list.filter((q) => splitSubjectTopic(q.topic).topic === topicFilter);
     }
     if (reviewFilter === "all") return list;
     if (reviewFilter === "correct") return list.filter((q) => q.is_correct);
     if (reviewFilter === "unanswered") return list.filter((q) => !q.selected_option);
     if (reviewFilter === "bookmarked") return list.filter((q) => bookmarkedIds.has(q.question_id) || q.is_bookmarked);
     return list.filter((q) => !q.is_correct && !!q.selected_option);
-  }, [data?.all_answers, reviewFilter, subjectFilter, bookmarkedIds]);
+  }, [data?.all_answers, reviewFilter, subjectFilter, topicFilter, bookmarkedIds]);
 
   function downloadCertificate() {
     if (!data) return;
@@ -268,18 +310,25 @@ function ResultPage() {
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {effectiveAttemptId && (
-              <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }}>
-                <Button variant="outline" size="sm" className="gap-1.5 rounded-full">
-                  <Search className="h-3.5 w-3.5" /> Full Question Review
-                </Button>
-              </Link>
-            )}
-            <Link to="/cbt/$testId/leaderboard" params={{ testId }}>
-              <Button variant="outline" size="sm" className="gap-1.5 rounded-full">
-                <Trophy className="h-3.5 w-3.5 text-amber-500" /> Leaderboard
-              </Button>
-            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-full"
+              onClick={() => {
+                setActiveTab("solutions");
+                setReviewFilter("wrong");
+              }}
+            >
+              <Search className="h-3.5 w-3.5" /> Mistakes Review
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 rounded-full"
+              onClick={() => setActiveTab("leaderboard")}
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-500" /> Leaderboard
+            </Button>
             <Button onClick={downloadCertificate} size="sm" className="gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 border-0">
               <Award className="h-3.5 w-3.5" /> Certificate
             </Button>
@@ -667,74 +716,126 @@ function ResultPage() {
               </div>
             </div>
 
-            {effectiveAttemptId && (
-              <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }} className="mt-4">
-                <Button variant="secondary" className="w-full gap-2 rounded-xl text-xs">
-                  <BookOpen className="h-3.5 w-3.5" /> Practice Wrong Questions ({data.mistakes.length})
-                </Button>
-              </Link>
-            )}
+            <Button
+              variant="secondary"
+              className="mt-4 w-full gap-2 rounded-xl text-xs"
+              onClick={() => {
+                setActiveTab("solutions");
+                setReviewFilter("wrong");
+              }}
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Review Wrong Questions ({data.mistakes.length})
+            </Button>
           </div>
         </div>
 
-        {/* 4. SUBJECT / TOPIC BREAKDOWN TABLE & BAR CHART */}
-        {topicChartData.length > 0 && (
+        {/* 4. COLLAPSIBLE SUBJECT ACCORDIONS */}
+        {(analytics?.topic_stats?.length ?? 0) > 0 && (
           <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold">Subject & Topic-Wise Deep Dive</h2>
-                <p className="text-xs text-muted-foreground">Accuracy, marks earned, and status across every topic in this test</p>
+                <h2 className="text-base font-bold">Subject-Wise Performance</h2>
+                <p className="text-xs text-muted-foreground">Click any subject to expand individual topic progress bars</p>
               </div>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2 items-center">
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={topicChartData}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
-                    <XAxis dataKey="topic" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="Correct" fill="#10b981" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Wrong" fill="#f43f5e" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Skipped" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+            {(() => {
+              const grouped = new Map<string, { subject: string; topics: any[]; marks: number; maxMarks: number; correct: number; wrong: number; total: number; timeSec: number }>();
+              const timeBySubject = new Map<string, number>();
+              ((data.all_answers ?? []) as any[]).forEach((ans) => {
+                const { subject } = splitSubjectTopic(ans.topic);
+                timeBySubject.set(subject, (timeBySubject.get(subject) ?? 0) + (Number(ans.time_spent_seconds) || 0));
+              });
 
-              <div className="space-y-2.5">
-                {(analytics?.topic_stats ?? []).map((t: any) => (
-                  <div key={t.topic} className="rounded-2xl border border-border/60 bg-background/50 p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-semibold text-sm">{t.topic}</div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold tabular-nums">{formatScore(t.marksObtained)}/{t.maxMarks} m</span>
-                        <Badge
-                          variant={t.status === "Strong" ? "secondary" : t.status === "Needs Focus" ? "destructive" : "outline"}
-                          className="text-[10px]"
+              (analytics?.topic_stats ?? []).forEach((t: any) => {
+                const { subject, topic } = splitSubjectTopic(t.topic);
+                const cur = grouped.get(subject) ?? {
+                  subject,
+                  topics: [],
+                  marks: 0,
+                  maxMarks: 0,
+                  correct: 0,
+                  wrong: 0,
+                  total: 0,
+                  timeSec: timeBySubject.get(subject) ?? 0,
+                };
+                cur.topics.push({ ...t, shortTopic: topic });
+                cur.marks += Number(t.marksObtained) || 0;
+                cur.maxMarks += Number(t.maxMarks) || 0;
+                cur.correct += Number(t.correct) || 0;
+                cur.wrong += Number(t.wrong) || 0;
+                cur.total += Number(t.total) || 0;
+                grouped.set(subject, cur);
+              });
+
+              return (
+                <div className="space-y-3">
+                  {Array.from(grouped.values()).map((sub) => {
+                    const attempted = sub.correct + sub.wrong;
+                    const acc = attempted > 0 ? Math.round((sub.correct / attempted) * 100) : 0;
+                    const isOpen = expandedSubjects.has(sub.subject);
+                    return (
+                      <div key={sub.subject} className="rounded-2xl border border-border/70 bg-background/60 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleSubjectAccordion(sub.subject)}
+                          className="w-full flex flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-muted/40 transition cursor-pointer"
                         >
-                          {t.status} · {t.accuracy}%
-                        </Badge>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform shrink-0", isOpen && "rotate-180")} />
+                            <span className="font-bold text-sm sm:text-base text-foreground">{sub.subject}</span>
+                            <span className="text-xs text-muted-foreground">({sub.topics.length} topic{sub.topics.length > 1 ? "s" : ""})</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                            <span className="font-bold tabular-nums">{formatScore(sub.marks)}/{sub.maxMarks} marks</span>
+                            <Badge variant={acc >= 75 ? "secondary" : acc < 45 ? "destructive" : "outline"} className="text-[11px]">
+                              {acc}% Acc
+                            </Badge>
+                            {sub.timeSec > 0 && (
+                              <span className="text-muted-foreground font-mono">{fmtDuration(sub.timeSec)}</span>
+                            )}
+                          </div>
+                        </button>
+
+                        {isOpen && (
+                          <div className="border-t border-border/50 bg-muted/20 p-4 space-y-2.5">
+                            {sub.topics.map((t: any) => (
+                              <div key={t.topic} className="rounded-xl border border-border/50 bg-background/80 p-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="font-semibold text-xs sm:text-sm">{t.shortTopic}</div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-bold tabular-nums">{formatScore(t.marksObtained)}/{t.maxMarks} m</span>
+                                    <Badge
+                                      variant={t.status === "Strong" ? "secondary" : t.status === "Needs Focus" ? "destructive" : "outline"}
+                                      className="text-[10px]"
+                                    >
+                                      {t.status} · {t.accuracy}%
+                                    </Badge>
+                                  </div>
+                                </div>
+                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted flex">
+                                  {t.total > 0 && (
+                                    <>
+                                      <div className="bg-emerald-500 h-full" style={{ width: `${(t.correct / t.total) * 100}%` }} />
+                                      <div className="bg-rose-500 h-full" style={{ width: `${(t.wrong / t.total) * 100}%` }} />
+                                    </>
+                                  )}
+                                </div>
+                                <div className="mt-1.5 flex gap-3 text-[11px] text-muted-foreground">
+                                  <span className="text-emerald-600">{t.correct} Correct</span>
+                                  <span className="text-rose-600">{t.wrong} Wrong</span>
+                                  <span>{t.unanswered} Skipped</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted flex">
-                      {t.total > 0 && (
-                        <>
-                          <div className="bg-emerald-500 h-full" style={{ width: `${(t.correct / t.total) * 100}%` }} />
-                          <div className="bg-rose-500 h-full" style={{ width: `${(t.wrong / t.total) * 100}%` }} />
-                        </>
-                      )}
-                    </div>
-                    <div className="mt-1.5 flex gap-3 text-[11px] text-muted-foreground">
-                      <span className="text-emerald-600">{t.correct} Correct</span>
-                      <span className="text-rose-600">{t.wrong} Wrong</span>
-                      <span>{t.unanswered} Skipped</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -773,7 +874,13 @@ function ResultPage() {
             {trendChartData.length > 1 && (
               <div className="mb-6 h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trendChartData}>
+                  <AreaChart
+                    data={trendChartData.map((d: any) => ({
+                      ...d,
+                      Percentage: Math.max(0, Math.min(100, Number(d.Percentage) || 0)),
+                      Accuracy: Math.max(0, Math.min(100, Number(d.Accuracy) || 0)),
+                    }))}
+                  >
                     <defs>
                       <linearGradient id="pctGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#6366f1" stopOpacity={0.38} />
@@ -786,11 +893,11 @@ function ResultPage() {
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
                     <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} unit="%" />
+                    <YAxis domain={[0, 100]} allowDataOverflow={false} tick={{ fontSize: 10 }} unit="%" />
                     <Tooltip formatter={(val: any, name: any) => [`${val}%`, name]} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Area type="monotone" dataKey="Percentage" stroke="#6366f1" strokeWidth={2.5} fill="url(#pctGrad)" />
-                    <Area type="monotone" dataKey="Accuracy" stroke="#10b981" strokeWidth={2} fill="url(#accGrad)" />
+                    <Area type="linear" dataKey="Percentage" stroke="#6366f1" strokeWidth={2.5} fill="url(#pctGrad)" />
+                    <Area type="linear" dataKey="Accuracy" stroke="#10b981" strokeWidth={2} fill="url(#accGrad)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -867,12 +974,26 @@ function ResultPage() {
                 {/* Subject Dropdown */}
                 <select
                   value={subjectFilter}
-                  onChange={(e) => setSubjectFilter(e.target.value)}
+                  onChange={(e) => {
+                    setSubjectFilter(e.target.value);
+                    setTopicFilter("all");
+                  }}
                   className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold"
                 >
                   <option value="all">All Subjects</option>
                   {subjectsList.map((s) => (
                     <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                {/* Topic Dropdown */}
+                <select
+                  value={topicFilter}
+                  onChange={(e) => setTopicFilter(e.target.value)}
+                  className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold"
+                >
+                  <option value="all">All Topics</option>
+                  {topicsList.map((tp) => (
+                    <option key={tp} value={tp}>{tp}</option>
                   ))}
                 </select>
                 {/* Bilingual Switcher */}
@@ -1006,14 +1127,19 @@ function ResultPage() {
                         </div>
                       )}
 
-                      {rich.explanation && (
-                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
-                          <div className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1 mb-0.5">
-                            <BookOpen className="h-3.5 w-3.5" /> Explanation / Solution
-                          </div>
-                          <MathText text={pickLang(rich.explanation)} />
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs">
+                        <div className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 mb-1">
+                          <BookOpen className="h-3.5 w-3.5" /> Step-by-Step Explanation
                         </div>
-                      )}
+                        {rich.explanation ? (
+                          <MathText text={pickLang(rich.explanation)} />
+                        ) : (
+                          <p className="text-emerald-800/80 dark:text-emerald-200/80">
+                            Correct Answer: <strong className="uppercase">Option {q.correct_option}</strong>
+                            {q.topic ? ` (${q.topic})` : ""}.
+                          </p>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

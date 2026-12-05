@@ -452,7 +452,16 @@ function Index() {
               </p>
             </div>
 
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={cn(
+                "grid gap-6 mx-auto",
+                data.faculty.length === 1
+                  ? "max-w-sm grid-cols-1"
+                  : data.faculty.length === 2
+                    ? "max-w-3xl sm:grid-cols-2"
+                    : "sm:grid-cols-2 lg:grid-cols-3",
+              )}
+            >
               {data.faculty.map((f) => (
                 <div
                   key={f.id}
@@ -460,7 +469,9 @@ function Index() {
                 >
                   <FacultyAvatar name={f.name} photoUrl={f.photo_url} />
 
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900">{f.name}</h3>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                    {toTitleCase(f.name)}
+                  </h3>
                   <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
                     <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
                       {f.subject || "Senior Faculty"}
@@ -599,6 +610,14 @@ const FALLBACK_ACHIEVERS = [
   },
 ];
 
+function toTitleCase(str: string) {
+  return str
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 function FacultyAvatar({ name, photoUrl }: { name: string; photoUrl?: string | null }) {
   const [imgFailed, setImgFailed] = useState(false);
   const initials = name
@@ -609,7 +628,7 @@ function FacultyAvatar({ name, photoUrl }: { name: string; photoUrl?: string | n
     .join("") || "F";
 
   return (
-    <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 p-0.5">
+    <div className="mx-auto mb-4 h-28 w-28 overflow-hidden rounded-full border-2 border-indigo-200 p-0.5">
       <div className="h-full w-full overflow-hidden rounded-full bg-indigo-50">
         {photoUrl && !imgFailed ? (
           <img
@@ -617,7 +636,7 @@ function FacultyAvatar({ name, photoUrl }: { name: string; photoUrl?: string | n
             alt=""
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover object-top"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-600 to-indigo-700 text-2xl font-extrabold text-white">

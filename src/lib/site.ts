@@ -4,7 +4,7 @@ export const SITE = {
   owner: "Ravindra Singh",
   phone: "+91 93540 49870",
   phoneDigits: "919354049870",
-  email: "info@sarvodayaadhyeta.in",
+  email: "info@sarvodayadhyeta.online",
   address: "Near Sri Ganesh Inter College, Amanpur Road, Kasganj, Uttar Pradesh, India",
   mapsQuery: "Sri Ganesh Inter College, Amanpur Road, Kasganj, Uttar Pradesh",
   whatsappMessage: "Hello Sarvodaya Adhyeta, I would like to know more about your batches.",

@@ -173,7 +173,11 @@ function MockTestsPage() {
                       
                       {t.attempt?.status === "submitted" ? (
                         <div className="flex items-center gap-2">
-                          <Link to="/cbt/$testId/mistakes" params={{ testId: t.id }} search={{ attempt: t.attempt.id } as any}>
+                          <Link
+                            to="/cbt/$testId/result"
+                            params={{ testId: t.id }}
+                            search={{ attempt: t.attempt.id, tab: "solutions", filter: "wrong" } as any}
+                          >
                             <Button variant="outline" className="rounded-md h-10 px-4 text-sm font-semibold">Mistakes</Button>
                           </Link>
                           <Link to="/cbt/$testId/result" params={{ testId: t.id }} search={{ attempt: t.attempt.id } as any}>

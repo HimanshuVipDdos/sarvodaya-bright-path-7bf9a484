@@ -239,7 +239,7 @@ function BatchPortalError({ error, reset }: { error: any; reset: () => void }) {
   );
 }
 
-type MainTab = "All Classes" | "Description" | "Tests" | "Notice Board";
+type MainTab = "All Classes" | "Notes & DPPs" | "Tests" | "Notice Board" | "Description";
 type SubTab = "Lectures" | "Notes" | "DPP" | "DPP VIDEOS";
 
 // Pastel colors for subject icons
@@ -579,10 +579,22 @@ function BatchPortal() {
     });
   };
 
-  const totalLecturesCount = allBatchLectures.length;
+  const allTrackableItems = useMemo(() => {
+    const seen = new Set<string>();
+    const list: any[] = [];
+    for (const item of [...allBatchLectures, ...(data?.liveClasses ?? [])]) {
+      if (item?.id && !seen.has(item.id)) {
+        seen.add(item.id);
+        list.push(item);
+      }
+    }
+    return list;
+  }, [allBatchLectures, data?.liveClasses]);
+
+  const totalLecturesCount = allTrackableItems.length;
   const completedCount = useMemo(
-    () => allBatchLectures.filter((l: any) => completedIds.has(l.id)).length,
-    [allBatchLectures, completedIds]
+    () => allTrackableItems.filter((l: any) => completedIds.has(l.id)).length,
+    [allTrackableItems, completedIds],
   );
   const progressPercent =
     totalLecturesCount > 0
@@ -714,12 +726,13 @@ function BatchPortal() {
         <div className="bg-white border-b border-slate-200/80 sticky top-0 z-20 shadow-sm">
           <div className="mx-auto max-w-7xl px-4 sm:px-6">
             <div className="flex gap-6 overflow-x-auto scrollbar-hide">
-              {(["All Classes", "Description", "Tests", "Notice Board"] as MainTab[]).map((t) => (
+              {(["All Classes", "Notes & DPPs", "Tests", "Notice Board", "Description"] as MainTab[]).map((t) => (
                 <button
                   key={t}
+                  type="button"
                   onClick={() => setMainTab(t)}
                   className={cn(
-                    "py-3.5 text-sm font-bold whitespace-nowrap border-b-2 transition-all",
+                    "py-3.5 text-sm font-bold whitespace-nowrap border-b-2 transition-all cursor-pointer",
                     mainTab === t
                       ? "border-[#6043ED] text-[#6043ED]"
                       : "border-transparent text-slate-500 hover:text-slate-800"
@@ -844,19 +857,35 @@ function BatchPortal() {
                               </button>
 
                               {canJoin ? (
-                                <Button
-                                  size="sm"
-                                  onClick={() => playVideo(item)}
-                                  className={cn(
-                                    "rounded-xl font-bold gap-1.5 shadow-sm shrink-0",
-                                    isCurrentlyLive
-                                      ? "bg-rose-600 hover:bg-rose-700 text-white"
-                                      : "bg-[#6043ED] hover:bg-[#4E36C2] text-white"
-                                  )}
-                                >
-                                  <Play className="w-3.5 h-3.5 fill-current" />
-                                  {isCurrentlyLive ? "Watch Live" : "Join Class"}
-                                </Button>
+                                isCurrentlyLive ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => playVideo(item)}
+                                    className="rounded-xl font-bold gap-1.5 shadow-sm shrink-0 bg-rose-600 hover:bg-rose-700 text-white"
+                                  >
+                                    <Play className="w-3.5 h-3.5 fill-current" />
+                                    Watch Live
+                                  </Button>
+                                ) : completedIds.has(item.id) || item.status === "completed" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => playVideo(item)}
+                                    className="rounded-xl font-bold gap-1.5 shrink-0 border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                                  >
+                                    <Play className="w-3.5 h-3.5 text-indigo-600" />
+                                    Watch Recording
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => playVideo(item)}
+                                    className="rounded-xl font-bold gap-1.5 shadow-sm shrink-0 bg-[#6043ED] hover:bg-[#4E36C2] text-white"
+                                  >
+                                    <Play className="w-3.5 h-3.5 fill-current" />
+                                    Join Class
+                                  </Button>
+                                )
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-bold shrink-0 shadow-2xs">
                                   <Clock className="w-3.5 h-3.5 text-amber-600" />
@@ -1006,6 +1035,68 @@ function BatchPortal() {
                   </ul>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* NOTES & DPPS TOP-LEVEL TAB */}
+          {mainTab === "Notes & DPPs" && (
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900">Notes, PDFs & DPPs</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  1-click access to all chapter notes, study PDFs, and Daily Practice Problems in this batch
+                </p>
+              </div>
+              {materials.length === 0 ? (
+                <div className="py-16 text-center bg-white rounded-2xl border border-dashed border-slate-200">
+                  <FileText className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-slate-600">No Notes or DPPs uploaded yet.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {materials.map((m: any) => {
+                    const pdfUrl = getStorageUrl(m.file_url || m.url) || m.file_url || m.url;
+                    return (
+                      <div
+                        key={m.id}
+                        className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-4"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span className="rounded-md bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold uppercase text-indigo-700">
+                              {m.material_type === "dpp" ? "DPP" : "Notes / PDF"}
+                            </span>
+                            {m.subject && (
+                              <span className="text-[11px] font-semibold text-slate-500">{m.subject}</span>
+                            )}
+                          </div>
+                          <h3 className="font-bold text-slate-900 text-sm sm:text-base truncate">{m.title}</h3>
+                          {m.chapter && <p className="text-xs text-slate-500 truncate">{m.chapter}</p>}
+                        </div>
+                        {pdfUrl && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <a
+                              href={pdfUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 text-xs font-bold shadow-xs"
+                            >
+                              View PDF
+                            </a>
+                            <a
+                              href={pdfUrl}
+                              download
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 text-xs font-bold"
+                            >
+                              Download
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 type HeroSlide = {
@@ -9,7 +10,7 @@ type HeroSlide = {
   link_value: string | null;
 };
 
-const AUTOPLAY_MS = 3500;
+const AUTOPLAY_MS = 4000;
 
 function buildHref(slide: HeroSlide): string | null {
   if (slide.link_type === "whatsapp" && slide.link_value) {
@@ -49,11 +50,6 @@ export function HeroSlider() {
     if (count <= 1) return;
     const timer = setInterval(() => {
       if (!hoverRef.current) {
-        // Clamp every tick instead of only reacting to onTransitionEnd —
-        // if a transitionend event is ever missed (tab backgrounded,
-        // browser throttling, etc.) the old code let `index` climb past
-        // `count` forever, pushing the strip fully off-screen and making
-        // the slider look "stopped". This self-corrects every tick.
         setIndex((i) => (i >= count ? 0 : i + 1));
       }
     }, AUTOPLAY_MS);
@@ -70,11 +66,23 @@ export function HeroSlider() {
     }
   }
 
+  const goPrev = () => {
+    if (count <= 1) return;
+    setAnimate(true);
+    setIndex((i) => (i <= 0 ? count - 1 : i - 1));
+  };
+
+  const goNext = () => {
+    if (count <= 1) return;
+    setAnimate(true);
+    setIndex((i) => (i >= count ? 0 : i + 1));
+  };
+
   if (count === 0) return null;
 
   return (
     <div
-      className="relative w-full overflow-hidden"
+      className="relative w-full overflow-hidden bg-slate-950"
       onMouseEnter={() => (hoverRef.current = true)}
       onMouseLeave={() => (hoverRef.current = false)}
     >
@@ -83,7 +91,7 @@ export function HeroSlider() {
         style={{
           width: `${extended.length * 100}%`,
           transform: `translateX(-${(index * 100) / extended.length}%)`,
-          transition: animate ? "transform 0.7s cubic-bezier(0.4, 0, 0.2, 1)" : "none",
+          transition: animate ? "transform 0.65s cubic-bezier(0.4, 0, 0.2, 1)" : "none",
           willChange: "transform",
         }}
         onTransitionEnd={handleTransitionEnd}
@@ -91,17 +99,13 @@ export function HeroSlider() {
         {extended.map((slide, i) => {
           const href = buildHref(slide);
           const img = (
-            <div className="relative h-full w-full overflow-hidden">
+            <div className="relative h-full w-full overflow-hidden bg-slate-950 flex items-center justify-center">
               <img
                 src={slide.image_url}
-                alt=""
-                className="relative h-full w-full object-cover object-center"
+                alt="Sarvodaya Adhyeta Banner"
+                className="relative h-full w-full object-contain object-center"
                 draggable={false}
                 loading={i === 0 ? "eager" : "lazy"}
-                // The first slide is almost always the page's Largest
-                // Contentful Paint element — telling the browser to fetch it
-                // at high priority (ahead of lower-priority scripts/fonts)
-                // shaves real time off when it actually appears on screen.
                 fetchPriority={i === 0 ? "high" : "auto"}
                 decoding={i === 0 ? "sync" : "async"}
               />
@@ -110,7 +114,7 @@ export function HeroSlider() {
           return (
             <div
               key={`${slide.id}-${i}`}
-              className="h-40 shrink-0 sm:h-56 md:h-72"
+              className="h-44 shrink-0 sm:h-64 md:h-80 lg:h-[360px]"
               style={{ width: `${100 / extended.length}%` }}
             >
               {href ? (
@@ -126,22 +130,40 @@ export function HeroSlider() {
       </div>
 
       {count > 1 && (
-        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-          {slides.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Go to slide ${i + 1}`}
-              onClick={() => {
-                setAnimate(true);
-                setIndex(i);
-              }}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === index % count ? "w-6 bg-white" : "w-1.5 bg-white/50"
-              }`}
-            />
-          ))}
-        </div>
+        <>
+          <button
+            type="button"
+            aria-label="Previous slide"
+            onClick={goPrev}
+            className="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white border border-white/20 backdrop-blur-sm hover:bg-black/75 transition cursor-pointer"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={goNext}
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white border border-white/20 backdrop-blur-sm hover:bg-black/75 transition cursor-pointer"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+          <div className="absolute bottom-2.5 left-1/2 z-10 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/40 px-2.5 py-1 backdrop-blur-xs">
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Go to slide ${i + 1}`}
+                onClick={() => {
+                  setAnimate(true);
+                  setIndex(i);
+                }}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                  i === index % count ? "w-6 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"
+                }`}
+              />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

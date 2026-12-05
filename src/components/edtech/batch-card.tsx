@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Radio, CheckCircle2, ArrowRight, Clock, BookOpen } from "lucide-react";
+import { Radio, CheckCircle2, ArrowRight, Clock, BookOpen, GraduationCap } from "lucide-react";
 import { cn, getStorageUrl } from "@/lib/utils";
 
 export interface BatchCardData {
@@ -24,13 +25,25 @@ interface BatchCardProps {
   featured?: boolean;
 }
 
+function getExamGradient(category?: string | null) {
+  const c = (category || "").toLowerCase();
+  if (c.includes("police") || c.includes("si")) return "from-blue-700 via-indigo-700 to-slate-900";
+  if (c.includes("ssc")) return "from-indigo-600 via-purple-700 to-slate-900";
+  if (c.includes("upsc") || c.includes("uppsc") || c.includes("pcs")) return "from-amber-600 via-orange-700 to-slate-900";
+  if (c.includes("rail")) return "from-cyan-700 via-sky-700 to-slate-900";
+  if (c.includes("teach") || c.includes("tet")) return "from-emerald-600 via-teal-700 to-slate-900";
+  return "from-violet-600 via-indigo-700 to-slate-900";
+}
+
 export function BatchCard({ batch, featured = false }: BatchCardProps) {
+  const [imgFailed, setImgFailed] = useState(false);
   const discount =
     batch.original_fees_inr && batch.original_fees_inr > batch.fees_inr
       ? Math.round(((batch.original_fees_inr - batch.fees_inr) / batch.original_fees_inr) * 100)
       : 0;
 
   const isFree = batch.fees_inr === 0;
+  const grad = getExamGradient(batch.exam_category);
 
   return (
     <div
@@ -43,23 +56,34 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
             : "border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300",
       )}
     >
-      {/* Thumbnail Section (16:9) */}
-      <div className="relative aspect-video w-full overflow-hidden bg-slate-100 border-b border-slate-100">
-        {batch.thumbnail_url ? (
+      {/* Thumbnail / Exam-Specific Gradient Header (16:9) */}
+      <div className="relative aspect-video w-full overflow-hidden border-b border-slate-100">
+        {batch.thumbnail_url && !imgFailed ? (
           <img
             src={getStorageUrl(batch.thumbnail_url) || batch.thumbnail_url}
             alt={batch.title}
             loading="lazy"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
+            onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-slate-100 p-4 text-center">
-            <BookOpen className="h-7 w-7 text-slate-400" />
-            <span className="mt-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              {batch.exam_category}
+          <div className={cn("relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br p-5 text-center text-white", grad)}>
+            <div
+              className="pointer-events-none absolute inset-0 opacity-15"
+              style={{
+                backgroundImage:
+                  "radial-gradient(circle at 2px 2px, rgba(255,255,255,0.7) 1px, transparent 0)",
+                backgroundSize: "16px 16px",
+              }}
+            />
+            <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 border border-white/25 shadow-sm">
+              <GraduationCap className="h-6 w-6 text-white" />
+            </div>
+            <span className="relative mt-2 rounded-full bg-white/15 border border-white/25 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white">
+              TARGET 2026–27
+            </span>
+            <span className="relative mt-1 line-clamp-1 text-xs font-semibold text-white/95 max-w-[90%]">
+              {batch.title}
             </span>
           </div>
         )}

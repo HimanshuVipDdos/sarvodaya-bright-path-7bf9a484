@@ -38,23 +38,22 @@ export function SiteFooter() {
             <div>
               <h4 className="text-sm font-semibold">Explore</h4>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-                {NAV.slice(0, 6).map((n) => (
-                  <li key={n.to}>
-                    <Link to={n.to} className="hover:text-primary">{n.label}</Link>
-                  </li>
-                ))}
+                <li><Link to="/" className="hover:text-primary">Home</Link></li>
+                <li><Link to="/batches" className="hover:text-primary">Batches</Link></li>
+                <li><Link to="/mock-tests" className="hover:text-primary">Free Mock Tests</Link></li>
+                <li><Link to="/results" className="hover:text-primary">Results</Link></li>
+                <li><Link to="/faculty" className="hover:text-primary">Faculty</Link></li>
+                <li><Link to="/contact" className="hover:text-primary">Offline Centre</Link></li>
               </ul>
             </div>
 
             <div>
-              <h4 className="text-sm font-semibold">Quick Links</h4>
+              <h4 className="text-sm font-semibold">Legal & Policies</h4>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-                {NAV.slice(6).map((n) => (
-                  <li key={n.to}>
-                    <Link to={n.to} className="hover:text-primary">{n.label}</Link>
-                  </li>
-                ))}
-                <li><a href={whatsappHref()} target="_blank" rel="noreferrer" className="hover:text-primary">WhatsApp</a></li>
+                <li><Link to="/privacy-policy" className="hover:text-primary">Privacy Policy</Link></li>
+                <li><Link to="/terms-and-conditions" className="hover:text-primary">Terms &amp; Conditions</Link></li>
+                <li><Link to="/refund-policy" className="hover:text-primary">Refund &amp; Cancellation Policy</Link></li>
+                <li><a href={whatsappHref()} target="_blank" rel="noreferrer" className="hover:text-primary">WhatsApp Support</a></li>
               </ul>
             </div>
           </div>

@@ -680,19 +680,19 @@ function Dashboard() {
         </div>
       )}
 
-      {/* SECTION: My Learning (PW UI 3 Rounded Pastel Cards matching Image 4) */}
+      {/* SECTION: My Learning (High-Contrast Tinted Icon Containers) */}
       <div className="mb-10">
         <h2 className="text-xl font-bold text-slate-800 mb-4 tracking-tight">My Learning</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Card 1: My Batches (Light Lavender) */}
+          {/* Card 1: My Batches */}
           <Link
             to="/my-batches"
-            className="bg-[#F5F3FF] hover:bg-[#EDE9FE] transition-all rounded-2xl p-5 border border-[#DDD6FE]/70 shadow-xs flex flex-col justify-between group relative overflow-hidden"
+            className="bg-white hover:bg-indigo-50/40 transition-all rounded-2xl p-5 border border-indigo-200/80 shadow-xs flex flex-col justify-between group relative overflow-hidden"
           >
             <div>
               <div className="flex items-center justify-between mb-3.5">
-                <div className="bg-white w-12 h-12 rounded-xl flex items-center justify-center shadow-xs border border-indigo-100">
-                  <BookOpen className="h-6 w-6 text-indigo-600" />
+                <div className="bg-indigo-100/90 border border-indigo-200 w-12 h-12 rounded-xl flex items-center justify-center shadow-2xs">
+                  <BookOpen className="h-6 w-6 text-indigo-700" strokeWidth={2.2} />
                 </div>
                 {liveEnrolledClasses.length > 0 && (
                   <span className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white live-badge-glow border border-red-300/40">
@@ -709,43 +709,43 @@ function Dashboard() {
               <h3 className="font-bold text-slate-900 text-base mb-1">
                 {(cfg as any).my_batches_title || "My Batches"}
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 {(cfg as any).my_batches_desc || "View list of the batches in which you are enrolled"}
               </p>
             </div>
           </Link>
 
-          {/* Card 2: Recent Learning (Warm Peach) */}
+          {/* Card 2: Recent Learning */}
           <Link
             to="/dashboard"
-            className="bg-[#FFF7ED] hover:bg-[#FFEDD5] transition-all rounded-2xl p-5 border border-[#FED7AA]/70 shadow-xs flex flex-col justify-between group"
+            className="bg-white hover:bg-amber-50/40 transition-all rounded-2xl p-5 border border-amber-200/80 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-white w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-xs border border-orange-100">
-                <Clock className="h-6 w-6 text-orange-500" />
+              <div className="bg-amber-100/90 border border-amber-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <Clock className="h-6 w-6 text-amber-700" strokeWidth={2.2} />
               </div>
               <h3 className="font-bold text-slate-900 text-base mb-1">
                 {cfg.recent_learning_title || "Recent Learning"}
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 {cfg.recent_learning_desc || "View your past learning history"}
               </p>
             </div>
           </Link>
 
-          {/* Card 3: My Doubts (Soft Mint Green) */}
+          {/* Card 3: My Doubts */}
           <Link
             to="/my-doubts"
-            className="bg-[#F0FDF4] hover:bg-[#DCFCE7] transition-all rounded-2xl p-5 border border-[#BBF7D0]/70 shadow-xs flex flex-col justify-between group"
+            className="bg-white hover:bg-emerald-50/40 transition-all rounded-2xl p-5 border border-emerald-200/80 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-white w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-xs border border-emerald-100">
-                <MessageCircle className="h-6 w-6 text-emerald-600" />
+              <div className="bg-emerald-100/90 border border-emerald-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <MessageCircle className="h-6 w-6 text-emerald-700" strokeWidth={2.2} />
               </div>
               <h3 className="font-bold text-slate-900 text-base mb-1">
                 {cfg.my_doubts_title || "My Doubts"}
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 {cfg.my_doubts_desc || "View the list of your asked doubts in the lectures"}
               </p>
             </div>
@@ -753,23 +753,23 @@ function Dashboard() {
         </div>
       </div>
 
-      {/* SECTION: Explore (PW UI Rounded Cards matching Image 4) */}
+      {/* SECTION: Explore */}
       <div className="mb-10">
         <h2 className="text-xl font-bold text-slate-800 mb-4 tracking-tight">Explore</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* Card 1: PDF Bank */}
           <Link
             to="/free-study-material"
-            className="bg-white hover:bg-slate-50/90 transition-all rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between group"
+            className="bg-white hover:bg-sky-50/40 transition-all rounded-2xl p-5 border border-sky-200/80 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-blue-50/90 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 border border-blue-100">
-                <FileText className="h-6 w-6 text-blue-600" />
+              <div className="bg-sky-100/90 border border-sky-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <FileText className="h-6 w-6 text-sky-700" strokeWidth={2.2} />
               </div>
               <h3 className="font-bold text-slate-900 text-base mb-1">
                 {cfg.pdf_bank_title || "PDF Bank"}
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 {cfg.pdf_bank_desc || "Download your Study PDFs from one place"}
               </p>
             </div>
@@ -777,17 +777,17 @@ function Dashboard() {
 
           {/* Card 2: Bookmarks */}
           <Link
-            to="/dashboard"
-            className="bg-white hover:bg-slate-50/90 transition-all rounded-2xl p-5 border border-slate-200/90 shadow-xs flex flex-col justify-between group"
+            to="/mock-tests"
+            className="bg-white hover:bg-purple-50/40 transition-all rounded-2xl p-5 border border-purple-200/80 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-purple-50/90 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 border border-purple-100">
-                <Bookmark className="h-6 w-6 text-purple-600" />
+              <div className="bg-purple-100/90 border border-purple-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <Bookmark className="h-6 w-6 text-purple-700" strokeWidth={2.2} />
               </div>
               <h3 className="font-bold text-slate-900 text-base mb-1">
                 {cfg.bookmarks_title || "Bookmarks"}
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-600 leading-relaxed">
                 {cfg.bookmarks_desc || "View the list of your saved questions."}
               </p>
             </div>
