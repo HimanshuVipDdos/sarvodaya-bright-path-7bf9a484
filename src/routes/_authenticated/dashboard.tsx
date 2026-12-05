@@ -143,7 +143,6 @@ function Dashboard() {
       } else if (
         !lc.recorded_lecture_id &&
         lc.scheduled_at &&
-        new Date(lc.scheduled_at).toDateString() === todayStr &&
         new Date(lc.scheduled_at).getTime() > nowTime
       ) {
         upcomingList.push(enhanced);
@@ -343,6 +342,76 @@ function Dashboard() {
                     </Link>
                   </Button>
                 )}
+              </div>
+            )}
+
+            {/* Live & Scheduled Classes Strip right on Main Study Interface */}
+            {(liveEnrolledClasses.length > 0 || todayUpcomingClasses.length > 0) && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <Radio className="h-4 w-4 text-red-600 animate-pulse" />
+                    Live &amp; Scheduled Classes
+                  </h2>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {liveEnrolledClasses.length} Live • {todayUpcomingClasses.length} Upcoming
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {liveEnrolledClasses.slice(0, 3).map((item: any) => (
+                    <Link
+                      key={item.id}
+                      to="/my-batch/$slug"
+                      params={{ slug: item.batchSlug }}
+                      className="group rounded-2xl border border-red-200 bg-gradient-to-br from-red-50 via-white to-rose-50/60 p-4 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
+                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                            LIVE NOW
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-500 truncate">{item.batchTitle}</span>
+                        </div>
+                        <div className="text-sm font-extrabold text-slate-900 line-clamp-1 group-hover:text-red-700">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          {[item.subject, item.faculty].filter(Boolean).join(" • ") || "Live Classroom Session"}
+                        </div>
+                      </div>
+                      <div className="text-xs font-bold text-red-600 flex items-center gap-1">
+                        <Play className="h-3.5 w-3.5 fill-current" /> Join Live Class →
+                      </div>
+                    </Link>
+                  ))}
+                  {todayUpcomingClasses.slice(0, Math.max(0, 6 - liveEnrolledClasses.length)).map((item: any) => (
+                    <Link
+                      key={item.id}
+                      to="/my-batch/$slug"
+                      params={{ slug: item.batchSlug }}
+                      className="group rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[10px] font-bold uppercase text-indigo-700">
+                            <Clock className="h-3 w-3" /> Scheduled
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-500 truncate">{item.batchTitle}</span>
+                        </div>
+                        <div className="text-sm font-extrabold text-slate-900 line-clamp-1 group-hover:text-indigo-700">
+                          {item.title}
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          {item.scheduled_at
+                            ? new Date(item.scheduled_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+                            : "Upcoming"}
+                        </div>
+                      </div>
+                      <div className="text-xs font-bold text-indigo-600">View in Classroom →</div>
+                    </Link>
+                  ))}
+                </div>
               </div>
             )}
 
