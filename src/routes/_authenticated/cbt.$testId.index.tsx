@@ -497,7 +497,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             })),
             marked_for_review: Array.from(reviewed),
             time_spent_by_question: timeSpentRef.current,
-            bookmarked_question_ids: Array.from(bookmarked),
+            bookmarked_question_ids: Array.from(reviewed),
             status: guestLoginGateOpen ? "awaiting_login" : "in_progress",
             updated_at: Date.now(),
           }),
@@ -517,7 +517,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       }
     }, 2000);
     return () => clearTimeout(t);
-  }, [answers, reviewed, bookmarked, started, draftKey, data.attempt_id, syncProgress, isGuest, testId, questions, guestLoginGateOpen]);
+  }, [answers, reviewed, reviewed, started, draftKey, data.attempt_id, syncProgress, isGuest, testId, questions, guestLoginGateOpen]);
 
   // Dynamically extract sections from questions (supporting ANY exam: SSC, RRB, JEE, NEET, etc.)
   const sections = useMemo(() => {
@@ -673,7 +673,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             })),
             marked_for_review: Array.from(reviewed),
             time_spent_by_question: timeSpentRef.current,
-            bookmarked_question_ids: Array.from(bookmarked),
+            bookmarked_question_ids: Array.from(reviewed),
             status: "awaiting_login",
             updated_at: Date.now(),
           }),
@@ -686,7 +686,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     if (hasSubmittedRef.current) return;
     hasSubmittedRef.current = true;
     submitMutation.mutate();
-  }, [isGuest, testId, questions, answers, reviewed, bookmarked, submitMutation]);
+  }, [isGuest, testId, questions, answers, reviewed, reviewed, submitMutation]);
 
   const handleSubmitPrompt = useCallback(() => {
     setConfirmOpen(true);
@@ -808,7 +808,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     if (isPracticeSet) {
       const ans = answers[qId];
       const qObj = questions.find((item: any) => item.id === qId);
-      const isBkm = bookmarked.has(qId);
+      const isBkm = reviewed.has(qId);
       if (ans && qObj?.correct_option) {
         const isCorrect = ans === qObj.correct_option;
         return {
