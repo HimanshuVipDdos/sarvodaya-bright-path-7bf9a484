@@ -76,7 +76,13 @@ function CbtAdmin() {
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
   const [batchFilter, setBatchFilter] = useState<string>("ALL");
-  const [typeFilter, setTypeFilter] = useState<"ALL" | "test_series" | "practice">("ALL");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "test_series" | "practice">(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("type");
+      if (t === "practice" || t === "test_series") return t;
+    }
+    return "ALL";
+  });
 
   const { data: batches = [] } = useQuery({
     queryKey: ["admin", "batch-options-cbt"],
@@ -174,6 +180,18 @@ function CbtAdmin() {
     setOpen(true);
   }
 
+  function openCreatePractice() {
+    setEditingId(null);
+    setForm({
+      ...emptyForm,
+      access_mode: "free",
+      test_type: "practice",
+      hint_policy: "optional",
+      is_published: true,
+    });
+    setOpen(true);
+  }
+
   function openEdit(t: TestRow) {
     setEditingId(t.id);
     const { hintPolicy, testType, cleanDescription } = parseCbtTestMeta(t.description);
@@ -257,8 +275,11 @@ function CbtAdmin() {
             Create tests in seconds, upload MCQs via Paste / CSV / PDF / AI, and inspect full analytics.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground">← Admin</Link>
+          <Button variant="outline" onClick={openCreatePractice} className="gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50">
+            <Plus className="h-4 w-4" /> New Practice Set
+          </Button>
           <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> New Test</Button>
         </div>
       </div>

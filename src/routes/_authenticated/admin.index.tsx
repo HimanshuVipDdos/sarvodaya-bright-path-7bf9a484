@@ -267,6 +267,7 @@ function AdminPage() {
     { icon: MessageSquare, label: "Live Comments", desc: "Watch & moderate live class comments", to: "/admin/live-chat" },
     { icon: Users, label: "Grant Batch Access", desc: "Enroll students free / discount / paid", to: "/admin/enrollments" },
     { icon: ListChecks, label: "CBT Tests", desc: "Create tests, questions, and view rankings", to: "/admin/cbt" },
+    { icon: Sparkles, label: "Practice Sets", desc: "Upload chapter-wise practice sets with instant solutions & hints", to: "/admin/cbt?type=practice" },
     { icon: FileText, label: "PDFs & Notes", desc: "PDFs, notes, PYQs, answer keys", to: "/admin/pdfs" },
     { icon: FileText, label: "Daily Practice Problems", desc: "Manage DPPs by batch & subject", to: "/admin/dpps" },
     { icon: Newspaper, label: "Current Affairs", desc: "Daily and weekly updates", to: "/admin/current-affairs" },
