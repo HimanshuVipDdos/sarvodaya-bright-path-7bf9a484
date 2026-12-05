@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { Search, Star, Trophy } from "lucide-react";
+import { Mail, Search, Star, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
 import { CURATED_SELECTIONS, type SelectionEntry } from "@/data/selections-data";
@@ -69,6 +69,24 @@ function ResultsPage() {
       title="Selections that speak for themselves"
       description="Our students who turned consistent preparation and CBT practice into final selection across UP & Central competitive exams."
     >
+      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-foreground">
+            Studied from Sarvodaya Adhyeta &amp; got selected?
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Mail us your result details &amp; we will also add your selection here after verification.
+          </p>
+        </div>
+        <a
+          href="mailto:info@sarvodayadhyeta.online?subject=My%20Selection%20at%20Sarvodaya%20Adhyeta"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+        >
+          <Mail className="h-3.5 w-3.5" />
+          Mail Us Your Result
+        </a>
+      </div>
+
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((cat) => {
