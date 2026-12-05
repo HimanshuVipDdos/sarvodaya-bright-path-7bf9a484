@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, Clock3, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, XCircle } from "lucide-react";
+import { BookOpen, CalendarDays, Clock3, FolderOpen, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
@@ -12,6 +12,9 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { VideoUrlField } from "@/components/admin/resource-manager";
+import { normalizeVideoUrl } from "@/components/video-player";
+import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.functions";
 import { cn, getStorageUrl } from "@/lib/utils";
 
 type LiveClass = {
@@ -28,13 +31,58 @@ type Form = Omit<LiveClass, "id" | "scheduled_at" | "end_at" | "duration_minutes
   subject: string; chapter: string; lecture_number: string; faculty: string;
 };
 
-const emptyForm = (): Form => ({
-  title: "", batch_id: null, description: "", date: new Date().toISOString().slice(0, 10),
+const emptyForm = (batchId: string | null = null): Form => ({
+  title: "", batch_id: batchId, description: "", date: new Date().toISOString().slice(0, 10),
   startTime: "16:00", endTime: "17:00",
   is_live: false, auto_start: true, auto_end: true,
   thumbnail_url: "", youtube_url: "", zoom_url: "", meet_url: "",
   subject: "", chapter: "", lecture_number: "", faculty: "",
 });
+
+async function saveLiveClassRecord(payload: Record<string, unknown>, id?: string | null) {
+  try {
+    await adminSaveResource({
+      data: {
+        table: "live_classes",
+        data: payload,
+        id: id || null,
+        rowKey: "id",
+      },
+    });
+    return;
+  } catch (srvErr: any) {
+    console.warn("[LiveClassesAdmin] server save failed, trying client fallback:", srvErr?.message || srvErr);
+    const client = supabase as unknown as { from: (t: string) => any };
+    const cleanData: Record<string, unknown> = { ...payload };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const res = id
+        ? await client.from("live_classes").update(cleanData).eq("id", id)
+        : await client.from("live_classes").insert(cleanData);
+      if (!res.error) return;
+      const msg = res.error.message || "";
+      const missingMatch =
+        msg.match(/Could not find the '([^']+)' column/i) ||
+        msg.match(/column "([^"]+)" of relation "[^"]+" does not exist/i);
+      if (missingMatch?.[1] && missingMatch[1] in cleanData) {
+        delete cleanData[missingMatch[1]];
+        continue;
+      }
+      throw new Error(res.error.message || srvErr?.message);
+    }
+    throw new Error(srvErr?.message || "Failed to save live class");
+  }
+}
+
+async function deleteLiveClassRecord(id: string) {
+  await supabase.from("live_chat_messages").delete().eq("live_class_id", id);
+  try {
+    await adminDeleteResource({ data: { table: "live_classes", id, rowKey: "id" } });
+    return;
+  } catch (srvErr: any) {
+    const { error } = await (supabase as any).from("live_classes").delete().eq("id", id);
+    if (error) throw new Error(error.message || srvErr?.message);
+  }
+}
 
 function toLocalParts(value: string) {
   const date = new Date(value);
@@ -52,7 +100,8 @@ function LiveClassesAdmin() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<LiveClass | null>(null);
-  const [form, setForm] = useState<Form>(emptyForm);
+  const [form, setForm] = useState<Form>(() => emptyForm());
+  const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>("ALL");
 
   const { data: classes = [], isLoading } = useQuery({
     queryKey: ["admin", "live_classes"],
@@ -71,29 +120,34 @@ function LiveClassesAdmin() {
     },
   });
 
+  const batchMap = useMemo(() => new Map(batches.map((b) => [b.id, b.title])), [batches]);
+  const filteredClasses = useMemo(() => {
+    if (selectedBatchFilter === "ALL") return classes;
+    return classes.filter((c) => c.batch_id === selectedBatchFilter);
+  }, [classes, selectedBatchFilter]);
+
   const save = useMutation({
     mutationFn: async () => {
+      if (!form.batch_id) throw new Error("Please select a Batch first before scheduling!");
+      if (!form.title.trim()) throw new Error("Class title is required.");
       const scheduledAt = makeIndiaIso(form.date, form.startTime);
       const endAt = makeIndiaIso(form.date, form.endTime);
       const duration = Math.round((new Date(endAt).getTime() - new Date(scheduledAt).getTime()) / 60000);
-      if (!form.title.trim()) throw new Error("Class title is required.");
       if (duration <= 0) throw new Error("End time must be after start time.");
       const lecNum = form.lecture_number.trim() ? parseInt(form.lecture_number, 10) : null;
+      const cleanVideoUrl = form.youtube_url?.trim() ? normalizeVideoUrl(form.youtube_url.trim()) : null;
+
       const payload = {
         title: form.title.trim(), batch_id: form.batch_id, description: form.description || null,
         scheduled_at: scheduledAt, duration_minutes: duration, is_live: form.is_live,
         auto_start: form.auto_start, auto_end: form.auto_end,
-        thumbnail_url: form.thumbnail_url || null, youtube_url: form.youtube_url || null,
+        thumbnail_url: form.thumbnail_url || null, youtube_url: cleanVideoUrl,
         zoom_url: form.zoom_url || null, meet_url: form.meet_url || null,
         subject: form.subject.trim() || null, chapter: form.chapter.trim() || null,
         lecture_number: (lecNum !== null && !isNaN(lecNum)) ? lecNum : null,
         faculty: form.faculty.trim() || null,
       };
-      const client = supabase as unknown as { from: (table: string) => any };
-      const result = editing
-        ? await client.from("live_classes").update(payload).eq("id", editing.id)
-        : await client.from("live_classes").insert(payload);
-      if (result.error) throw result.error;
+      await saveLiveClassRecord(payload, editing?.id ?? null);
 
       if (form.faculty.trim()) {
         try {
@@ -119,15 +173,14 @@ function LiveClassesAdmin() {
   const startLiveNow = useMutation({
     mutationFn: async (id: string) => {
       const nowIso = new Date().toISOString();
-      const { error } = await (supabase as any)
-        .from("live_classes")
-        .update({
+      await saveLiveClassRecord(
+        {
           is_live: true,
           status: "live",
           scheduled_at: nowIso,
-        })
-        .eq("id", id);
-      if (error) throw error;
+        },
+        id
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "live_classes"] });
@@ -139,7 +192,31 @@ function LiveClassesAdmin() {
   const endNow = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.rpc("end_live_class_now", { p_class_id: id });
-      if (error) throw error;
+      if (error) {
+        // Fallback if RPC missing or schema drift: mark live class ended & archive via adminSaveResource
+        const target = classes.find((c) => c.id === id);
+        if (target && !target.recorded_lecture_id) {
+          await adminSaveResource({
+            data: {
+              table: "lectures",
+              data: {
+                batch_id: target.batch_id,
+                title: target.title,
+                description: target.description,
+                thumbnail_url: target.thumbnail_url,
+                video_url: target.youtube_url ? normalizeVideoUrl(target.youtube_url) : null,
+                duration_minutes: target.duration_minutes,
+                is_published: true,
+                subject: target.subject,
+                chapter: target.chapter,
+                lecture_number: target.lecture_number,
+                faculty: target.faculty,
+              },
+            },
+          });
+        }
+        await saveLiveClassRecord({ is_live: false, status: "ended" }, id);
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "live_classes"] });
@@ -151,9 +228,7 @@ function LiveClassesAdmin() {
 
   const cancelClass = useMutation({
     mutationFn: async (id: string) => {
-      await supabase.from("live_chat_messages").delete().eq("live_class_id", id);
-      const { error } = await (supabase as any).from("live_classes").delete().eq("id", id);
-      if (error) throw error;
+      await deleteLiveClassRecord(id);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "live_classes"] });
@@ -166,24 +241,17 @@ function LiveClassesAdmin() {
     mutationFn: async (row: LiveClass) => {
       const currentEnd = new Date(row.end_at ?? row.scheduled_at).getTime();
       const newDuration = Math.round((currentEnd + 15 * 60000 - new Date(row.scheduled_at).getTime()) / 60000);
-      const { error } = await (supabase as any).from("live_classes").update({ duration_minutes: newDuration }).eq("id", row.id);
-      if (error) throw error;
+      await saveLiveClassRecord({ duration_minutes: newDuration }, row.id);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "live_classes"] }); toast.success("15 minutes added."); },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const deleteClass = useMutation({
-    mutationFn: async (id: string) => {
-      await supabase.from("live_chat_messages").delete().eq("live_class_id", id);
-      const { error } = await (supabase as any).from("live_classes").delete().eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "live_classes"] }); toast.success("Class deleted."); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const openCreate = () => { setEditing(null); setForm(emptyForm()); setOpen(true); };
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm(selectedBatchFilter !== "ALL" ? selectedBatchFilter : null));
+    setOpen(true);
+  };
   const openEdit = (row: LiveClass) => {
     const start = toLocalParts(row.scheduled_at);
     const end = toLocalParts(row.end_at ?? new Date(new Date(row.scheduled_at).getTime() + (row.duration_minutes ?? 60) * 60000).toISOString());
@@ -209,9 +277,24 @@ function LiveClassesAdmin() {
         <div>
           <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">Admin</div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">Live Classes</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Schedule sessions with Subject/Chapter info. End a class to archive it as a recording.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Select a batch first, schedule live sessions, and test-play your YouTube link.</p>
         </div>
-        <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> Schedule class</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {batches.length > 0 && (
+            <Select value={selectedBatchFilter} onValueChange={setSelectedBatchFilter}>
+              <SelectTrigger className="w-[180px] sm:w-[220px] rounded-xl text-xs font-semibold">
+                <SelectValue placeholder="All Batches" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Batches ({classes.length})</SelectItem>
+                {batches.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>{b.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> Schedule class</Button>
+        </div>
       </div>
 
       <div className="glass-strong overflow-x-auto rounded-3xl p-4 sm:p-6">
@@ -219,6 +302,7 @@ function LiveClassesAdmin() {
           <thead>
             <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
               <th className="py-2 pr-4">Class</th>
+              <th className="py-2 pr-4">Batch</th>
               <th className="py-2 pr-4">Subject / Chapter</th>
               <th className="py-2 pr-4">Start</th>
               <th className="py-2 pr-4">Status</th>
@@ -227,13 +311,25 @@ function LiveClassesAdmin() {
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={5} className="py-10 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
-            ) : classes.map((row) => (
+              <tr><td colSpan={6} className="py-10 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
+            ) : filteredClasses.length === 0 ? (
+              <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">No live classes scheduled yet.</td></tr>
+            ) : filteredClasses.map((row) => (
               <tr key={row.id} className="border-b border-border/40 last:border-0">
                 <td className="py-3 pr-4">
                   <div className="font-medium">{row.title}</div>
-                  {row.lecture_number != null && (
-                    <div className="text-[11px] text-muted-foreground">Lec #{row.lecture_number}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    {row.lecture_number != null && <span>Lec #{row.lecture_number}</span>}
+                    {row.faculty && <span>• {row.faculty}</span>}
+                  </div>
+                </td>
+                <td className="py-3 pr-4">
+                  {row.batch_id && batchMap.has(row.batch_id) ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800">
+                      {batchMap.get(row.batch_id)}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground italic">No batch</span>
                   )}
                 </td>
                 <td className="py-3 pr-4 text-[12px] text-muted-foreground">
@@ -326,15 +422,15 @@ function LiveClassesAdmin() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit live class schedule" : "Schedule new live class"}</DialogTitle>
             <DialogDescription>Timing is in Indian Standard Time (IST).</DialogDescription>
           </DialogHeader>
-          <ClassForm form={form} setForm={setForm} batches={batches} />
+          <ClassForm form={form} setForm={setForm} batches={batches} isEditing={Boolean(editing)} />
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending} className="gap-2">
+            <Button onClick={() => save.mutate()} disabled={save.isPending || (!editing && !form.batch_id)} className="gap-2">
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               {editing ? "Save changes" : "Schedule class"}
             </Button>
@@ -345,7 +441,7 @@ function LiveClassesAdmin() {
   );
 }
 
-function ClassForm({ form, setForm, batches }: { form: Form; setForm: (value: Form) => void; batches: Batch[] }) {
+function ClassForm({ form, setForm, batches, isEditing = false }: { form: Form; setForm: (value: Form) => void; batches: Batch[]; isEditing?: boolean }) {
   const duration = useMemo(() => {
     const start = new Date(makeIndiaIso(form.date, form.startTime));
     const end = new Date(makeIndiaIso(form.date, form.endTime));
@@ -465,22 +561,70 @@ function ClassForm({ form, setForm, batches }: { form: Form; setForm: (value: Fo
     },
   });
 
+  // Step 1 Gate: Ask admin to select a Batch FIRST before scheduling a live class
+  if (!isEditing && !form.batch_id) {
+    return (
+      <div className="space-y-4 py-2">
+        <div className="rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/70 p-5 dark:border-indigo-800 dark:bg-indigo-950/30">
+          <div className="flex items-center gap-2 text-sm font-bold text-indigo-800 dark:text-indigo-200">
+            <FolderOpen className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <span>Step 1: Select Batch First *</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Live class schedule karne se pehle batayein ki ye class kis Batch ke liye hai — folders aur teachers us batch ke hisab se load ho jayenge.
+          </p>
+
+          <div className="mt-4">
+            <Label className="text-xs font-semibold">Target Batch *</Label>
+            <Select value="" onValueChange={(v) => set("batch_id", v)}>
+              <SelectTrigger className="mt-1 bg-background font-semibold">
+                <SelectValue placeholder="Select a batch to continue…" />
+              </SelectTrigger>
+              <SelectContent>
+                {batches.map((b) => <SelectItem key={b.id} value={b.id}>{b.title}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {batches.length > 0 && (
+            <div className="mt-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-2">
+                Quick Select Batch:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {batches.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => set("batch_id", b.id)}
+                    className="rounded-xl border border-indigo-200 bg-background px-3 py-2 text-xs font-bold text-foreground shadow-2xs transition hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-indigo-800"
+                  >
+                    {b.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
-        <Label>Class title *</Label>
-        <Input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Maths – Algebra" />
-      </div>
-
-      <div className="sm:col-span-2">
-        <Label>Batch</Label>
-        <Select value={form.batch_id ?? "none"} onValueChange={(v) => set("batch_id", v === "none" ? null : v)}>
-          <SelectTrigger><SelectValue placeholder="Select target batch" /></SelectTrigger>
+        <Label>Batch *</Label>
+        <Select value={form.batch_id ?? ""} onValueChange={(v) => set("batch_id", v)}>
+          <SelectTrigger><SelectValue placeholder="Select target batch *" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">No batch</SelectItem>
             {batches.map((b) => <SelectItem key={b.id} value={b.id}>{b.title}</SelectItem>)}
           </SelectContent>
         </Select>
+      </div>
+
+      <div className="sm:col-span-2">
+        <Label>Class title *</Label>
+        <Input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Maths – Algebra" />
       </div>
 
       <div className="sm:col-span-2">
@@ -630,8 +774,13 @@ function ClassForm({ form, setForm, batches }: { form: Form; setForm: (value: Fo
         <Switch checked={form.auto_end} onCheckedChange={(v) => set("auto_end", v)} />
       </div>
       <div className="sm:col-span-2">
-        <Label>Live video URL</Label>
-        <Input value={form.youtube_url ?? ""} onChange={(e) => set("youtube_url", e.target.value)} placeholder="YouTube live / recording URL" />
+        <Label>Live video URL / YouTube Embed</Label>
+        <VideoUrlField
+          value={form.youtube_url ?? ""}
+          isLive={true}
+          placeholder="Paste YouTube Live URL, <iframe> embed code, or recording URL"
+          onChange={(url) => set("youtube_url", url)}
+        />
       </div>
       <div className="sm:col-span-2">
         <Label>Description</Label>

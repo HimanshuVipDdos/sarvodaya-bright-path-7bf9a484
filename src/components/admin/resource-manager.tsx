@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check, Video, Play, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import Cropper, { type Area } from "react-easy-crop";
@@ -23,6 +23,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { BatchFolderManager, getStoredPremadeFolders } from "@/components/admin/batch-folder-manager";
+import { VideoPlayer, extractYouTubeId, getEmbedableSource, normalizeVideoUrl } from "@/components/video-player";
 import { cn, getStorageUrl } from "@/lib/utils";
 import { normalizePdfUrl, isGoogleDriveLink, toEmbeddableDocumentUrl } from "@/lib/document-utils";
 import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.functions";
@@ -30,7 +31,7 @@ import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.fun
 export type Field = {
   name: string;
   label: string;
-  type: "text" | "textarea" | "number" | "boolean" | "date" | "array" | "select" | "url" | "batch" | "image" | "file" | "document";
+  type: "text" | "textarea" | "number" | "boolean" | "date" | "array" | "select" | "url" | "video" | "batch" | "image" | "file" | "document";
   options?: { value: string; label: string }[];
   placeholder?: string;
   required?: boolean;
@@ -59,6 +60,7 @@ type Props<T extends Record<string, unknown>> = {
   searchKeys?: string[];
   presetFilter?: { column: string; value: unknown };
   rowKey?: string;
+  requireBatchFirst?: boolean;
 };
 
 type FormState = Record<string, unknown>;
@@ -74,7 +76,7 @@ function coerceArrayField(value: unknown): string[] {
 export function ResourceManager<T extends Record<string, unknown>>({
   table, title, eyebrow, description, columns, fields, defaults = {},
   orderBy = { column: "created_at", ascending: false }, searchKeys = ["title"],
-  presetFilter, rowKey = "id",
+  presetFilter, rowKey = "id", requireBatchFirst = false,
 }: Props<T>) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -145,6 +147,9 @@ export function ResourceManager<T extends Record<string, unknown>>({
     setEditing(null);
     const initial: FormState = { ...defaults };
     if (presetFilter) initial[presetFilter.column] = presetFilter.value;
+    if (selectedBatchFilter !== "ALL" && hasBatchField && !initial.batch_id) {
+      initial.batch_id = selectedBatchFilter;
+    }
     for (const f of fields) {
       if (!(f.name in initial)) {
         initial[f.name] =
@@ -173,6 +178,20 @@ export function ResourceManager<T extends Record<string, unknown>>({
 
   const saveMutation = useMutation({
     mutationFn: async (payload: FormState) => {
+      // Validate required fields (including Batch when marked required)
+      for (const f of fields) {
+        if (f.required) {
+          const val = payload[f.name];
+          if (val === undefined || val === null || String(val).trim() === "") {
+            throw new Error(
+              f.type === "batch" || f.name === "batch_id"
+                ? "Please select a Batch first!"
+                : `${f.label} is required.`
+            );
+          }
+        }
+      }
+
       const data: Record<string, unknown> = {};
       for (const f of fields) {
         const v = payload[f.name];
@@ -183,9 +202,25 @@ export function ResourceManager<T extends Record<string, unknown>>({
         else if ((f.type === "document" || f.type === "file" || f.name === "file_url") && typeof v === "string" && v.trim()) {
           data[f.name] = normalizePdfUrl(v.trim());
         }
+        else if ((f.type === "video" || f.name === "video_url" || f.name === "youtube_url") && typeof v === "string" && v.trim()) {
+          data[f.name] = normalizeVideoUrl(v.trim());
+        }
         else data[f.name] = v === "" ? null : v;
       }
       if (presetFilter) data[presetFilter.column] = presetFilter.value;
+
+      // Save custom faculty name locally so it appears in future recommendations
+      if (typeof data.faculty === "string" && data.faculty.trim()) {
+        try {
+          const raw = localStorage.getItem("sarvodaya_custom_faculties");
+          const arr: string[] = raw ? JSON.parse(raw) : [];
+          const name = data.faculty.trim();
+          if (!arr.some((n) => n.toLowerCase() === name.toLowerCase())) {
+            arr.unshift(name);
+            localStorage.setItem("sarvodaya_custom_faculties", JSON.stringify(arr.slice(0, 50)));
+          }
+        } catch {}
+      }
 
       const editId = editing ? String((editing as Record<string, unknown>)[rowKey] ?? "") : undefined;
 
@@ -202,20 +237,31 @@ export function ResourceManager<T extends Record<string, unknown>>({
         return;
       } catch (srvErr: any) {
         console.warn("[ResourceManager] server function error, attempting direct client fallback:", srvErr?.message || srvErr);
-        // Fallback: try client-side Supabase if server function could not be called
+        // Fallback: try client-side Supabase with automatic missing-column stripping
         const anyClient = supabase as unknown as { from: (t: string) => any };
-        if (editing) {
-          const id = (editing as Record<string, unknown>)[rowKey];
-          const { error } = await anyClient.from(table).update(data).eq(rowKey, id);
-          if (error) throw new Error(error.message || srvErr?.message);
-        } else {
-          const { error } = await anyClient.from(table).insert(data);
-          if (error) throw new Error(error.message || srvErr?.message);
+        const cleanData: Record<string, unknown> = { ...data };
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const res = editing
+            ? await anyClient.from(table).update(cleanData).eq(rowKey, (editing as Record<string, unknown>)[rowKey])
+            : await anyClient.from(table).insert(cleanData);
+          if (!res.error) return;
+          const msg = res.error.message || "";
+          const missingMatch =
+            msg.match(/Could not find the '([^']+)' column/i) ||
+            msg.match(/column "([^"]+)" of relation "[^"]+" does not exist/i);
+          if (missingMatch?.[1] && missingMatch[1] in cleanData) {
+            delete cleanData[missingMatch[1]];
+            continue;
+          }
+          throw new Error(res.error.message || srvErr?.message);
         }
+        throw new Error(srvErr?.message || "Save failed");
       }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey });
+      qc.invalidateQueries({ queryKey: ["admin-faculty-recommendations"] });
+      qc.invalidateQueries({ queryKey: ["admin-batch-folders"] });
       setOpen(false);
       toast.success(editing ? "Updated" : "Created");
     },
@@ -384,6 +430,8 @@ export function ResourceManager<T extends Record<string, unknown>>({
             form={form}
             setForm={setForm}
             batchOptions={batchOptions}
+            requireBatchFirst={requireBatchFirst}
+            isEditing={Boolean(editing)}
           />
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setOpen(false)} className="gap-2">
@@ -391,7 +439,7 @@ export function ResourceManager<T extends Record<string, unknown>>({
             </Button>
             <Button
               onClick={() => saveMutation.mutate(form)}
-              disabled={saveMutation.isPending}
+              disabled={saveMutation.isPending || (requireBatchFirst && !editing && !form.batch_id)}
               className="gap-2"
             >
               {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -423,12 +471,14 @@ export function ResourceManager<T extends Record<string, unknown>>({
 }
 
 function FieldsForm({
-  fields, form, setForm, batchOptions,
+  fields, form, setForm, batchOptions, requireBatchFirst = false, isEditing = false,
 }: {
   fields: Field[];
   form: FormState;
   setForm: (f: FormState) => void;
   batchOptions: { value: string; label: string }[];
+  requireBatchFirst?: boolean;
+  isEditing?: boolean;
 }) {
   const set = (name: string, value: unknown) => setForm({ ...form, [name]: value });
 
@@ -476,29 +526,105 @@ function FieldsForm({
     },
   });
 
-  // Fetch faculty options from faculty table and current batch
+  // Fetch faculty options from faculty table, selected batch, past classes, and localStorage
   const { data: facultyOptions = [] } = useQuery({
     queryKey: ["admin-faculty-recommendations", form.batch_id],
     queryFn: async () => {
+      const list: { name: string; photo_url: string | null; subject?: string | null }[] = [];
+      const seen = new Set<string>();
+      const addName = (name: string, photo_url: string | null = null, subject: string | null = null) => {
+        const trimmed = name?.trim();
+        if (!trimmed) return;
+        const lower = trimmed.toLowerCase();
+        if (seen.has(lower)) return;
+        seen.add(lower);
+        list.push({ name: trimmed, photo_url, subject });
+      };
+
       const { data: facs } = await supabase.from("faculty").select("name, photo_url, subject").eq("is_active", true).order("name");
-      const list: { name: string; photo_url: string | null; subject?: string | null }[] = (facs ?? []).map((f) => ({
-        name: f.name, photo_url: f.photo_url, subject: f.subject,
-      }));
+      (facs ?? []).forEach((f) => addName(f.name, f.photo_url, f.subject));
 
       if (form.batch_id) {
         const { data: b } = await supabase.from("batches").select("faculty").eq("id", form.batch_id as string).maybeSingle();
         if (b?.faculty && Array.isArray(b.faculty)) {
-          b.faculty.forEach((name: string) => {
-            if (name && !list.some((r) => r.name.toLowerCase() === name.toLowerCase())) {
-              list.push({ name, photo_url: null });
-            }
-          });
+          b.faculty.forEach((name: string) => addName(name));
         }
       }
+
+      try {
+        const { data: pastLive } = await supabase.from("live_classes").select("faculty").not("faculty", "is", null).limit(60);
+        (pastLive ?? []).forEach((r: any) => { if (r.faculty) addName(r.faculty); });
+      } catch {}
+
+      try {
+        const { data: pastLec } = await supabase.from("lectures").select("faculty").not("faculty", "is", null).limit(60);
+        (pastLec ?? []).forEach((r: any) => { if (r.faculty) addName(r.faculty); });
+      } catch {}
+
+      try {
+        const raw = localStorage.getItem("sarvodaya_custom_faculties");
+        if (raw) {
+          const arr: string[] = JSON.parse(raw);
+          arr.forEach((n) => addName(n));
+        }
+      } catch {}
+
       return list;
     },
     enabled: fields.some((f) => f.name === "faculty"),
   });
+
+  // Step 1 Gate: When requireBatchFirst is true on create and no batch selected yet,
+  // ask the admin WHICH batch they want to upload into first!
+  if (requireBatchFirst && !isEditing && !form.batch_id) {
+    return (
+      <div className="space-y-4 py-2">
+        <div className="rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/70 p-5 dark:border-indigo-800 dark:bg-indigo-950/30">
+          <div className="flex items-center gap-2 text-sm font-bold text-indigo-800 dark:text-indigo-200">
+            <FolderOpen className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            <span>Step 1: Select Target Batch First *</span>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Upload karne se pehle batayein ki ye class kis Batch ke liye hai — iske baad folders aur teachers automatically load ho jayenge.
+          </p>
+
+          <div className="mt-4">
+            <Label className="text-xs font-semibold">Choose Batch *</Label>
+            <Select value="" onValueChange={(val) => set("batch_id", val)}>
+              <SelectTrigger className="mt-1 bg-background font-semibold">
+                <SelectValue placeholder="Select a batch to continue…" />
+              </SelectTrigger>
+              <SelectContent>
+                {batchOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {batchOptions.length > 0 && (
+            <div className="mt-4">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-2">
+                Quick Select Batch:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {batchOptions.map((b) => (
+                  <button
+                    key={b.value}
+                    type="button"
+                    onClick={() => set("batch_id", b.value)}
+                    className="rounded-xl border border-indigo-200 bg-background px-3 py-2 text-xs font-bold text-foreground shadow-2xs transition hover:border-indigo-500 hover:bg-indigo-600 hover:text-white dark:border-indigo-800"
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const hasHierarchy = fields.some((f) => f.type === "batch" || f.name === "batch_id") &&
     (fields.some((f) => f.name === "subject") || fields.some((f) => f.name === "chapter"));
@@ -549,7 +675,8 @@ function FieldsForm({
       )}
       {fields.map((f) => {
         const v = form[f.name];
-        const full = ["textarea", "array"].includes(f.type) || f.type === "document" || (f.type === "text" && f.name === "title");
+        const isVideoField = f.type === "video" || f.name === "video_url";
+        const full = ["textarea", "array"].includes(f.type) || f.type === "document" || isVideoField || (f.type === "text" && f.name === "title");
         return (
           <div key={f.name} className={full ? "sm:col-span-2" : ""}>
             <Label className="text-xs">{f.label}{f.required && " *"}</Label>
@@ -567,7 +694,7 @@ function FieldsForm({
                 <span className="text-sm text-muted-foreground">{Boolean(v) ? "Yes" : "No"}</span>
               </div>
             )}
-            {(f.type === "text" || f.type === "url" || f.type === "array") && (
+            {(f.type === "text" || (f.type === "url" && f.name !== "video_url") || f.type === "array") && (
               <>
                 <Input
                   value={(v as string) ?? ""}
@@ -689,7 +816,9 @@ function FieldsForm({
             )}
             {f.type === "batch" && (
               <Select value={(v as string) ?? ""} onValueChange={(val) => set(f.name, val)}>
-                <SelectTrigger><SelectValue placeholder="Link to a batch (optional)" /></SelectTrigger>
+                <SelectTrigger>
+                  <SelectValue placeholder={f.required ? "Select target batch *" : "Link to a batch (optional)"} />
+                </SelectTrigger>
                 <SelectContent>
                   {batchOptions.map((o) => (
                     <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
@@ -716,6 +845,13 @@ function FieldsForm({
               <DocumentUploadField
                 value={(v as string) ?? ""}
                 bucket={f.bucket ?? "materials"}
+                placeholder={f.placeholder}
+                onChange={(url) => setForm({ ...form, [f.name]: url })}
+              />
+            )}
+            {(f.type === "video" || f.name === "video_url") && (
+              <VideoUrlField
+                value={(v as string) ?? ""}
                 placeholder={f.placeholder}
                 onChange={(url) => setForm({ ...form, [f.name]: url })}
               />
@@ -1231,6 +1367,118 @@ function DocumentUploadField({
             className="w-full h-64 border-0 bg-white"
             allow="autoplay"
           />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function VideoUrlField({
+  value,
+  placeholder,
+  isLive = false,
+  onChange,
+}: {
+  value: string;
+  placeholder?: string;
+  isLive?: boolean;
+  onChange: (url: string) => void;
+}) {
+  const [showPreview, setShowPreview] = useState(false);
+
+  const embedInfo = value ? getEmbedableSource(value) : null;
+  const ytId = value ? extractYouTubeId(value) : null;
+
+  function handleVideoInput(raw: string) {
+    // Automatically convert pasted <iframe> embed snippets or messy YT links into a clean playable URL
+    const trimmed = raw.trim();
+    if (trimmed.includes("<iframe") || trimmed.includes("&lt;iframe") || trimmed.includes("youtu.be/") || trimmed.includes("youtube.com/live/")) {
+      const normalized = normalizeVideoUrl(trimmed);
+      if (normalized && normalized !== trimmed) {
+        onChange(normalized);
+        toast.success("YouTube embed/link converted to playable format!");
+        return;
+      }
+    }
+    onChange(raw);
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-2">
+        <Input
+          value={value}
+          placeholder={placeholder || "Paste YouTube URL, YouTube Live link, or <iframe> embed code"}
+          onChange={(e) => handleVideoInput(e.target.value)}
+          className="flex-1 text-xs sm:text-sm font-mono"
+        />
+        {value && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              onChange("");
+              setShowPreview(false);
+            }}
+            className="h-9 px-2 rounded-xl text-muted-foreground hover:text-destructive shrink-0"
+            title="Clear video link"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
+      {value && embedInfo ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+            <span>
+              {embedInfo.type === "youtube"
+                ? `YouTube ${isLive ? "Live " : ""}Ready${ytId ? ` (${ytId})` : ""}`
+                : embedInfo.type === "drive"
+                  ? "Google Drive Video Ready"
+                  : "Direct Video / HLS Stream Ready"}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPreview((p) => !p)}
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white transition"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            <span>{showPreview ? "Hide Test Player" : "Test Play Video"}</span>
+          </button>
+        </div>
+      ) : value ? (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>Link format unclear. Paste a valid YouTube link, &lt;iframe&gt; embed code, Google Drive link, or .mp4/.m3u8 URL.</span>
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          Supports YouTube Watch, Live (`youtube.com/live/...`), Shorts, full `&lt;iframe&gt;` embed code, Google Drive, or MP4/HLS links.
+        </p>
+      )}
+
+      {value && showPreview && embedInfo && (
+        <div className="rounded-2xl border border-border/80 bg-black overflow-hidden shadow-md">
+          <div className="flex items-center justify-between px-3 py-1.5 bg-zinc-900 text-zinc-200 text-[11px] font-semibold border-b border-zinc-800">
+            <span className="flex items-center gap-1.5">
+              <Video className="h-3.5 w-3.5 text-red-400" />
+              Admin Playback Verification
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPreview(false)}
+              className="text-zinc-400 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="aspect-video w-full">
+            <VideoPlayer src={value} isLive={isLive} title="Admin Test Playback" className="rounded-none border-0" />
+          </div>
         </div>
       )}
     </div>

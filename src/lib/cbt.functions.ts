@@ -216,70 +216,320 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
 
     const { data: attempt, error } = await supabaseAdmin
       .from("cbt_attempts")
-      .select("*, test:cbt_tests(id,title,marks_per_question)")
+      .select("*, test:cbt_tests(id,title,marks_per_question,duration_minutes,negative_marking,negative_marks)")
       .eq("id", data.attempt_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!attempt || attempt.user_id !== userId) throw new Error("Result not found.");
     if (attempt.status !== "submitted") throw new Error("Test not submitted yet.");
 
-    const { data: profile } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+    const testMeta = (attempt.test as any) ?? {};
+    const durationMinutes = Number(testMeta.duration_minutes ?? 0);
+    const negativeMarkingOn = !!testMeta.negative_marking;
+    const negativeMarksPerWrong = Number(testMeta.negative_marks ?? 0);
+    const defaultMarks = Number(testMeta.marks_per_question ?? 1);
 
-    const { count: totalParticipants } = await supabaseAdmin
-      .from("cbt_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("test_id", attempt.test_id)
-      .eq("status", "submitted");
+    const calcElapsedSec = (startedAt?: string | null, submittedAt?: string | null) => {
+      if (!startedAt || !submittedAt) return 0;
+      const diff = Math.max(0, Math.round((new Date(submittedAt).getTime() - new Date(startedAt).getTime()) / 1000));
+      return durationMinutes > 0 ? Math.min(diff, durationMinutes * 60) : diff;
+    };
 
-    const { count: higherScores } = await supabaseAdmin
-      .from("cbt_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("test_id", attempt.test_id)
-      .eq("status", "submitted")
-      .gt("score", attempt.score);
+    const [{ data: profile }, { data: allTestAttempts }, { data: answers }, { data: myHistoryRaw }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle(),
+      supabaseAdmin
+        .from("cbt_attempts")
+        .select("id,user_id,score,max_score,correct_count,wrong_count,unanswered_count,started_at,submitted_at")
+        .eq("test_id", attempt.test_id)
+        .eq("status", "submitted")
+        .order("score", { ascending: false })
+        .order("submitted_at", { ascending: true }),
+      supabaseAdmin
+        .from("cbt_answers")
+        .select("selected_option,is_correct,question:cbt_questions(id,question_text,option_a,option_b,option_c,option_d,correct_option,topic,marks,sort_order)")
+        .eq("attempt_id", attempt.id),
+      supabaseAdmin
+        .from("cbt_attempts")
+        .select("id,test_id,score,max_score,correct_count,wrong_count,unanswered_count,total_questions,started_at,submitted_at,test:cbt_tests(id,title,duration_minutes)")
+        .eq("user_id", userId)
+        .eq("status", "submitted")
+        .order("submitted_at", { ascending: true })
+        .limit(30),
+    ]);
 
-    const rank = (higherScores ?? 0) + 1;
+    const peerAttempts = allTestAttempts ?? [];
+    const totalParticipants = peerAttempts.length;
+    const myScore = Number(attempt.score ?? 0);
+    const myMaxScore = Number(attempt.max_score ?? 0);
+    const higherScores = peerAttempts.filter((a) => Number(a.score ?? 0) > myScore).length;
+    const rank = higherScores + 1;
+    const percentile =
+      totalParticipants <= 1
+        ? 100
+        : Math.min(100, Math.max(0, Math.round(((totalParticipants - higherScores) / totalParticipants) * 1000) / 10));
 
-    // Mistake review: wrongly-answered + unanswered questions with correct answers revealed
-    const { data: answers } = await supabaseAdmin
-      .from("cbt_answers")
-      .select("selected_option,is_correct,question:cbt_questions(id,question_text,option_a,option_b,option_c,option_d,correct_option,topic)")
-      .eq("attempt_id", attempt.id);
+    const peerScores = peerAttempts.map((a) => Number(a.score ?? 0));
+    const topperAttempt = peerAttempts[0] ?? null;
+    const topperScore = peerScores.length > 0 ? Math.max(...peerScores) : myScore;
+    const avgScore =
+      peerScores.length > 0
+        ? Math.round((peerScores.reduce((sum, s) => sum + s, 0) / peerScores.length) * 100) / 100
+        : myScore;
 
-    const mistakes = (answers ?? [])
-      .filter((a) => !a.is_correct)
-      .map((a) => ({
-        question_text: (a.question as any)?.question_text,
-        option_a: (a.question as any)?.option_a,
-        option_b: (a.question as any)?.option_b,
-        option_c: (a.question as any)?.option_c,
-        option_d: (a.question as any)?.option_d,
-        correct_option: (a.question as any)?.correct_option,
+    const peerAccuracies = peerAttempts.map((a) => {
+      const att = Number(a.correct_count ?? 0) + Number(a.wrong_count ?? 0);
+      return att > 0 ? (Number(a.correct_count ?? 0) / att) * 100 : 0;
+    });
+    const avgAccuracy =
+      peerAccuracies.length > 0
+        ? Math.round((peerAccuracies.reduce((sum, x) => sum + x, 0) / peerAccuracies.length) * 10) / 10
+        : 0;
+    const topperAttempted = Number(topperAttempt?.correct_count ?? 0) + Number(topperAttempt?.wrong_count ?? 0);
+    const topperAccuracy =
+      topperAttempted > 0
+        ? Math.round((Number(topperAttempt?.correct_count ?? 0) / topperAttempted) * 1000) / 10
+        : 0;
+
+    const timeTakenSeconds = calcElapsedSec(attempt.started_at, attempt.submitted_at);
+    const topperTimeSeconds = topperAttempt ? calcElapsedSec(topperAttempt.started_at, topperAttempt.submitted_at) : 0;
+    const peerTimes = peerAttempts.map((a) => calcElapsedSec(a.started_at, a.submitted_at)).filter((t) => t > 0);
+    const avgTimeTakenSeconds =
+      peerTimes.length > 0 ? Math.round(peerTimes.reduce((s, t) => s + t, 0) / peerTimes.length) : timeTakenSeconds;
+
+    const sortedAnswers = [...(answers ?? [])].sort(
+      (a, b) => Number((a.question as any)?.sort_order ?? 0) - Number((b.question as any)?.sort_order ?? 0)
+    );
+
+    const allAnswers = sortedAnswers.map((a, idx) => {
+      const q = (a.question as any) ?? {};
+      return {
+        question_id: q.id ?? `q-${idx}`,
+        question_text: q.question_text,
+        option_a: q.option_a,
+        option_b: q.option_b,
+        option_c: q.option_c,
+        option_d: q.option_d,
+        correct_option: q.correct_option,
         selected_option: a.selected_option,
-        topic: (a.question as any)?.topic || "General",
-      }));
+        is_correct: a.is_correct,
+        topic: q.topic || "General",
+        marks: Number(q.marks ?? defaultMarks),
+        sort_order: Number(q.sort_order ?? idx),
+      };
+    });
 
-    // Full review: every question the student saw, correct or not, so they
-    // can see what they got right too, not just their mistakes.
-    const allAnswers = (answers ?? []).map((a) => ({
-      question_text: (a.question as any)?.question_text,
-      option_a: (a.question as any)?.option_a,
-      option_b: (a.question as any)?.option_b,
-      option_c: (a.question as any)?.option_c,
-      option_d: (a.question as any)?.option_d,
-      correct_option: (a.question as any)?.correct_option,
-      selected_option: a.selected_option,
-      is_correct: a.is_correct,
-      topic: (a.question as any)?.topic || "General",
-    }));
+    const mistakes = allAnswers
+      .filter((a) => !a.is_correct)
+      .map(({ is_correct: _ic, ...rest }) => rest);
+
+    // Compute exact positive marks, negative deduction, and topic stats
+    const topicMap = new Map<
+      string,
+      { topic: string; total: number; correct: number; wrong: number; unanswered: number; marksObtained: number; maxMarks: number }
+    >();
+
+    let positiveMarks = 0;
+    let negativeMarksLost = 0;
+
+    if (allAnswers.length > 0) {
+      for (const ans of allAnswers) {
+        const tName = ans.topic || "General";
+        const qMarks = Number(ans.marks ?? defaultMarks);
+        const cur = topicMap.get(tName) ?? {
+          topic: tName,
+          total: 0,
+          correct: 0,
+          wrong: 0,
+          unanswered: 0,
+          marksObtained: 0,
+          maxMarks: 0,
+        };
+        cur.total += 1;
+        cur.maxMarks += qMarks;
+        if (ans.selected_option == null) {
+          cur.unanswered += 1;
+        } else if (ans.is_correct) {
+          cur.correct += 1;
+          cur.marksObtained += qMarks;
+          positiveMarks += qMarks;
+        } else {
+          cur.wrong += 1;
+          if (negativeMarkingOn) {
+            cur.marksObtained -= negativeMarksPerWrong;
+            negativeMarksLost += negativeMarksPerWrong;
+          }
+        }
+        topicMap.set(tName, cur);
+      }
+    } else if (attempt.topic_breakdown && typeof attempt.topic_breakdown === "object") {
+      for (const [topic, stats] of Object.entries(attempt.topic_breakdown as Record<string, any>)) {
+        const correct = Number(stats?.correct ?? 0);
+        const wrong = Number(stats?.wrong ?? 0);
+        const unanswered = Number(stats?.unanswered ?? 0);
+        const total = correct + wrong + unanswered;
+        const marksObtained = correct * defaultMarks - (negativeMarkingOn ? wrong * negativeMarksPerWrong : 0);
+        positiveMarks += correct * defaultMarks;
+        negativeMarksLost += negativeMarkingOn ? wrong * negativeMarksPerWrong : 0;
+        topicMap.set(topic, {
+          topic,
+          total,
+          correct,
+          wrong,
+          unanswered,
+          marksObtained,
+          maxMarks: total * defaultMarks,
+        });
+      }
+    }
+
+    positiveMarks = Math.round(positiveMarks * 100) / 100;
+    negativeMarksLost = Math.round(negativeMarksLost * 100) / 100;
+
+    const topicStats = Array.from(topicMap.values()).map((t) => {
+      const attempted = t.correct + t.wrong;
+      const accuracy = attempted > 0 ? Math.round((t.correct / attempted) * 1000) / 10 : 0;
+      const marksObtained = Math.round(t.marksObtained * 100) / 100;
+      const maxMarks = Math.round(t.maxMarks * 100) / 100;
+      const scorePercent = maxMarks > 0 ? Math.max(0, Math.round((marksObtained / maxMarks) * 1000) / 10) : 0;
+      const status =
+        attempted === 0
+          ? ("Unattempted" as const)
+          : accuracy >= 75
+            ? ("Strong" as const)
+            : accuracy >= 45
+              ? ("Moderate" as const)
+              : ("Needs Focus" as const);
+      return {
+        ...t,
+        attempted,
+        accuracy,
+        marksObtained,
+        maxMarks,
+        scorePercent,
+        status,
+      };
+    });
+
+    const attemptedTopics = topicStats.filter((t) => t.attempted > 0);
+    const strongestTopic =
+      attemptedTopics.length > 0
+        ? [...attemptedTopics].sort((a, b) => b.accuracy - a.accuracy || b.marksObtained - a.marksObtained)[0]
+        : null;
+    const weakestTopic =
+      attemptedTopics.length > 0
+        ? [...attemptedTopics].sort((a, b) => a.accuracy - b.accuracy || a.scorePercent - b.scorePercent)[0]
+        : null;
+
+    const myCorrect = Number(attempt.correct_count ?? 0);
+    const myWrong = Number(attempt.wrong_count ?? 0);
+    const myAttempted = myCorrect + myWrong;
+    const myTotalQ = Number(attempt.total_questions ?? (myAttempted + Number(attempt.unanswered_count ?? 0)));
+    const accuracyPercent = myAttempted > 0 ? Math.round((myCorrect / myAttempted) * 1000) / 10 : 0;
+    const attemptRatePercent = myTotalQ > 0 ? Math.round((myAttempted / myTotalQ) * 1000) / 10 : 0;
+    const percentage = myMaxScore > 0 ? Math.round((myScore / myMaxScore) * 1000) / 10 : 0;
+    const avgTimePerQuestionSec = myAttempted > 0 && timeTakenSeconds > 0 ? Math.round((timeTakenSeconds / myAttempted) * 10) / 10 : 0;
+
+    // Peer score distribution in 5 percentage brackets
+    const brackets = [
+      { label: "0–20%", min: 0, max: 20 },
+      { label: "20–40%", min: 20, max: 40 },
+      { label: "40–60%", min: 40, max: 60 },
+      { label: "60–80%", min: 60, max: 80 },
+      { label: "80–100%", min: 80, max: 101 },
+    ];
+    const scoreDistribution = brackets.map((b) => {
+      const count = peerAttempts.filter((a) => {
+        const max = Number(a.max_score ?? 0);
+        const pct = max > 0 ? (Number(a.score ?? 0) / max) * 100 : 0;
+        return pct >= b.min && pct < b.max;
+      }).length;
+      const isMe = percentage >= b.min && percentage < b.max;
+      return { range: b.label, count, isMe };
+    });
+
+    // Student historical track record across all tests
+    const history = (myHistoryRaw ?? []).map((h) => {
+      const hTest = (h.test as any) ?? {};
+      const hDur = Number(hTest.duration_minutes ?? 0);
+      let hTime = 0;
+      if (h.started_at && h.submitted_at) {
+        const diff = Math.max(0, Math.round((new Date(h.submitted_at).getTime() - new Date(h.started_at).getTime()) / 1000));
+        hTime = hDur > 0 ? Math.min(diff, hDur * 60) : diff;
+      }
+      const hCorrect = Number(h.correct_count ?? 0);
+      const hWrong = Number(h.wrong_count ?? 0);
+      const hAtt = hCorrect + hWrong;
+      const hMax = Number(h.max_score ?? 0);
+      const hScore = Number(h.score ?? 0);
+      return {
+        attempt_id: h.id,
+        test_id: h.test_id,
+        test_title: hTest.title ?? "Test",
+        submitted_at: h.submitted_at,
+        score: hScore,
+        max_score: hMax,
+        percentage: hMax > 0 ? Math.round((hScore / hMax) * 1000) / 10 : 0,
+        accuracy: hAtt > 0 ? Math.round((hCorrect / hAtt) * 1000) / 10 : 0,
+        correct_count: hCorrect,
+        wrong_count: hWrong,
+        unanswered_count: Number(h.unanswered_count ?? 0),
+        time_taken_seconds: hTime,
+        is_current: h.id === attempt.id,
+      };
+    });
+
+    const totalTestsTaken = history.length;
+    const totalCorrectLifetime = history.reduce((s, h) => s + h.correct_count, 0);
+    const totalAttemptedLifetime = history.reduce((s, h) => s + h.correct_count + h.wrong_count, 0);
+    const overallAccuracy =
+      totalAttemptedLifetime > 0 ? Math.round((totalCorrectLifetime / totalAttemptedLifetime) * 1000) / 10 : 0;
+    const avgPercentageLifetime =
+      totalTestsTaken > 0 ? Math.round((history.reduce((s, h) => s + h.percentage, 0) / totalTestsTaken) * 10) / 10 : percentage;
+    const bestPercentageLifetime =
+      totalTestsTaken > 0 ? Math.max(...history.map((h) => h.percentage)) : percentage;
+    const curIndexInHistory = history.findIndex((h) => h.attempt_id === attempt.id);
+    const prevAttempt = curIndexInHistory > 0 ? history[curIndexInHistory - 1] : null;
+    const scoreDeltaPercent = prevAttempt
+      ? Math.round((percentage - prevAttempt.percentage) * 10) / 10
+      : null;
 
     return {
       attempt,
       student_name: profile?.full_name ?? "Student",
       rank,
-      total_participants: totalParticipants ?? 0,
+      total_participants: totalParticipants,
       mistakes,
       all_answers: allAnswers,
+      analytics: {
+        percentage,
+        accuracy_percent: accuracyPercent,
+        attempt_rate_percent: attemptRatePercent,
+        percentile,
+        topper_score: topperScore,
+        avg_score: avgScore,
+        topper_accuracy: topperAccuracy,
+        avg_accuracy: avgAccuracy,
+        positive_marks: positiveMarks,
+        negative_marks_lost: negativeMarksLost,
+        time_taken_seconds: timeTakenSeconds,
+        avg_time_taken_seconds: avgTimeTakenSeconds,
+        topper_time_seconds: topperTimeSeconds,
+        avg_time_per_question_sec: avgTimePerQuestionSec,
+        topic_stats: topicStats,
+        strongest_topic: strongestTopic,
+        weakest_topic: weakestTopic,
+        score_distribution: scoreDistribution,
+      },
+      track_record: {
+        total_tests_taken: totalTestsTaken,
+        avg_percentage: avgPercentageLifetime,
+        best_percentage: bestPercentageLifetime,
+        overall_accuracy: overallAccuracy,
+        total_questions_solved: totalAttemptedLifetime,
+        total_correct: totalCorrectLifetime,
+        score_delta_percent: scoreDeltaPercent,
+        history,
+      },
     };
   });
 
@@ -291,7 +541,7 @@ export const getCbtPublicLeaderboard = createServerFn({ method: "GET" })
     // RLS-scoped read confirms the student is eligible to view this test.
     const { data: test, error: testErr } = await context.supabase
       .from("cbt_tests")
-      .select("id,title")
+      .select("id,title,duration_minutes")
       .eq("id", data.test_id)
       .maybeSingle();
     if (testErr) throw new Error(testErr.message);
@@ -300,33 +550,58 @@ export const getCbtPublicLeaderboard = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: attempts, error } = await supabaseAdmin
       .from("cbt_attempts")
-      .select("id,user_id,score,max_score,correct_count,submitted_at")
+      .select("id,user_id,score,max_score,correct_count,wrong_count,unanswered_count,started_at,submitted_at")
       .eq("test_id", data.test_id)
       .eq("status", "submitted")
       .order("score", { ascending: false })
-      .order("submitted_at", { ascending: true })
-      .limit(20);
+      .order("submitted_at", { ascending: true });
     if (error) throw new Error(error.message);
 
-    const userIds = [...new Set((attempts ?? []).map((a) => a.user_id))];
+    const allAttempts = attempts ?? [];
+    const top20 = allAttempts.slice(0, 20);
+    const userIds = [...new Set(top20.map((a) => a.user_id))];
     const { data: profiles } = userIds.length
       ? await supabaseAdmin.from("profiles").select("id,full_name").in("id", userIds)
       : { data: [] as { id: string; full_name: string | null }[] };
     const nameById = new Map((profiles ?? []).map((p) => [p.id, p.full_name]));
 
+    const durationMin = Number((test as any).duration_minutes ?? 0);
+    const scores = allAttempts.map((a) => Number(a.score ?? 0));
+    const avgScore = scores.length > 0 ? Math.round((scores.reduce((s, v) => s + v, 0) / scores.length) * 100) / 100 : 0;
+    const topperScore = scores.length > 0 ? Math.max(...scores) : 0;
+
     return {
       test_title: test.title,
-      entries: (attempts ?? []).map((a, i) => ({
-        rank: i + 1,
-        name: nameById.get(a.user_id) ?? "Student",
-        score: a.score,
-        max_score: a.max_score,
-        is_me: a.user_id === context.userId,
-      })),
+      total_participants: allAttempts.length,
+      avg_score: avgScore,
+      topper_score: topperScore,
+      entries: top20.map((a, i) => {
+        const c = Number(a.correct_count ?? 0);
+        const w = Number(a.wrong_count ?? 0);
+        const att = c + w;
+        const max = Number(a.max_score ?? 0);
+        let timeTaken = 0;
+        if (a.started_at && a.submitted_at) {
+          const diff = Math.max(0, Math.round((new Date(a.submitted_at).getTime() - new Date(a.started_at).getTime()) / 1000));
+          timeTaken = durationMin > 0 ? Math.min(diff, durationMin * 60) : diff;
+        }
+        return {
+          rank: i + 1,
+          name: nameById.get(a.user_id) ?? "Student",
+          score: a.score,
+          max_score: a.max_score,
+          percentage: max > 0 ? Math.round((Number(a.score ?? 0) / max) * 1000) / 10 : 0,
+          accuracy: att > 0 ? Math.round((c / att) * 1000) / 10 : 0,
+          correct_count: c,
+          wrong_count: w,
+          time_taken_seconds: timeTaken,
+          is_me: a.user_id === context.userId,
+        };
+      }),
     };
   });
 
-// ---------- Admin: leaderboard for a test ----------
+// ---------- Admin: leaderboard & class analytics for a test ----------
 export const getCbtLeaderboard = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => testIdSchema.parse(input))
@@ -335,29 +610,114 @@ export const getCbtLeaderboard = createServerFn({ method: "GET" })
     if (!isAdmin) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: test } = await supabaseAdmin.from("cbt_tests").select("title,max_score:marks_per_question").eq("id", data.test_id).maybeSingle();
+    const { data: test } = await supabaseAdmin
+      .from("cbt_tests")
+      .select("title,duration_minutes,marks_per_question")
+      .eq("id", data.test_id)
+      .maybeSingle();
 
     const { data: attempts, error } = await supabaseAdmin
       .from("cbt_attempts")
-      .select("id,user_id,score,max_score,correct_count,wrong_count,unanswered_count,submitted_at")
+      .select("id,user_id,score,max_score,correct_count,wrong_count,unanswered_count,topic_breakdown,started_at,submitted_at")
       .eq("test_id", data.test_id)
       .eq("status", "submitted")
       .order("score", { ascending: false })
       .order("submitted_at", { ascending: true });
     if (error) throw new Error(error.message);
 
-    const userIds = [...new Set((attempts ?? []).map((a) => a.user_id))];
+    const rows = attempts ?? [];
+    const userIds = [...new Set(rows.map((a) => a.user_id))];
     const { data: profiles } = userIds.length
       ? await supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", userIds)
       : { data: [] as { id: string; full_name: string | null; phone: string | null }[] };
     const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
 
+    const durationMin = Number((test as any)?.duration_minutes ?? 0);
+    const enrichedAttempts = rows.map((a, idx) => {
+      const c = Number(a.correct_count ?? 0);
+      const w = Number(a.wrong_count ?? 0);
+      const att = c + w;
+      const max = Number(a.max_score ?? 0);
+      let timeTaken = 0;
+      if (a.started_at && a.submitted_at) {
+        const diff = Math.max(0, Math.round((new Date(a.submitted_at).getTime() - new Date(a.started_at).getTime()) / 1000));
+        timeTaken = durationMin > 0 ? Math.min(diff, durationMin * 60) : diff;
+      }
+      return {
+        ...a,
+        rank: idx + 1,
+        accuracy: att > 0 ? Math.round((c / att) * 1000) / 10 : 0,
+        percentage: max > 0 ? Math.round((Number(a.score ?? 0) / max) * 1000) / 10 : 0,
+        time_taken_seconds: timeTaken,
+        profile: profileById.get(a.user_id) ?? null,
+      };
+    });
+
+    const scores = enrichedAttempts.map((a) => Number(a.score ?? 0));
+    const avgScore = scores.length > 0 ? Math.round((scores.reduce((s, v) => s + v, 0) / scores.length) * 100) / 100 : 0;
+    const topperScore = scores.length > 0 ? Math.max(...scores) : 0;
+    const sortedScores = [...scores].sort((a, b) => a - b);
+    const medianScore =
+      sortedScores.length > 0
+        ? sortedScores.length % 2 === 1
+          ? sortedScores[Math.floor(sortedScores.length / 2)]
+          : Math.round(((sortedScores[sortedScores.length / 2 - 1] + sortedScores[sortedScores.length / 2]) / 2) * 100) / 100
+        : 0;
+    const avgAccuracy =
+      enrichedAttempts.length > 0
+        ? Math.round((enrichedAttempts.reduce((s, a) => s + a.accuracy, 0) / enrichedAttempts.length) * 10) / 10
+        : 0;
+    const timed = enrichedAttempts.map((a) => a.time_taken_seconds).filter((t) => t > 0);
+    const avgTimeSeconds = timed.length > 0 ? Math.round(timed.reduce((s, t) => s + t, 0) / timed.length) : 0;
+
+    // Class-wide topic mastery from topic_breakdown
+    const classTopicMap = new Map<string, { topic: string; correct: number; wrong: number; unanswered: number }>();
+    for (const a of rows) {
+      if (a.topic_breakdown && typeof a.topic_breakdown === "object") {
+        for (const [topic, st] of Object.entries(a.topic_breakdown as Record<string, any>)) {
+          const cur = classTopicMap.get(topic) ?? { topic, correct: 0, wrong: 0, unanswered: 0 };
+          cur.correct += Number(st?.correct ?? 0);
+          cur.wrong += Number(st?.wrong ?? 0);
+          cur.unanswered += Number(st?.unanswered ?? 0);
+          classTopicMap.set(topic, cur);
+        }
+      }
+    }
+    const topicSummary = Array.from(classTopicMap.values())
+      .map((t) => {
+        const att = t.correct + t.wrong;
+        return {
+          ...t,
+          accuracy: att > 0 ? Math.round((t.correct / att) * 1000) / 10 : 0,
+        };
+      })
+      .sort((a, b) => a.accuracy - b.accuracy);
+
+    const brackets = [
+      { label: "0–20%", min: 0, max: 20 },
+      { label: "20–40%", min: 20, max: 40 },
+      { label: "40–60%", min: 40, max: 60 },
+      { label: "60–80%", min: 60, max: 80 },
+      { label: "80–100%", min: 80, max: 101 },
+    ];
+    const scoreDistribution = brackets.map((b) => ({
+      range: b.label,
+      count: enrichedAttempts.filter((a) => a.percentage >= b.min && a.percentage < b.max).length,
+    }));
+
     return {
       test_title: test?.title ?? "Test",
-      attempts: (attempts ?? []).map((a) => ({
-        ...a,
-        profile: profileById.get(a.user_id) ?? null,
-      })),
+      attempts: enrichedAttempts,
+      summary: {
+        total_participants: enrichedAttempts.length,
+        topper_score: topperScore,
+        avg_score: avgScore,
+        median_score: medianScore,
+        avg_accuracy: avgAccuracy,
+        avg_time_seconds: avgTimeSeconds,
+        score_distribution: scoreDistribution,
+        topic_summary: topicSummary,
+      },
     };
   });
 

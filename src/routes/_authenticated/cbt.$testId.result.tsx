@@ -1,15 +1,24 @@
+import { useMemo, useState } from "react";
 import { z } from "zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import { Loader2, Trophy, Download, Search, ArrowLeft, Award } from "lucide-react";
+import {
+  Loader2, Trophy, Search, ArrowLeft, Award, Clock, Target, TrendingUp,
+  TrendingDown, CheckCircle2, XCircle, MinusCircle, Flame, Sparkles,
+  History, BarChart3, AlertTriangle, Zap, BookOpen, ExternalLink,
+} from "lucide-react";
+import {
+  ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, Legend, AreaChart, Area,
+} from "recharts";
 import { toast } from "sonner";
 import { getCbtAttemptResult } from "@/lib/cbt.functions";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
-import { formatScore } from "@/lib/utils";
-
+import { Badge } from "@/components/ui/badge";
+import { cn, formatScore } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/cbt/$testId/result")({
@@ -17,12 +26,33 @@ export const Route = createFileRoute("/_authenticated/cbt/$testId/result")({
   component: ResultPage,
 });
 
+const OPTION_KEYS = ["a", "b", "c", "d"] as const;
+const OPTION_FIELDS = { a: "option_a", b: "option_b", c: "option_c", d: "option_d" } as const;
+
+function fmtDuration(seconds?: number | null) {
+  const s = Math.max(0, Math.round(seconds ?? 0));
+  if (s <= 0) return "—";
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${rem}s`;
+  return `${rem}s`;
+}
+
+function getVerdict(pct: number) {
+  if (pct >= 85) return { label: "Outstanding Mastery", color: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" };
+  if (pct >= 70) return { label: "Strong Performance", color: "bg-indigo-500/20 text-indigo-200 border-indigo-400/30" };
+  if (pct >= 50) return { label: "Solid Foundation", color: "bg-amber-500/20 text-amber-200 border-amber-400/30" };
+  return { label: "Needs Focused Revision", color: "bg-rose-500/20 text-rose-200 border-rose-400/30" };
+}
+
 function ResultPage() {
   const { testId } = Route.useParams();
   const search = Route.useSearch();
   const fetchResult = useServerFn(getCbtAttemptResult);
+  const [reviewFilter, setReviewFilter] = useState<"wrong" | "all" | "correct" | "unanswered">("wrong");
 
-  // If attempt was not passed in query params, resolve the user's latest submitted attempt
   const { data: latestAttemptId, isLoading: findingAttempt } = useQuery({
     queryKey: ["cbt-latest-attempt", testId],
     enabled: !search?.attempt,
@@ -50,6 +80,14 @@ function ResultPage() {
     queryFn: () => fetchResult({ data: { attempt_id: effectiveAttemptId! } }),
   });
 
+  const filteredQuestions = useMemo(() => {
+    const list = (data?.all_answers ?? []) as any[];
+    if (reviewFilter === "all") return list;
+    if (reviewFilter === "correct") return list.filter((q) => q.is_correct);
+    if (reviewFilter === "unanswered") return list.filter((q) => !q.selected_option);
+    return list.filter((q) => !q.is_correct && !!q.selected_option);
+  }, [data?.all_answers, reviewFilter]);
+
   function downloadCertificate() {
     if (!data) return;
     const canvas = document.createElement("canvas");
@@ -58,14 +96,12 @@ function ResultPage() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Background
     const bg = ctx.createLinearGradient(0, 0, 1000, 700);
     bg.addColorStop(0, "#fffdf7");
     bg.addColorStop(1, "#fef3e2");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 1000, 700);
 
-    // Border
     ctx.strokeStyle = "#b45309";
     ctx.lineWidth = 10;
     ctx.strokeRect(24, 24, 952, 652);
@@ -107,7 +143,10 @@ function ResultPage() {
 
     ctx.font = "14px sans-serif";
     ctx.fillStyle = "#78716c";
-    ctx.fillText(new Date(data.attempt.submitted_at ?? Date.now()).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" }), 500, 600);
+    ctx.fillText(
+      new Date(data.attempt.submitted_at ?? Date.now()).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" }),
+      500, 600,
+    );
 
     const link = document.createElement("a");
     link.download = `Certificate-${data.student_name.replace(/\s+/g, "-")}.png`;
@@ -117,8 +156,16 @@ function ResultPage() {
   }
 
   if (findingAttempt || isLoading) {
-    return <Section><div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div></Section>;
+    return (
+      <Section>
+        <div className="flex flex-col items-center justify-center gap-3 py-24">
+          <Loader2 className="h-7 w-7 animate-spin text-primary" />
+          <p className="text-xs font-medium text-muted-foreground">Building your detailed performance analysis…</p>
+        </div>
+      </Section>
+    );
   }
+
   if (error || !data) {
     return (
       <Section>
@@ -132,58 +179,641 @@ function ResultPage() {
   }
 
   const a = data.attempt;
-  const percent = a.max_score > 0 ? Math.round((a.score / a.max_score) * 100) : 0;
+  const analytics = data.analytics;
+  const track = data.track_record;
+  const percent = analytics?.percentage ?? (a.max_score > 0 ? Math.round((a.score / a.max_score) * 1000) / 10 : 0);
+  const verdict = getVerdict(percent);
+  const ringRadius = 46;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference * (1 - Math.min(100, Math.max(0, percent)) / 100);
+
+  const pieData = [
+    { name: "Correct", value: Number(a.correct_count ?? 0), color: "#10b981" },
+    { name: "Wrong", value: Number(a.wrong_count ?? 0), color: "#f43f5e" },
+    { name: "Unanswered", value: Number(a.unanswered_count ?? 0), color: "#64748b" },
+  ].filter((d) => d.value > 0);
+
+  const topicChartData = (analytics?.topic_stats ?? []).map((t: any) => ({
+    topic: t.topic,
+    Correct: t.correct,
+    Wrong: t.wrong,
+    Skipped: t.unanswered,
+    Accuracy: t.accuracy,
+  }));
+
+  const trendChartData = (track?.history ?? []).map((h: any, idx: number) => ({
+    name: h.test_title.length > 14 ? `${h.test_title.slice(0, 14)}…` : h.test_title,
+    fullTitle: h.test_title,
+    attemptNum: `#${idx + 1}`,
+    Percentage: h.percentage,
+    Accuracy: h.accuracy,
+    Score: h.score,
+    Max: h.max_score,
+  }));
+
+  const wrongOnlyCount = (data.all_answers ?? []).filter((q: any) => !q.is_correct && !!q.selected_option).length;
+  const skippedOnlyCount = (data.all_answers ?? []).filter((q: any) => !q.selected_option).length;
+  const correctOnlyCount = (data.all_answers ?? []).filter((q: any) => q.is_correct).length;
 
   return (
     <Section>
-      <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" /> Dashboard
-      </Link>
-
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto mt-6 max-w-xl">
-        <div className="glass-strong rounded-3xl p-8 text-center">
-          <Trophy className="mx-auto h-12 w-12 text-amber-500" />
-          <h1 className="mt-3 text-2xl font-bold">{a.test?.title}</h1>
-          <div className="mt-1 text-sm text-muted-foreground">Report Card</div>
-
-          <div className="mt-6 grid grid-cols-3 gap-3">
-            <Stat label="Score" value={`${formatScore(a.score)}/${a.max_score}`} />
-            <Stat label="Percentage" value={`${percent}%`} />
-            <Stat label="Rank" value={`#${data.rank} / ${data.total_participants}`} />
-          </div>
-
-          <div className="mt-6 grid grid-cols-3 gap-3 text-sm">
-            <Stat label="Correct" value={String(a.correct_count)} accent="text-emerald-600" />
-            <Stat label="Wrong" value={String(a.wrong_count)} accent="text-destructive" />
-            <Stat label="Unanswered" value={String(a.unanswered_count)} accent="text-muted-foreground" />
-          </div>
-
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button onClick={downloadCertificate} className="gap-2">
-              <Award className="h-4 w-4" /> Download Certificate
-            </Button>
-            <a href={`/cbt/${testId}/mistakes?attempt=${attemptId}`}>
-              <Button variant="outline" className="gap-2">
-                <Search className="h-4 w-4" /> Review My Mistakes
-              </Button>
-            </a>
-            <Link to="/cbt/$testId/leaderboard" params={{ testId }}>
-              <Button variant="outline" className="gap-2">
-                <Trophy className="h-4 w-4" /> Leaderboard
-              </Button>
+      <div className="mx-auto max-w-6xl space-y-6">
+        {/* Top Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="h-4 w-4" /> Dashboard
+            </Link>
+            <span className="text-muted-foreground/50">/</span>
+            <Link to="/mock-tests" className="text-sm text-muted-foreground hover:text-foreground">
+              Mock Tests
             </Link>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {effectiveAttemptId && (
+              <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }}>
+                <Button variant="outline" size="sm" className="gap-1.5 rounded-full">
+                  <Search className="h-3.5 w-3.5" /> Full Question Review
+                </Button>
+              </Link>
+            )}
+            <Link to="/cbt/$testId/leaderboard" params={{ testId }}>
+              <Button variant="outline" size="sm" className="gap-1.5 rounded-full">
+                <Trophy className="h-3.5 w-3.5 text-amber-500" /> Leaderboard
+              </Button>
+            </Link>
+            <Button onClick={downloadCertificate} size="sm" className="gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 border-0">
+              <Award className="h-3.5 w-3.5" /> Certificate
+            </Button>
+          </div>
         </div>
-      </motion.div>
-    </Section>
-  );
-}
 
-function Stat({ label, value, accent }: { label: string; value: string; accent?: string }) {
-  return (
-    <div className="rounded-2xl border border-border/60 p-3">
-      <div className={`text-lg font-bold ${accent ?? ""}`}>{value}</div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
-    </div>
+        {/* 1. HERO PERFORMANCE BANNER */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative overflow-hidden rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-2xl"
+        >
+          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -left-20 -bottom-24 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl" />
+
+          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-3 max-w-xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
+                  <Sparkles className="h-3 w-3 text-amber-400" /> Performance Report Card
+                </span>
+                <span className={cn("inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold", verdict.color)}>
+                  {verdict.label}
+                </span>
+                {track?.score_delta_percent != null && (
+                  <span className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                    track.score_delta_percent >= 0
+                      ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                      : "border-rose-400/30 bg-rose-500/15 text-rose-300",
+                  )}>
+                    {track.score_delta_percent >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                    {track.score_delta_percent >= 0 ? "+" : ""}{track.score_delta_percent}% vs previous test
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                {a.test?.title ?? "CBT Test"}
+              </h1>
+
+              <p className="text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>Student: <strong className="text-white">{data.student_name}</strong></span>
+                <span>•</span>
+                <span>Submitted: {new Date(a.submitted_at ?? Date.now()).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
+              </p>
+            </div>
+
+            {/* Score Ring + Key Hero Pills */}
+            <div className="relative flex flex-wrap items-center gap-5 sm:gap-7">
+              <div className="relative flex h-28 w-28 items-center justify-center">
+                <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
+                  <circle cx="56" cy="56" r={ringRadius} stroke="rgba(255,255,255,0.12)" strokeWidth="9" fill="none" />
+                  <circle
+                    cx="56"
+                    cy="56"
+                    r={ringRadius}
+                    stroke="url(#scoreRingGrad)"
+                    strokeWidth="9"
+                    strokeLinecap="round"
+                    fill="none"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringDashOffset}
+                  />
+                  <defs>
+                    <linearGradient id="scoreRingGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#34d399" />
+                      <stop offset="100%" stopColor="#818cf8" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-2xl font-extrabold text-white tabular-nums">{percent}%</span>
+                  <span className="text-[10px] uppercase tracking-wider text-slate-300">Score %</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Net Score</div>
+                  <div className="mt-1 text-xl font-extrabold text-white tabular-nums">
+                    {formatScore(a.score)}<span className="text-xs font-normal text-slate-400">/{a.max_score}</span>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 backdrop-blur-md">
+                  <div className="text-[10px] uppercase tracking-wider text-amber-200">Rank & Percentile</div>
+                  <div className="mt-1 text-xl font-extrabold text-amber-300 tabular-nums">
+                    #{data.rank}<span className="text-xs font-normal text-amber-200/75">/{data.total_participants}</span>
+                  </div>
+                  <div className="text-[10px] text-amber-200/90">{analytics?.percentile ?? 100}%ile</div>
+                </div>
+                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Time Taken</div>
+                  <div className="mt-1 text-xl font-extrabold text-sky-300 tabular-nums">
+                    {fmtDuration(analytics?.time_taken_seconds)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {analytics?.avg_time_per_question_sec ? `${analytics.avg_time_per_question_sec}s / Q` : "Timed"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* 2. SCORE ANATOMY & PEER BENCHMARKS */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="glass-strong rounded-2xl border border-border/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Marks Anatomy</span>
+              <Zap className="h-4 w-4 text-emerald-500" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-emerald-600">+{formatScore(analytics?.positive_marks ?? 0)}</span>
+              {(analytics?.negative_marks_lost ?? 0) > 0 && (
+                <span className="text-sm font-semibold text-rose-500">−{formatScore(analytics.negative_marks_lost)} neg</span>
+              )}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              +{a.test?.marks_per_question ?? 1}/correct · {a.test?.negative_marking ? `−${a.test?.negative_marks}/wrong` : "No negative marking"}
+            </p>
+          </div>
+
+          <div className="glass-strong rounded-2xl border border-border/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Accuracy & Attempt</span>
+              <Target className="h-4 w-4 text-indigo-500" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-indigo-600">{analytics?.accuracy_percent ?? 0}%</span>
+              <span className="text-xs text-muted-foreground">accuracy</span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.min(100, analytics?.accuracy_percent ?? 0)}%` }} />
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Attempted {analytics?.attempt_rate_percent ?? 0}% ({a.correct_count + a.wrong_count}/{a.total_questions} Qs)
+            </p>
+          </div>
+
+          <div className="glass-strong rounded-2xl border border-border/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Peer Comparison</span>
+              <Trophy className="h-4 w-4 text-amber-500" />
+            </div>
+            <div className="mt-2 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Topper Score</span>
+                <span className="font-bold text-amber-600">{formatScore(analytics?.topper_score ?? a.score)} / {a.max_score}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Class Average</span>
+                <span className="font-semibold">{formatScore(analytics?.avg_score ?? a.score)} / {a.max_score}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Topper Accuracy</span>
+                <span className="font-semibold">{analytics?.topper_accuracy ?? 0}% (Avg {analytics?.avg_accuracy ?? 0}%)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-strong rounded-2xl border border-border/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Speed vs Topper</span>
+              <Clock className="h-4 w-4 text-sky-500" />
+            </div>
+            <div className="mt-2 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Your Time</span>
+                <span className="font-bold text-sky-600">{fmtDuration(analytics?.time_taken_seconds)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Topper Time</span>
+                <span className="font-semibold">{fmtDuration(analytics?.topper_time_seconds)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Class Avg Time</span>
+                <span className="font-semibold">{fmtDuration(analytics?.avg_time_taken_seconds)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 3. INTERACTIVE ANALYTICS CHARTS */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* Question Outcome Donut */}
+          <div className="glass-strong rounded-3xl border border-border/60 p-5">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-primary" /> Answer Breakdown
+            </h2>
+            <p className="text-xs text-muted-foreground mb-2">{a.total_questions} total questions</p>
+            <div className="relative h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={pieData.length > 0 ? pieData : [{ name: "No Data", value: 1, color: "#94a3b8" }]}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={76}
+                    paddingAngle={4}
+                  >
+                    {(pieData.length > 0 ? pieData : [{ name: "No Data", value: 1, color: "#94a3b8" }]).map((entry, idx) => (
+                      <Cell key={idx} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-xl font-extrabold">{a.correct_count}/{a.total_questions}</span>
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Correct</span>
+              </div>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="rounded-xl bg-emerald-500/10 py-2">
+                <div className="font-bold text-emerald-600">{a.correct_count}</div>
+                <div className="text-[10px] text-muted-foreground">Correct</div>
+              </div>
+              <div className="rounded-xl bg-rose-500/10 py-2">
+                <div className="font-bold text-rose-600">{a.wrong_count}</div>
+                <div className="text-[10px] text-muted-foreground">Wrong</div>
+              </div>
+              <div className="rounded-xl bg-muted/60 py-2">
+                <div className="font-bold text-muted-foreground">{a.unanswered_count}</div>
+                <div className="text-[10px] text-muted-foreground">Skipped</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Class Score Distribution */}
+          <div className="glass-strong rounded-3xl border border-border/60 p-5">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-500" /> Score Distribution
+            </h2>
+            <p className="text-xs text-muted-foreground mb-2">Where you stand among {data.total_participants} students</p>
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={analytics?.score_distribution ?? []}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                  <XAxis dataKey="range" tick={{ fontSize: 10 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                  <Tooltip formatter={(val: any) => [`${val} student(s)`, "Count"]} />
+                  <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                    {(analytics?.score_distribution ?? []).map((entry: any, idx: number) => (
+                      <Cell key={idx} fill={entry.isMe ? "#6366f1" : "#94a3b8"} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-1 flex items-center justify-center gap-4 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-indigo-500" /> Your Bracket</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-slate-400" /> Peers</span>
+            </div>
+          </div>
+
+          {/* Topic / Subject Mastery */}
+          <div className="glass-strong rounded-3xl border border-border/60 p-5 flex flex-col justify-between">
+            <div>
+              <h2 className="text-sm font-bold flex items-center gap-2">
+                <Flame className="h-4 w-4 text-orange-500" /> Strong & Weak Zones
+              </h2>
+              <p className="text-xs text-muted-foreground mb-3">Actionable insights from your attempt</p>
+
+              <div className="space-y-3">
+                {analytics?.strongest_topic && (
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Strongest Topic</span>
+                      <Badge className="bg-emerald-600 text-white text-[10px]">{analytics.strongest_topic.accuracy}% Acc</Badge>
+                    </div>
+                    <div className="mt-1 font-bold text-sm">{analytics.strongest_topic.topic}</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      {analytics.strongest_topic.correct} correct · {formatScore(analytics.strongest_topic.marksObtained)}/{analytics.strongest_topic.maxMarks} marks
+                    </div>
+                  </div>
+                )}
+
+                {analytics?.weakest_topic && (
+                  <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Focus Area
+                      </span>
+                      <Badge variant="destructive" className="text-[10px]">{analytics.weakest_topic.accuracy}% Acc</Badge>
+                    </div>
+                    <div className="mt-1 font-bold text-sm">{analytics.weakest_topic.topic}</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      {analytics.weakest_topic.wrong} wrong, {analytics.weakest_topic.unanswered} skipped — revise key concepts here!
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {effectiveAttemptId && (
+              <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }} className="mt-4">
+                <Button variant="secondary" className="w-full gap-2 rounded-xl text-xs">
+                  <BookOpen className="h-3.5 w-3.5" /> Practice Wrong Questions ({data.mistakes.length})
+                </Button>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* 4. SUBJECT / TOPIC BREAKDOWN TABLE & BAR CHART */}
+        {topicChartData.length > 0 && (
+          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold">Subject & Topic-Wise Deep Dive</h2>
+                <p className="text-xs text-muted-foreground">Accuracy, marks earned, and status across every topic in this test</p>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2 items-center">
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={topicChartData}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                    <XAxis dataKey="topic" tick={{ fontSize: 11 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="Correct" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Wrong" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="Skipped" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="space-y-2.5">
+                {(analytics?.topic_stats ?? []).map((t: any) => (
+                  <div key={t.topic} className="rounded-2xl border border-border/60 bg-background/50 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-semibold text-sm">{t.topic}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold tabular-nums">{formatScore(t.marksObtained)}/{t.maxMarks} m</span>
+                        <Badge
+                          variant={t.status === "Strong" ? "secondary" : t.status === "Needs Focus" ? "destructive" : "outline"}
+                          className="text-[10px]"
+                        >
+                          {t.status} · {t.accuracy}%
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted flex">
+                      {t.total > 0 && (
+                        <>
+                          <div className="bg-emerald-500 h-full" style={{ width: `${(t.correct / t.total) * 100}%` }} />
+                          <div className="bg-rose-500 h-full" style={{ width: `${(t.wrong / t.total) * 100}%` }} />
+                        </>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex gap-3 text-[11px] text-muted-foreground">
+                      <span className="text-emerald-600">{t.correct} Correct</span>
+                      <span className="text-rose-600">{t.wrong} Wrong</span>
+                      <span>{t.unanswered} Skipped</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 5. FULL STUDENT TRACK RECORD ACROSS ALL TESTS */}
+        {track && track.history.length > 0 && (
+          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <History className="h-4 w-4 text-primary" /> Your Complete Track Record
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Long-term performance trend across your last {track.total_tests_taken} submitted test{track.total_tests_taken === 1 ? "" : "s"}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-1.5">
+                  <span className="text-muted-foreground">Tests: </span>
+                  <strong className="text-foreground">{track.total_tests_taken}</strong>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-1.5">
+                  <span className="text-muted-foreground">Avg %: </span>
+                  <strong className="text-indigo-600">{track.avg_percentage}%</strong>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-1.5">
+                  <span className="text-muted-foreground">Best %: </span>
+                  <strong className="text-emerald-600">{track.best_percentage}%</strong>
+                </div>
+                <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-1.5">
+                  <span className="text-muted-foreground">Lifetime Acc: </span>
+                  <strong className="text-amber-600">{track.overall_accuracy}%</strong>
+                </div>
+              </div>
+            </div>
+
+            {trendChartData.length > 1 && (
+              <div className="mb-6 h-60 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendChartData}>
+                    <defs>
+                      <linearGradient id="pctGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#6366f1" stopOpacity={0.38} />
+                        <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="accGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                    <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} unit="%" />
+                    <Tooltip formatter={(val: any, name: any) => [`${val}%`, name]} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Area type="monotone" dataKey="Percentage" stroke="#6366f1" strokeWidth={2.5} fill="url(#pctGrad)" />
+                    <Area type="monotone" dataKey="Accuracy" stroke="#10b981" strokeWidth={2} fill="url(#accGrad)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-border/60 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <th className="py-2 pr-3 font-medium">Test</th>
+                    <th className="py-2 pr-3 font-medium">Score</th>
+                    <th className="py-2 pr-3 font-medium">Percentage</th>
+                    <th className="py-2 pr-3 font-medium">Accuracy</th>
+                    <th className="py-2 pr-3 font-medium">Time</th>
+                    <th className="py-2 pl-3 text-right font-medium">Report</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...track.history].reverse().slice(0, 10).map((h: any) => (
+                    <tr
+                      key={h.attempt_id}
+                      className={cn(
+                        "border-b border-border/40 last:border-0",
+                        h.is_current && "bg-primary/10 font-medium",
+                      )}
+                    >
+                      <td className="py-2.5 pr-3">
+                        <div className="font-medium text-foreground flex items-center gap-1.5">
+                          {h.test_title}
+                          {h.is_current && <Badge variant="secondary" className="text-[10px]">Current</Badge>}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {new Date(h.submitted_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                        </div>
+                      </td>
+                      <td className="py-2.5 pr-3 tabular-nums">{formatScore(h.score)}/{h.max_score}</td>
+                      <td className="py-2.5 pr-3 tabular-nums font-semibold text-indigo-600">{h.percentage}%</td>
+                      <td className="py-2.5 pr-3 tabular-nums text-emerald-600">{h.accuracy}%</td>
+                      <td className="py-2.5 pr-3 text-muted-foreground">{fmtDuration(h.time_taken_seconds)}</td>
+                      <td className="py-2.5 pl-3 text-right">
+                        {h.is_current ? (
+                          <span className="text-xs text-muted-foreground">Viewing</span>
+                        ) : (
+                          <Link
+                            to="/cbt/$testId/result"
+                            params={{ testId: h.test_id }}
+                            search={{ attempt: h.attempt_id }}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            View <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* 6. INLINE QUESTION-WISE SOLUTIONS PREVIEW */}
+        {(data.all_answers?.length ?? 0) > 0 && (
+          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold">Question-by-Question Review</h2>
+                <p className="text-xs text-muted-foreground">Inspect your exact choices vs verified solutions</p>
+              </div>
+              <div className="flex flex-wrap gap-1 rounded-full bg-muted p-1 text-xs">
+                {[
+                  { key: "wrong", label: `Wrong (${wrongOnlyCount})` },
+                  { key: "unanswered", label: `Skipped (${skippedOnlyCount})` },
+                  { key: "correct", label: `Correct (${correctOnlyCount})` },
+                  { key: "all", label: `All (${data.all_answers.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setReviewFilter(tab.key as any)}
+                    className={cn(
+                      "rounded-full px-3 py-1 font-medium transition",
+                      reviewFilter === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredQuestions.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                No questions in this filter!
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredQuestions.slice(0, 25).map((q: any, idx: number) => (
+                  <div key={q.question_id ?? idx} className="rounded-2xl border border-border/60 bg-background/60 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5 text-sm font-semibold">
+                        {q.is_correct ? (
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        ) : q.selected_option ? (
+                          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                        ) : (
+                          <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                        )}
+                        <span>{q.question_text}</span>
+                      </div>
+                      <Badge variant="outline" className="shrink-0 text-[10px]">{q.topic}</Badge>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
+                      {OPTION_KEYS.map((opt) => {
+                        const isCorr = opt === q.correct_option;
+                        const isSel = opt === q.selected_option;
+                        return (
+                          <div
+                            key={opt}
+                            className={cn(
+                              "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
+                              isCorr
+                                ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                                : isSel
+                                  ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                  : "border-border/50 text-muted-foreground",
+                            )}
+                          >
+                            <span><strong className="uppercase">{opt})</strong> {q[OPTION_FIELDS[opt]]}</span>
+                            {isCorr && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
+                            {isSel && !isCorr && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                {filteredQuestions.length > 25 && effectiveAttemptId && (
+                  <div className="text-center pt-2">
+                    <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }}>
+                      <Button variant="outline" size="sm" className="rounded-full">
+                        View All {filteredQuestions.length} Questions →
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }

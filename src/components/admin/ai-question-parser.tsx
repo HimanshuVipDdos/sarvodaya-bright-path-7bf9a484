@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { adminSaveResource } from "@/lib/admin-resource.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -66,12 +67,13 @@ type ParserMode = "auto" | "delimited" | "labeled";
 interface AiQuestionParserProps {
   testId: string;
   testTitle?: string;
+  defaultTestMarks?: number;
   onSuccess: () => void;
 }
 
-export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionParserProps) {
+export function AiQuestionParser({ testId, testTitle, defaultTestMarks = 1, onSuccess }: AiQuestionParserProps) {
   const [open, setOpen] = useState(false);
-  const [inputMode, setInputMode] = useState<InputMode>("upload");
+  const [inputMode, setInputMode] = useState<InputMode>("paste");
   const [parserMode, setParserMode] = useState<ParserMode>("auto");
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStep, setProcessingStep] = useState("");
@@ -79,7 +81,7 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [bulkText, setBulkText] = useState("");
   const [defaultTopic, setDefaultTopic] = useState("");
-  const [defaultMarks, setDefaultMarks] = useState(1);
+  const [defaultMarks, setDefaultMarks] = useState(defaultTestMarks);
   const [showValidation, setShowValidation] = useState(false);
   const [fromPage, setFromPage] = useState<string>("");
   const [toPage, setToPage] = useState<string>("");
@@ -299,7 +301,7 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
   );
 
   // Process pasted text - fast local path for clean structured formats,
-  // AI fallback (and default "auto" mode) for everything else
+  // AI fallback only when local rules cannot extract any questions
   const processPastedText = useCallback(async () => {
     if (!bulkText.trim()) {
       toast.error("Please paste some text first");
@@ -311,17 +313,27 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
 
     try {
       let questions: ParsedQuestion[] = [];
+      const opts = { defaultTopic: defaultTopic || null, defaultMarks };
 
       if (parserMode === "delimited") {
-        questions = parseFromDelimited(bulkText, "|", {
-          defaultTopic: defaultTopic || null,
-          defaultMarks,
-        });
+        questions = parseFromDelimited(bulkText, "|", opts);
       } else if (parserMode === "labeled") {
-        questions = parseFromLabeledFormat(bulkText, {
-          defaultTopic: defaultTopic || null,
-          defaultMarks,
-        });
+        questions = parseFromLabeledFormat(bulkText, opts);
+      } else {
+        // Auto mode: try fast offline parsers first (JSON -> Pipe/Tab -> Labeled Q/A/B/C/D)
+        if (bulkText.trim().startsWith("[") || bulkText.trim().startsWith("{")) {
+          try {
+            questions = parseFromJSON(bulkText, opts);
+          } catch {
+            // fall through to text formats
+          }
+        }
+        if (questions.length === 0) {
+          questions = parseFromLabeledFormat(bulkText, opts);
+        }
+        if (questions.length === 0) {
+          questions = parseFromDelimited(bulkText, "|", opts);
+        }
       }
 
       if (questions.length === 0) {
@@ -385,7 +397,7 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
     }, "image/jpeg");
   }, [cameraStream, processFile]);
 
-  // Save to Supabase
+  // Save to Supabase (batch insert with adminSaveResource RLS-safe fallback)
   const saveMutation = useMutation({
     mutationFn: async () => {
       const { valid } = validateQuestions(parsedQuestions);
@@ -399,7 +411,17 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
         setProcessingStep(`Saving ${Math.min(i + batchSize, toInsert.length)} of ${toInsert.length} questions...`);
         const batch = toInsert.slice(i, i + batchSize);
         const { error } = await supabase.from("cbt_questions").insert(batch);
-        if (error) throw error;
+        if (error) {
+          // RLS or session drift fallback: route batch through adminSaveResource
+          for (let j = 0; j < batch.length; j += 10) {
+            const sub = batch.slice(j, j + 10);
+            await Promise.all(
+              sub.map((row) =>
+                adminSaveResource({ data: { table: "cbt_questions", data: row as Record<string, unknown> } }),
+              ),
+            );
+          }
+        }
       }
 
       return valid.length;
@@ -454,8 +476,8 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
   return (
     <>
       {/* Trigger Button */}
-      <Button onClick={() => setOpen(true)} className="gap-2" variant="outline">
-        <Brain className="h-4 w-4" /> AI Upload
+      <Button onClick={() => setOpen(true)} className="gap-2 bg-primary/10 text-primary hover:bg-primary/20 border-primary/20" variant="outline">
+        <Sparkles className="h-4 w-4" /> Bulk Upload / AI
       </Button>
 
       {/* Main Dialog */}
@@ -464,10 +486,10 @@ export function AiQuestionParser({ testId, testTitle, onSuccess }: AiQuestionPar
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
-              AI Question Parser
+              Easy Bulk Question Uploader
             </DialogTitle>
             <p className="text-sm text-muted-foreground">
-              Upload PDF/Photo or paste text. Gemini AI reads it and extracts questions automatically.
+              Paste MCQs directly (instant, no API needed), import CSV/JSON, or extract from PDF/Photo with AI.
             </p>
           </DialogHeader>
 

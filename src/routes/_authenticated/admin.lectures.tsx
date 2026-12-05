@@ -9,6 +9,7 @@ type Lecture = {
 
 const columns: Column<Lecture>[] = [
   { key: "title", label: "Title", render: (r) => <span className="font-medium">{r.title}</span> },
+  { key: "batch_id", label: "Batch" },
   { key: "faculty", label: "Faculty", render: (r) => r.faculty || "—" },
   { key: "subject", label: "Subject" },
   { key: "chapter", label: "Chapter" },
@@ -17,15 +18,15 @@ const columns: Column<Lecture>[] = [
 ];
 
 const fields: Field[] = [
+  { name: "batch_id", label: "Batch", type: "batch", required: true },
   { name: "title", label: "Title", type: "text", required: true },
-  { name: "batch_id", label: "Batch", type: "batch" },
   { name: "faculty", label: "Faculty / Teacher Name", type: "text", placeholder: "Select or type teacher name (e.g. Anurag Sir)" },
   { name: "subject", label: "Subject", type: "text" },
   { name: "chapter", label: "Chapter", type: "text" },
   { name: "lecture_number", label: "Lecture #", type: "number" },
   { name: "duration_minutes", label: "Duration (min)", type: "number" },
-  { name: "thumbnail_url", label: "Thumbnail / Cover Image", type: "image", bucket: "batch-thumbnails" },
-  { name: "video_url", label: "Video / Embed URL", type: "url" },
+  { name: "video_url", label: "Video / YouTube Embed URL", type: "video", required: true },
+  { name: "thumbnail_url", label: "Thumbnail / Cover Image", type: "image", bucket: "batch-thumbnails", aspect: 16 / 9 },
   { name: "description", label: "Description", type: "textarea" },
   { name: "is_published", label: "Published", type: "boolean" },
 ];
@@ -36,11 +37,12 @@ export const Route = createFileRoute("/_authenticated/admin/lectures")({
       table="lectures"
       eyebrow="Admin"
       title="Recorded Lectures"
-      description="Upload and manage recorded lectures linked to a batch."
+      description="Select a batch first, then upload and verify YouTube / video lectures."
       columns={columns}
       fields={fields}
       defaults={{ is_published: true }}
       searchKeys={["title", "subject", "chapter", "faculty"]}
+      requireBatchFirst={true}
     />
   ),
 });

@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { z } from "zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, ArrowLeft, XCircle, CheckCircle2 } from "lucide-react";
+import { Loader2, ArrowLeft, XCircle, CheckCircle2, MinusCircle, BarChart3, Filter } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { getCbtAttemptResult } from "@/lib/cbt.functions";
 import { Section } from "@/components/section";
-import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { cn, formatScore } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/cbt/$testId/mistakes")({
   validateSearch: z.object({ attempt: z.string() }),
@@ -20,12 +21,36 @@ function MistakesPage() {
   const { testId } = Route.useParams();
   const { attempt: attemptId } = Route.useSearch();
   const fetchResult = useServerFn(getCbtAttemptResult);
-  const [filter, setFilter] = useState<"all" | "wrong">("all");
+  const [filter, setFilter] = useState<"all" | "wrong" | "unanswered" | "correct">("all");
+  const [topicFilter, setTopicFilter] = useState<string>("ALL");
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["cbt-result", attemptId],
     queryFn: () => fetchResult({ data: { attempt_id: attemptId } }),
   });
+
+  const allAnswers = (data?.all_answers ?? []) as any[];
+
+  const topics = useMemo(() => {
+    return Array.from(new Set(allAnswers.map((q) => q.topic || "General")));
+  }, [allAnswers]);
+
+  const counts = useMemo(() => {
+    const correct = allAnswers.filter((a) => a.is_correct).length;
+    const wrong = allAnswers.filter((a) => !a.is_correct && !!a.selected_option).length;
+    const unanswered = allAnswers.filter((a) => !a.selected_option).length;
+    return { all: allAnswers.length, correct, wrong, unanswered };
+  }, [allAnswers]);
+
+  const filteredAnswers = useMemo(() => {
+    return allAnswers.filter((a) => {
+      if (topicFilter !== "ALL" && (a.topic || "General") !== topicFilter) return false;
+      if (filter === "correct") return a.is_correct;
+      if (filter === "wrong") return !a.is_correct && !!a.selected_option;
+      if (filter === "unanswered") return !a.selected_option;
+      return true;
+    });
+  }, [allAnswers, filter, topicFilter]);
 
   if (isLoading) {
     return <Section><div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div></Section>;
@@ -41,105 +66,185 @@ function MistakesPage() {
     );
   }
 
-  const breakdown = (data.attempt.topic_breakdown ?? {}) as Record<string, { correct: number; wrong: number; unanswered: number }>;
-  const chartData = Object.entries(breakdown).map(([topic, v]) => ({ topic, Correct: v.correct, Wrong: v.wrong, Unanswered: v.unanswered }));
-  const weakest = [...chartData].sort((a, b) => b.Wrong - a.Wrong)[0];
+  const topicStats = (data.analytics?.topic_stats ?? []) as any[];
+  const chartData = topicStats.length > 0
+    ? topicStats.map((t) => ({ topic: t.topic, Correct: t.correct, Wrong: t.wrong, Skipped: t.unanswered }))
+    : Object.entries((data.attempt.topic_breakdown ?? {}) as Record<string, any>).map(([topic, v]) => ({
+        topic,
+        Correct: v.correct,
+        Wrong: v.wrong,
+        Skipped: v.unanswered,
+      }));
+  const weakest = data.analytics?.weakest_topic;
 
   return (
     <Section>
-      <Link
-        to="/cbt/$testId/result" params={{ testId }} search={{ attempt: attemptId }}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Report Card
-      </Link>
-
-      <div className="mt-4 mb-6">
-        <h1 className="text-2xl font-bold">Review & Weak Topics</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{data.attempt.test?.title}</p>
-      </div>
-
-      {chartData.length > 0 && (
-        <div className="glass-strong mb-6 rounded-3xl p-4 sm:p-6">
-          <div className="mb-3 text-sm font-semibold">Topic-wise performance</div>
-          {weakest && weakest.Wrong > 0 && (
-            <p className="mb-3 text-xs text-muted-foreground">
-              Your weakest topic is <span className="font-semibold text-destructive">{weakest.topic}</span> — focus revision there.
-            </p>
-          )}
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="topic" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="Correct" fill="#22c55e" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Wrong" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Unanswered" fill="#a1a1aa" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Question-wise Review</h2>
-        <div className="flex gap-1 rounded-full bg-muted p-1 text-xs">
-          <button
-            onClick={() => setFilter("all")}
-            className={cn("rounded-full px-3 py-1 font-medium transition", filter === "all" ? "bg-background shadow-sm" : "text-muted-foreground")}
+      <div className="mx-auto max-w-5xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            to="/cbt/$testId/result"
+            params={{ testId }}
+            search={{ attempt: attemptId }}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
           >
-            All ({data.all_answers.length})
-          </button>
-          <button
-            onClick={() => setFilter("wrong")}
-            className={cn("rounded-full px-3 py-1 font-medium transition", filter === "wrong" ? "bg-background shadow-sm" : "text-muted-foreground")}
-          >
-            Mistakes only ({data.mistakes.length})
-          </button>
+            <ArrowLeft className="h-4 w-4" /> Back to Full Analysis
+          </Link>
+          <Badge variant="outline" className="text-xs">
+            Score: {formatScore(data.attempt.score)} / {data.attempt.max_score} · Rank #{data.rank}
+          </Badge>
         </div>
-      </div>
 
-      <div className="space-y-4">
-        {data.all_answers.length === 0 && (
-          <div className="glass-strong rounded-3xl p-8 text-center text-sm text-muted-foreground">
-            No answer data for this attempt.
+        <div className="rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl">
+          <div className="text-[11px] font-semibold uppercase tracking-widest text-indigo-300">Question-by-Question Review</div>
+          <h1 className="mt-1 text-2xl font-bold">{data.attempt.test?.title}</h1>
+          <p className="mt-1 text-xs sm:text-sm text-slate-300">
+            Filter by outcome or topic to revise mistakes and lock in concepts.
+          </p>
+        </div>
+
+        {chartData.length > 0 && (
+          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <BarChart3 className="h-4 w-4 text-primary" /> Topic-Wise Performance
+              </div>
+              {weakest && weakest.accuracy < 70 && (
+                <span className="text-xs text-rose-500 font-medium">
+                  Focus Area: <strong>{weakest.topic}</strong> ({weakest.accuracy}% accuracy)
+                </span>
+              )}
+            </div>
+            <div className="h-60 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                  <XAxis dataKey="topic" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="Correct" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Wrong" fill="#f43f5e" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Skipped" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
-        {(filter === "all" ? data.all_answers : data.all_answers.filter((a: any) => !a.is_correct)).map((m: any, i: number) => (
-          <div key={i} className="glass-strong rounded-2xl p-5">
-            <div className="flex items-start gap-2 text-sm font-semibold">
-              {m.is_correct
-                ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}
-              {m.question_text}
+
+        {/* Filters */}
+        <div className="glass-strong rounded-2xl border border-border/60 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1 rounded-full bg-muted p-1 text-xs">
+              {[
+                { key: "all", label: `All (${counts.all})` },
+                { key: "wrong", label: `Wrong (${counts.wrong})` },
+                { key: "unanswered", label: `Skipped (${counts.unanswered})` },
+                { key: "correct", label: `Correct (${counts.correct})` },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setFilter(tab.key as any)}
+                  className={cn(
+                    "rounded-full px-3 py-1 font-medium transition",
+                    filter === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-            <div className="mt-1 text-[11px] uppercase tracking-wide text-muted-foreground">{m.topic}</div>
-            <div className="mt-3 space-y-1.5 text-sm">
-              {(["a", "b", "c", "d"] as const).map((opt) => {
-                const isCorrect = opt === m.correct_option;
-                const isSelected = opt === m.selected_option;
-                return (
-                  <div
-                    key={opt}
-                    className={`rounded-lg border p-2 ${
-                      isCorrect ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" :
-                      isSelected ? "border-destructive/50 bg-destructive/10 text-destructive" :
-                      "border-border/50"
-                    }`}
-                  >
-                    {m[OPTION_LABELS[opt]]}
-                    {isCorrect && " ✓ Correct answer"}
-                    {isSelected && !isCorrect && " ✗ Your answer"}
-                  </div>
-                );
-              })}
-              {!m.selected_option && <div className="text-xs text-muted-foreground">You didn't answer this question.</div>}
-            </div>
+            <span className="text-xs text-muted-foreground">Showing {filteredAnswers.length} question(s)</span>
           </div>
-        ))}
+
+          {topics.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/40">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground mr-1">
+                <Filter className="h-3 w-3" /> Topic:
+              </span>
+              <button
+                onClick={() => setTopicFilter("ALL")}
+                className={cn(
+                  "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition",
+                  topicFilter === "ALL" ? "border-primary bg-primary/15 text-primary" : "border-border/60 text-muted-foreground",
+                )}
+              >
+                All Topics
+              </button>
+              {topics.map((topic) => (
+                <button
+                  key={topic}
+                  onClick={() => setTopicFilter(topic)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition",
+                    topicFilter === topic ? "border-primary bg-primary/15 text-primary" : "border-border/60 text-muted-foreground",
+                  )}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Question Cards */}
+        <div className="space-y-4">
+          {filteredAnswers.length === 0 ? (
+            <div className="glass-strong rounded-3xl p-10 text-center text-sm text-muted-foreground">
+              No questions match this filter.
+            </div>
+          ) : (
+            filteredAnswers.map((m: any, i: number) => (
+              <div key={m.question_id ?? i} className="glass-strong rounded-2xl border border-border/60 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5 text-sm font-semibold">
+                    {m.is_correct ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                    ) : m.selected_option ? (
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                    ) : (
+                      <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                    )}
+                    <span>
+                      <span className="text-muted-foreground mr-1.5">Q{(m.sort_order ?? i) + 1}.</span>
+                      {m.question_text}
+                    </span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Badge variant="outline" className="text-[10px]">{m.topic || "General"}</Badge>
+                    <Badge variant="secondary" className="text-[10px]">+{m.marks ?? 1}m</Badge>
+                  </div>
+                </div>
+
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs sm:text-sm">
+                  {(["a", "b", "c", "d"] as const).map((opt) => {
+                    const isCorrect = opt === m.correct_option;
+                    const isSelected = opt === m.selected_option;
+                    return (
+                      <div
+                        key={opt}
+                        className={cn(
+                          "rounded-xl border px-3 py-2 flex items-center justify-between gap-2",
+                          isCorrect
+                            ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                            : isSelected
+                              ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                              : "border-border/50 text-muted-foreground",
+                        )}
+                      >
+                        <span><strong className="uppercase">{opt})</strong> {m[OPTION_LABELS[opt]]}</span>
+                        {isCorrect && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
+                        {isSelected && !isCorrect && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+                {!m.selected_option && (
+                  <div className="mt-2 text-xs text-muted-foreground">You skipped this question.</div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </Section>
   );

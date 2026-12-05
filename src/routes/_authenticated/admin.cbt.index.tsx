@@ -1,10 +1,14 @@
-import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Plus, Loader2, Pencil, Trash2, ListChecks, Trophy, ClipboardList } from "lucide-react";
+import {
+  Plus, Loader2, Pencil, Trash2, ListChecks, BarChart3, ClipboardList,
+  Search, Sparkles, ArrowRight, CheckCircle2, FileText, Clock,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { adminDeleteResource, adminSaveResource } from "@/lib/admin-resource.functions";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,15 +36,43 @@ const emptyForm = {
   negative_marking: false, negative_marks: 0.25, question_limit: "" as string | number,
 };
 
+const EXAM_PRESETS = [
+  { label: "Simple (+1 / 0)", marks: 1, negOn: false, negMarks: 0, duration: 30 },
+  { label: "UP Police (+2 / -0.5)", marks: 2, negOn: true, negMarks: 0.5, duration: 120 },
+  { label: "SSC (+2 / -0.5)", marks: 2, negOn: true, negMarks: 0.5, duration: 60 },
+  { label: "JEE / NEET (+4 / -1)", marks: 4, negOn: true, negMarks: 1, duration: 180 },
+];
+
+async function saveCbtTestRecord(payload: Record<string, unknown>, id?: string | null) {
+  try {
+    const res = await adminSaveResource({
+      data: { table: "cbt_tests", data: payload, id: id || undefined, rowKey: "id" },
+    });
+    return (res as any)?.data as TestRow | undefined;
+  } catch (srvErr: any) {
+    if (id) {
+      const { data, error } = await supabase.from("cbt_tests").update(payload).eq("id", id).select().single();
+      if (error) throw new Error(error.message || srvErr?.message);
+      return data as TestRow;
+    }
+    const { data, error } = await supabase.from("cbt_tests").insert(payload).select().single();
+    if (error) throw new Error(error.message || srvErr?.message);
+    return data as TestRow;
+  }
+}
+
 export const Route = createFileRoute("/_authenticated/admin/cbt/")({
   component: CbtAdmin,
 });
 
 function CbtAdmin() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [search, setSearch] = useState("");
+  const [batchFilter, setBatchFilter] = useState<string>("ALL");
 
   const { data: batches = [] } = useQuery({
     queryKey: ["admin", "batch-options-cbt"],
@@ -72,9 +104,33 @@ function CbtAdmin() {
     },
   });
 
+  const filteredTests = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tests.filter((t) => {
+      if (q && !t.title.toLowerCase().includes(q) && !(t.batch?.title ?? "").toLowerCase().includes(q)) {
+        return false;
+      }
+      if (batchFilter === "FREE") return t.access_mode === "free";
+      if (batchFilter === "PAID") return t.access_mode === "paid";
+      if (batchFilter !== "ALL") return t.batch_id === batchFilter;
+      return true;
+    });
+  }, [tests, search, batchFilter]);
+
+  const totalQuestionsAll = useMemo(
+    () => Object.values(questionCounts).reduce((sum, n) => sum + n, 0),
+    [questionCounts],
+  );
+  const publishedCount = useMemo(() => tests.filter((t) => t.is_published).length, [tests]);
+
   function openCreate() {
     setEditingId(null);
-    setForm(emptyForm);
+    const isSpecificBatch = batchFilter !== "ALL" && batchFilter !== "FREE" && batchFilter !== "PAID";
+    setForm({
+      ...emptyForm,
+      access_mode: isSpecificBatch ? "batch" : batchFilter === "PAID" ? "paid" : "free",
+      batch_id: isSpecificBatch ? batchFilter : "",
+    });
     setOpen(true);
   }
 
@@ -92,9 +148,10 @@ function CbtAdmin() {
   }
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (goToQuestions: boolean) => {
+      if (!form.title.trim()) throw new Error("Enter a test title");
       const payload = {
-        title: form.title,
+        title: form.title.trim(),
         description: form.description || null,
         access_mode: form.access_mode,
         batch_id: form.access_mode === "batch" ? form.batch_id || null : null,
@@ -106,17 +163,26 @@ function CbtAdmin() {
         question_limit: form.question_limit === "" ? null : Number(form.question_limit) || null,
       };
       if (form.access_mode === "batch" && !payload.batch_id) throw new Error("Select a batch for a batch-restricted test.");
-      if (editingId) {
-        const { error } = await supabase.from("cbt_tests").update(payload).eq("id", editingId);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("cbt_tests").insert(payload);
-        if (error) throw error;
-      }
+      const saved = await saveCbtTestRecord(payload, editingId);
+      return { saved, goToQuestions };
     },
-    onSuccess: () => {
+    onSuccess: ({ saved, goToQuestions }) => {
       toast.success(editingId ? "Test updated" : "Test created");
       setOpen(false);
+      qc.invalidateQueries({ queryKey: ["admin", "cbt_tests"] });
+      if (goToQuestions && saved?.id) {
+        navigate({ to: "/admin/cbt/$testId/questions", params: { testId: saved.id } });
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const togglePublishMutation = useMutation({
+    mutationFn: async ({ id, next }: { id: string; next: boolean }) => {
+      await saveCbtTestRecord({ is_published: next }, id);
+    },
+    onSuccess: (_, { next }) => {
+      toast.success(next ? "Test published — visible to students!" : "Test moved to Draft");
       qc.invalidateQueries({ queryKey: ["admin", "cbt_tests"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -124,8 +190,12 @@ function CbtAdmin() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("cbt_tests").delete().eq("id", id);
-      if (error) throw error;
+      try {
+        await adminDeleteResource({ data: { table: "cbt_tests", id, rowKey: "id" } });
+      } catch (srvErr: any) {
+        const { error } = await supabase.from("cbt_tests").delete().eq("id", id);
+        if (error) throw new Error(error.message || srvErr?.message);
+      }
     },
     onSuccess: () => {
       toast.success("Test deleted");
@@ -139,14 +209,62 @@ function CbtAdmin() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">Admin</div>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">CBT Tests</h1>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">CBT Tests & Question Bank</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create tests, choose free / paid / batch access, manage questions, and view rankings.
+            Create tests in seconds, upload MCQs via Paste / CSV / PDF / AI, and inspect full analytics.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground">← Admin</Link>
           <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> New Test</Button>
+        </div>
+      </div>
+
+      {/* Quick KPI Strip */}
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-2xl border border-border/60 bg-card/70 px-4 py-3">
+          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5"><FileText className="h-3.5 w-3.5 text-primary" /> Total Tests</div>
+          <div className="mt-1 text-2xl font-bold">{tests.length}</div>
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card/70 px-4 py-3">
+          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Published</div>
+          <div className="mt-1 text-2xl font-bold text-emerald-600">{publishedCount}</div>
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card/70 px-4 py-3">
+          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5"><ListChecks className="h-3.5 w-3.5 text-indigo-500" /> Total Questions</div>
+          <div className="mt-1 text-2xl font-bold">{totalQuestionsAll}</div>
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card/70 px-4 py-3">
+          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-amber-500" /> Drafts</div>
+          <div className="mt-1 text-2xl font-bold">{tests.length - publishedCount}</div>
+        </div>
+      </div>
+
+      {/* Search & Batch Filter */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search test title or batch..."
+            className="pl-9 h-9 rounded-xl"
+          />
+        </div>
+        <div className="w-full sm:w-64">
+          <Select value={batchFilter} onValueChange={setBatchFilter}>
+            <SelectTrigger className="h-9 rounded-xl">
+              <SelectValue placeholder="Filter by batch or access" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Tests ({tests.length})</SelectItem>
+              <SelectItem value="FREE">Free Access Only</SelectItem>
+              <SelectItem value="PAID">Paid Access Only</SelectItem>
+              {batches.map((b) => (
+                <SelectItem key={b.id} value={b.id}>Batch: {b.title}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -158,8 +276,8 @@ function CbtAdmin() {
                 <th className="py-2 pr-3 font-medium">Test</th>
                 <th className="py-2 pr-3 font-medium">Access</th>
                 <th className="py-2 pr-3 font-medium">Questions</th>
-                <th className="py-2 pr-3 font-medium">Duration</th>
-                <th className="py-2 pr-3 font-medium">Status</th>
+                <th className="py-2 pr-3 font-medium">Scheme</th>
+                <th className="py-2 pr-3 font-medium">Live Status</th>
                 <th className="py-2 pl-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
@@ -167,65 +285,111 @@ function CbtAdmin() {
               {isLoading && (
                 <tr><td colSpan={6} className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></td></tr>
               )}
-              {!isLoading && tests.length === 0 && (
-                <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">No tests yet. Create one to get started.</td></tr>
+              {!isLoading && filteredTests.length === 0 && (
+                <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">No matching tests. Create one to get started.</td></tr>
               )}
-              {tests.map((t) => (
-                <motion.tr key={t.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-border/40 last:border-0 hover:bg-muted/30">
-                  <td className="py-3 pr-3 align-top">
-                    <div className="font-medium">{t.title}</div>
-                    {t.access_mode === "batch" && <div className="text-xs text-muted-foreground">{t.batch?.title}</div>}
-                  </td>
-                  <td className="py-3 pr-3 align-top">
-                    <Badge variant={t.access_mode === "free" ? "secondary" : "outline"} className="capitalize">
-                      {t.access_mode}
-                    </Badge>
-                  </td>
-                  <td className="py-3 pr-3 align-top">{questionCounts[t.id] ?? 0}</td>
-                  <td className="py-3 pr-3 align-top">{t.duration_minutes} min</td>
-                  <td className="py-3 pr-3 align-top">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${t.is_published ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
-                      {t.is_published ? "Published" : "Draft"}
-                    </span>
-                  </td>
-                  <td className="py-3 pl-3 align-top">
-                    <div className="flex justify-end gap-1">
+              {filteredTests.map((t) => {
+                const qCount = questionCounts[t.id] ?? 0;
+                return (
+                  <motion.tr key={t.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border-b border-border/40 last:border-0 hover:bg-muted/30">
+                    <td className="py-3 pr-3 align-middle">
+                      <div className="font-semibold text-foreground">{t.title}</div>
+                      {t.access_mode === "batch" && <div className="text-xs text-muted-foreground">{t.batch?.title}</div>}
+                    </td>
+                    <td className="py-3 pr-3 align-middle">
+                      <Badge variant={t.access_mode === "free" ? "secondary" : "outline"} className="capitalize">
+                        {t.access_mode}
+                      </Badge>
+                    </td>
+                    <td className="py-3 pr-3 align-middle">
                       <Link to="/admin/cbt/$testId/questions" params={{ testId: t.id }}>
-                        <Button size="sm" variant="ghost" title="Manage questions"><ListChecks className="h-4 w-4" /></Button>
+                        <Button size="sm" variant={qCount === 0 ? "default" : "outline"} className="h-7 gap-1.5 rounded-full text-xs">
+                          <ListChecks className="h-3.5 w-3.5" />
+                          {qCount === 0 ? "Add Questions" : `${qCount} Qs · Edit`}
+                        </Button>
                       </Link>
-                      <Link to="/admin/cbt/$testId/leaderboard" params={{ testId: t.id }}>
-                        <Button size="sm" variant="ghost" title="Leaderboard"><Trophy className="h-4 w-4" /></Button>
-                      </Link>
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)} title="Edit"><Pencil className="h-4 w-4" /></Button>
-                      <Button
-                        size="sm" variant="ghost"
-                        onClick={() => { if (confirm(`Delete "${t.title}"? This removes all its questions & attempts.`)) deleteMutation.mutate(t.id); }}
-                        title="Delete"
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
+                    </td>
+                    <td className="py-3 pr-3 align-middle text-xs text-muted-foreground">
+                      <div>{t.duration_minutes} min</div>
+                      <div className="text-[11px]">+{t.marks_per_question}{t.negative_marking ? ` / -${t.negative_marks}` : " / no neg"}</div>
+                    </td>
+                    <td className="py-3 pr-3 align-middle">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={t.is_published}
+                          onCheckedChange={(v) => togglePublishMutation.mutate({ id: t.id, next: v })}
+                          aria-label={`Toggle publish for ${t.title}`}
+                        />
+                        <span className={`text-xs font-medium ${t.is_published ? "text-emerald-600" : "text-muted-foreground"}`}>
+                          {t.is_published ? "Live" : "Draft"}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 pl-3 align-middle">
+                      <div className="flex justify-end gap-1.5">
+                        <Link to="/admin/cbt/$testId/leaderboard" params={{ testId: t.id }}>
+                          <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" title="Analytics & Leaderboard">
+                            <BarChart3 className="h-3.5 w-3.5 text-primary" /> Analytics
+                          </Button>
+                        </Link>
+                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => openEdit(t)} title="Edit settings"><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button
+                          size="sm" variant="ghost" className="h-7 w-7 p-0"
+                          onClick={() => { if (confirm(`Delete "${t.title}"? This removes all its questions & attempts.`)) deleteMutation.mutate(t.id); }}
+                          title="Delete"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    </td>
+                  </motion.tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><ClipboardList className="h-4 w-4" /> {editingId ? "Edit Test" : "New CBT Test"}</DialogTitle>
+            <DialogTitle className="flex items-center gap-2"><ClipboardList className="h-4 w-4" /> {editingId ? "Edit Test" : "Create CBT Test"}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-2">
+            {/* Quick Presets */}
+            <div>
+              <Label className="text-[11px] uppercase tracking-wider text-muted-foreground flex items-center gap-1 mb-1.5">
+                <Sparkles className="h-3 w-3 text-primary" /> Quick Marking Presets
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {EXAM_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() =>
+                      setForm((f) => ({
+                        ...f,
+                        marks_per_question: p.marks,
+                        negative_marking: p.negOn,
+                        negative_marks: p.negMarks,
+                        duration_minutes: p.duration,
+                      }))
+                    }
+                    className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-[11px] font-medium hover:border-primary/50 hover:bg-primary/10 transition-colors"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div>
               <Label className="text-xs">Title *</Label>
               <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. UP Police Mock Test 1" />
             </div>
             <div>
               <Label className="text-xs">Description</Label>
-              <Textarea value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Optional instructions shown before the test starts" />
+              <Textarea value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} placeholder="Optional instructions shown before the test starts" rows={2} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -272,14 +436,14 @@ function CbtAdmin() {
                 onChange={(e) => setForm((f) => ({ ...f, question_limit: e.target.value === "" ? "" : Number(e.target.value) }))}
               />
               <p className="mt-1 text-[11px] text-muted-foreground">
-                If set, each student gets this many questions picked at random from the full question bank (same set kept if they resume).
+                If set, each student gets this many random questions from your question bank.
               </p>
             </div>
             <div className="rounded-xl border border-border/60 p-3">
               <div className="flex items-center justify-between">
                 <div>
                   <Label className="text-xs">Negative marking</Label>
-                  <p className="text-[11px] text-muted-foreground">Deduct marks for wrong answers. Off by default.</p>
+                  <p className="text-[11px] text-muted-foreground">Deduct marks for wrong answers.</p>
                 </div>
                 <Switch checked={form.negative_marking} onCheckedChange={(v) => setForm((f) => ({ ...f, negative_marking: v }))} />
               </div>
@@ -296,17 +460,23 @@ function CbtAdmin() {
             </div>
             <div className="flex items-center justify-between rounded-xl border border-border/60 p-3">
               <div>
-                <Label className="text-xs">Published</Label>
-                <p className="text-[11px] text-muted-foreground">Students can only see & take published tests.</p>
+                <Label className="text-xs">Published (Live for Students)</Label>
+                <p className="text-[11px] text-muted-foreground">Students can take this test as soon as it is published.</p>
               </div>
               <Switch checked={form.is_published} onCheckedChange={(v) => setForm((f) => ({ ...f, is_published: v }))} />
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={() => saveMutation.mutate()} disabled={!form.title || saveMutation.isPending} className="gap-2">
+            <Button variant="outline" onClick={() => saveMutation.mutate(false)} disabled={!form.title || saveMutation.isPending} className="gap-2">
               {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Save
             </Button>
+            {!editingId && (
+              <Button onClick={() => saveMutation.mutate(true)} disabled={!form.title || saveMutation.isPending} className="gap-1.5">
+                {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                Create & Add Questions
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

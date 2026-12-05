@@ -7,6 +7,7 @@ const CACHE_TTL_MS = 15 * 60 * 1000;
 
 // Multiple public API mirrors as backup resolvers
 const PUBLIC_RESOLVERS = [
+  'https://pipedapi.kavin.rocks',
   'https://api.piped.privacy.com.de',
   'https://piped-api.garudalinux.org',
   'https://inv.nadeko.net',
@@ -14,11 +15,14 @@ const PUBLIC_RESOLVERS = [
   'https://yewtu.be',
 ];
 
-async function resolveDirectStreamUrl(videoId: string): Promise<string | null> {
+type ResolvedProxyTarget = { url: string; isHls: boolean; timestamp: number };
+const resolvedCache = new Map<string, ResolvedProxyTarget>();
+
+async function resolveDirectStreamUrl(videoId: string): Promise<ResolvedProxyTarget | null> {
   // 1. Check cache first
-  const cached = streamUrlCache.get(videoId);
+  const cached = resolvedCache.get(videoId);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    return cached.url;
+    return cached;
   }
 
   // 2. Try @distube/ytdl-core with modern browser headers
@@ -33,15 +37,33 @@ async function resolveDirectStreamUrl(videoId: string): Promise<string | null> {
       },
     });
 
-    // Pick progressive mp4 with both audio & video (itag 22 = 720p, itag 18 = 360p)
+    // Prefer HLS for live broadcasts, or progressive mp4 with both audio & video for recorded lectures
+    const isLiveContent = Boolean(info.videoDetails?.isLiveContent && info.formats?.some((f) => f.isHLS));
+    if (isLiveContent) {
+      const hlsFormat = info.formats.find((f) => f.isHLS && f.url);
+      if (hlsFormat?.url) {
+        const entry = { url: hlsFormat.url, isHls: true, timestamp: Date.now() };
+        resolvedCache.set(videoId, entry);
+        return entry;
+      }
+    }
+
     const format = ytdl.chooseFormat(info.formats, {
       quality: 'highestvideo',
       filter: (f) => Boolean(f.hasAudio && f.hasVideo && (f.container === 'mp4' || f.mimeType?.includes('mp4'))),
     }) || ytdl.chooseFormat(info.formats, { filter: 'audioandvideo' });
 
     if (format?.url) {
-      streamUrlCache.set(videoId, { url: format.url, timestamp: Date.now() });
-      return format.url;
+      const entry = { url: format.url, isHls: Boolean(format.isHLS), timestamp: Date.now() };
+      resolvedCache.set(videoId, entry);
+      return entry;
+    }
+
+    const anyHls = info.formats.find((f) => f.isHLS && f.url);
+    if (anyHls?.url) {
+      const entry = { url: anyHls.url, isHls: true, timestamp: Date.now() };
+      resolvedCache.set(videoId, entry);
+      return entry;
     }
   } catch (err: any) {
     console.warn(`[API /api/stream] ytdl-core resolution error for ${videoId}:`, err?.message || err);
@@ -51,7 +73,7 @@ async function resolveDirectStreamUrl(videoId: string): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
 
-  const mirrorPromises = PUBLIC_RESOLVERS.map(async (base) => {
+  const mirrorPromises = PUBLIC_RESOLVERS.map(async (base): Promise<ResolvedProxyTarget> => {
     const isPiped = base.includes('piped');
     const endpoint = isPiped ? `${base}/streams/${videoId}` : `${base}/api/v1/videos/${videoId}`;
     const res = await fetch(endpoint, {
@@ -61,13 +83,19 @@ async function resolveDirectStreamUrl(videoId: string): Promise<string | null> {
     if (!res.ok) throw new Error(`Mirror ${base} responded ${res.status}`);
     const data = await res.json();
     if (isPiped) {
+      if (data.livestream && data.hls && typeof data.hls === 'string') {
+        return { url: data.hls, isHls: true, timestamp: Date.now() };
+      }
       const mp4 = data.videoStreams?.find((s: any) => !s.videoOnly && (s.mimeType?.includes('mp4') || s.format === 'mp4'));
-      if (mp4?.url) return mp4.url as string;
-      if (data.hls && typeof data.hls === 'string') return data.hls as string;
+      if (mp4?.url) return { url: mp4.url as string, isHls: false, timestamp: Date.now() };
+      if (data.hls && typeof data.hls === 'string') return { url: data.hls as string, isHls: true, timestamp: Date.now() };
     } else {
+      if (data.liveNow && data.hlsUrl) {
+        return { url: data.hlsUrl as string, isHls: true, timestamp: Date.now() };
+      }
       const mp4 = data.formatStreams?.find((s: any) => s.container === 'mp4' && s.url);
-      if (mp4?.url) return mp4.url as string;
-      if (data.hlsUrl) return data.hlsUrl as string;
+      if (mp4?.url) return { url: mp4.url as string, isHls: false, timestamp: Date.now() };
+      if (data.hlsUrl) return { url: data.hlsUrl as string, isHls: true, timestamp: Date.now() };
     }
     throw new Error(`No stream found on ${base}`);
   });
@@ -76,7 +104,7 @@ async function resolveDirectStreamUrl(videoId: string): Promise<string | null> {
     const resolved = await Promise.any(mirrorPromises);
     clearTimeout(timer);
     if (resolved) {
-      streamUrlCache.set(videoId, { url: resolved, timestamp: Date.now() });
+      resolvedCache.set(videoId, resolved);
       return resolved;
     }
   } catch {
@@ -92,8 +120,8 @@ export default defineEventHandler(async (event) => {
 
   // Extract 11-char video ID if a full URL was passed
   let videoId = rawV.trim();
-  if (videoId.includes('youtube.com/') || videoId.includes('youtu.be/')) {
-    const match = videoId.match(/(?:v=|\/embed\/|\/watch\?v=|\/live\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (videoId.includes('youtube.com/') || videoId.includes('youtube-nocookie.com/') || videoId.includes('youtu.be/')) {
+    const match = videoId.match(/(?:v=|\/embed\/|\/watch\?v=|\/live\/|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
     if (match) videoId = match[1];
   }
 
@@ -106,8 +134,8 @@ export default defineEventHandler(async (event) => {
   }
 
   // Resolve target stream URL
-  const targetUrl = await resolveDirectStreamUrl(videoId);
-  if (!targetUrl) {
+  const target = await resolveDirectStreamUrl(videoId);
+  if (!target) {
     throw createError({
       statusCode: 502,
       statusMessage: 'Stream Unavailable',
@@ -124,12 +152,12 @@ export default defineEventHandler(async (event) => {
     Connection: 'keep-alive',
   };
 
-  if (rangeHeader) {
+  if (rangeHeader && !target.isHls) {
     upstreamHeaders['Range'] = rangeHeader;
   }
 
   try {
-    const upstreamRes = await fetch(targetUrl, {
+    const upstreamRes = await fetch(target.url, {
       headers: upstreamHeaders,
     });
 
@@ -145,7 +173,10 @@ export default defineEventHandler(async (event) => {
     const status = upstreamRes.status === 206 ? 206 : 200;
     setResponseStatus(event, status);
 
-    setResponseHeader(event, 'Content-Type', upstreamRes.headers.get('content-type') || 'video/mp4');
+    const contentType = target.isHls
+      ? 'application/vnd.apple.mpegurl'
+      : upstreamRes.headers.get('content-type') || 'video/mp4';
+    setResponseHeader(event, 'Content-Type', contentType);
     setResponseHeader(event, 'Accept-Ranges', 'bytes');
     setResponseHeader(event, 'Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     setResponseHeader(event, 'Content-Disposition', 'inline');

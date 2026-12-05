@@ -99,27 +99,37 @@ export const adminSaveResource = createServerFn({ method: "POST" })
     }
 
     // 2. Perform Insert or Update with service role key (bypasses RLS)
+    // If the live DB schema is missing an optional column (e.g. faculty/status before migration),
+    // strip the unknown column and retry gracefully instead of failing the whole upload.
     const anyClient = supabaseAdmin as unknown as { from: (t: string) => any };
-    if (input.id) {
-      const { data: updated, error } = await anyClient
-        .from(input.table)
-        .update(input.data)
-        .eq(input.rowKey, input.id)
-        .select()
-        .maybeSingle();
+    const cleanPayload: Record<string, unknown> = { ...input.data };
 
-      if (error) throw new Error(error.message);
-      return { ok: true, action: "updated", data: updated };
-    } else {
-      const { data: inserted, error } = await anyClient
-        .from(input.table)
-        .insert(input.data)
-        .select()
-        .maybeSingle();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const query = input.id
+        ? anyClient.from(input.table).update(cleanPayload).eq(input.rowKey, input.id).select().maybeSingle()
+        : anyClient.from(input.table).insert(cleanPayload).select().maybeSingle();
 
-      if (error) throw new Error(error.message);
-      return { ok: true, action: "inserted", data: inserted };
+      const { data: savedRow, error } = await query;
+      if (!error) {
+        return { ok: true, action: input.id ? "updated" : "inserted", data: savedRow };
+      }
+
+      const msg = error.message || "";
+      const missingMatch =
+        msg.match(/Could not find the '([^']+)' column/i) ||
+        msg.match(/column "([^"]+)" of relation "[^"]+" does not exist/i) ||
+        msg.match(/column (?:[a-zA-Z0-9_]+\.)?([a-zA-Z0-9_]+) does not exist/i);
+
+      if (missingMatch && missingMatch[1] && missingMatch[1] in cleanPayload) {
+        console.warn(`[adminSaveResource] stripping missing column '${missingMatch[1]}' on ${input.table} and retrying`);
+        delete cleanPayload[missingMatch[1]];
+        continue;
+      }
+
+      throw new Error(error.message);
     }
+
+    throw new Error(`Failed to save ${input.table} after schema fallback retries.`);
   });
 
 export const adminDeleteResource = createServerFn({ method: "POST" })
