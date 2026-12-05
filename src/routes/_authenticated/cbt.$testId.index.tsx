@@ -324,48 +324,46 @@ function TestTakingPage() {
   const { testId } = Route.useParams();
   const navigate = useNavigate();
   const start = useServerFn(startCbtAttempt);
+  const [reattemptMode, setReattemptMode] = useState(false);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["cbt-start", testId],
-    queryFn: () => start({ data: { test_id: testId } }),
+    queryKey: ["cbt-start", testId, reattemptMode],
+    queryFn: () => start({ data: { test_id: testId, reattempt: reattemptMode } }),
     staleTime: Infinity,
     retry: false,
   });
-
-  // If already submitted, offer an instant redirect or click button
-  useEffect(() => {
-    if (data && (data as any).already_submitted && (data as any).attempt_id) {
-      const timer = setTimeout(() => {
-        navigate({
-          to: "/cbt/$testId/result",
-          params: { testId },
-          search: { attempt: (data as any).attempt_id } as any,
-        });
-      }, 800);
-      return () => clearTimeout(timer);
-    }
-  }, [data, testId, navigate]);
 
   if (isLoading) return <FullscreenLoader text="Preparing your CBT test environment..." />;
 
   if (data && (data as any).already_submitted) {
     return (
       <div className="flex h-screen w-full items-center justify-center p-4 bg-slate-50 font-sans">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-100">
-          <CheckCircle2 className="w-16 h-16 text-emerald-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-black text-slate-900 mb-2">Test Already Submitted!</h2>
-          <p className="text-slate-500 text-sm mb-6">
-            Your answers and scorecard for &quot;{data.test?.title}&quot; are ready.
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-100 space-y-4">
+          <CheckCircle2 className="w-16 h-16 text-emerald-500 mx-auto" />
+          <h2 className="text-2xl font-black text-slate-900">Test Already Submitted!</h2>
+          <p className="text-slate-500 text-sm">
+            Your official scorecard for &quot;{data.test?.title}&quot; is ready. You can also re-attempt for practice — your official AIR/Rank will remain unchanged.
           </p>
-          <Button
-            asChild
-            size="lg"
-            className="w-full bg-[#6043ED] hover:bg-[#4E36C2] text-white font-bold rounded-xl shadow-md"
-          >
-            <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: (data as any).attempt_id } as any}>
-              View Your Scorecard & Result →
-            </Link>
-          </Button>
+          <div className="space-y-2.5 pt-2">
+            <Button
+              asChild
+              size="lg"
+              className="w-full bg-[#6043ED] hover:bg-[#4E36C2] text-white font-bold rounded-xl shadow-md"
+            >
+              <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: (data as any).attempt_id } as any}>
+                View Your Scorecard & Result →
+              </Link>
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={() => setReattemptMode(true)}
+              className="w-full border-slate-300 text-slate-800 hover:bg-slate-100 font-bold rounded-xl"
+            >
+              <RotateCcw className="w-4 h-4 mr-2" />
+              Re-attempt Test (Practice · Rank Unchanged)
+            </Button>
+          </div>
         </div>
       </div>
     );

@@ -316,6 +316,11 @@ function ResultPage() {
                     ? `Cutoff Cleared (≥ ${formatScore((analytics as any)?.cutoff_marks ?? 0)})`
                     : `Missed Cutoff by ${formatScore((analytics as any)?.cutoff_diff ?? 0)} marks`}
                 </span>
+                {(data as any)?.is_reattempt && (
+                  <span className="inline-flex items-center rounded-full border border-sky-400/40 bg-sky-500/20 px-3 py-1 text-[11px] font-bold text-sky-200">
+                    Practice Re-attempt · Official Rank Unchanged (#{data.rank})
+                  </span>
+                )}
                 {track?.score_delta_percent != null && (
                   <span className={cn(
                     "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold",

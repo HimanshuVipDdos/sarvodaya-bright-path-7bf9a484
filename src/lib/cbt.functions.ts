@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { parseCbtTestMeta, parseQuestionRichContent, buildFinalQuestionText } from "@/lib/cbt-pyq-utils";
 import { z } from "zod";
 
-const testIdSchema = z.object({ test_id: z.string().uuid("Invalid test ID format") }).strict();
+const testIdSchema = z.object({ test_id: z.string().uuid("Invalid test ID format"), reattempt: z.boolean().optional() }).strict();
 const attemptIdSchema = z.object({ attempt_id: z.string().uuid("Invalid attempt ID format") }).strict();
 const submitCbtSchema = z.object({
   attempt_id: z.string().uuid("Invalid attempt ID format"),
@@ -86,18 +86,22 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
 
     const { hintPolicy, cleanDescription } = parseCbtTestMeta(test.description);
 
-    // Resume an existing attempt if one is already in progress or submitted.
-    const { data: existing } = await (supabaseAdmin as any)
+    // Check existing attempts for this user & test (oldest first = official attempt)
+    const { data: existingList } = await (supabaseAdmin as any)
       .from("cbt_attempts")
-      .select("id,status,question_ids")
+      .select("id,status,question_ids,started_at")
       .eq("test_id", data.test_id)
       .eq("user_id", userId)
-      .maybeSingle();
+      .order("started_at", { ascending: true });
 
-    if (existing && existing.status === "submitted") {
+    const attemptsForUser = existingList ?? [];
+    const inProgress = attemptsForUser.find((a: any) => a.status === "in_progress");
+    const firstSubmitted = attemptsForUser.find((a: any) => a.status === "submitted");
+
+    if (!inProgress && firstSubmitted && !data.reattempt) {
       return {
         already_submitted: true,
-        attempt_id: existing.id,
+        attempt_id: firstSubmitted.id,
         test_id: data.test_id,
         test: {
           id: test.id,
@@ -112,8 +116,9 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
       };
     }
 
-    let attemptId = existing?.id as string | undefined;
-    let questionIds = existing?.question_ids as string[] | null | undefined;
+    let attemptId = inProgress?.id as string | undefined;
+    let questionIds = inProgress?.question_ids as string[] | null | undefined;
+    const isReattempt = Boolean(firstSubmitted);
 
     if (!attemptId) {
       const { data: created, error: insErr } = await (supabaseAdmin as any)
@@ -353,11 +358,31 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
         .limit(30),
     ]);
 
-    const peerAttempts = allTestAttempts ?? [];
+    // Official AIR / Rank uses ONLY each student's FIRST submitted attempt (re-attempts never change rank)
+    const firstAttemptByUser = new Map<string, any>();
+    for (const row of allTestAttempts ?? []) {
+      const uid = row.user_id;
+      const existingFirst = firstAttemptByUser.get(uid);
+      if (
+        !existingFirst ||
+        new Date(row.submitted_at ?? 0).getTime() < new Date(existingFirst.submitted_at ?? 0).getTime()
+      ) {
+        firstAttemptByUser.set(uid, row);
+      }
+    }
+    const peerAttempts = Array.from(firstAttemptByUser.values()).sort(
+      (a, b) =>
+        Number(b.score ?? 0) - Number(a.score ?? 0) ||
+        new Date(a.submitted_at ?? 0).getTime() - new Date(b.submitted_at ?? 0).getTime(),
+    );
+    const myOfficialAttempt = firstAttemptByUser.get(userId);
+    const isReattempt = Boolean(myOfficialAttempt && myOfficialAttempt.id !== attempt.id);
+    const officialScore = myOfficialAttempt ? Number(myOfficialAttempt.score ?? 0) : Number(attempt.score ?? 0);
+
     const totalParticipants = peerAttempts.length;
     const myScore = Number(attempt.score ?? 0);
     const myMaxScore = Number(attempt.max_score ?? 0);
-    const higherScores = peerAttempts.filter((a) => Number(a.score ?? 0) > myScore).length;
+    const higherScores = peerAttempts.filter((a) => Number(a.score ?? 0) > officialScore).length;
     const rank = higherScores + 1;
     const percentile =
       totalParticipants <= 1
@@ -666,6 +691,7 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
 
     return {
       attempt,
+      is_reattempt: isReattempt,
       student_name: profile?.full_name ?? "Student",
       rank,
       total_participants: totalParticipants,
