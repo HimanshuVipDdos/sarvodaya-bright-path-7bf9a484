@@ -741,6 +741,19 @@ function CustomYouTubePlayer({
     };
   }, [videoId]);
 
+  // If user starts playback but YouTube iframe never becomes ready (e.g. 404/deleted video),
+  // show clean fallback UI instead of YouTube's 404 retro-TV page.
+  useEffect(() => {
+    if (!hasStarted || embeddingDisabled || ytReadyRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (!ytReadyRef.current) {
+        setEmbeddingDisabled(true);
+        onEmbedRestrictedRef.current?.();
+      }
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [hasStarted, embeddingDisabled, videoId]);
+
   useEffect(() => {
     let unmounted = false;
     loadYouTubeIframeApi().then(() => {
