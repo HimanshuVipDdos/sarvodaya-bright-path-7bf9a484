@@ -80,9 +80,14 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
         </div>
         <h2 style="margin:0 0 16px 0;font-size:20px;color:#0f172a;">${data.subject}</h2>
         <div style="font-size:15px;line-height:1.6;color:#334155;">${escapedHtml}</div>
+        <div style="margin:24px 0 8px 0;">
+          <a href="https://sarvodayadhyeta.online" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:700;border-radius:10px;font-size:14px;">
+            Open Sarvodaya Adhyeta &rarr;
+          </a>
+        </div>
         <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0 12px 0;" />
         <div style="font-size:12px;color:#64748b;">
-          Sarvodaya Adhyeta · Kasganj, Uttar Pradesh · sarvodayadhyeta.online
+          Sarvodaya Adhyeta · Kasganj, Uttar Pradesh · <a href="https://sarvodayadhyeta.online" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:none;">sarvodayadhyeta.online</a>
         </div>
       </div>
     `;
