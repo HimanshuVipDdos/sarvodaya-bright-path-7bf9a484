@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { getCbtAttemptResult } from "@/lib/cbt.functions";
 import { Section } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
+import { MathText } from "@/components/math-text";
 import { cn, formatScore } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/cbt/$testId/mistakes")({
@@ -204,10 +205,10 @@ function MistakesPage() {
                     ) : (
                       <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                     )}
-                    <span>
+                    <div className="min-w-0">
                       <span className="text-muted-foreground mr-1.5">Q{(m.sort_order ?? i) + 1}.</span>
-                      {m.question_text}
-                    </span>
+                      <MathText text={m.question_text} inline />
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Badge variant="outline" className="text-[10px]">{m.topic || "General"}</Badge>
@@ -231,7 +232,10 @@ function MistakesPage() {
                               : "border-border/50 text-muted-foreground",
                         )}
                       >
-                        <span><strong className="uppercase">{opt})</strong> {m[OPTION_LABELS[opt]]}</span>
+                        <span className="min-w-0">
+                          <strong className="uppercase mr-1">{opt})</strong>
+                          <MathText text={m[OPTION_LABELS[opt]]} inline />
+                        </span>
                         {isCorrect && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
                         {isSelected && !isCorrect && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
                       </div>

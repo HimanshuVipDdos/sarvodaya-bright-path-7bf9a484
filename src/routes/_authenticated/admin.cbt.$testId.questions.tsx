@@ -1,19 +1,12 @@
-<<<<<<< HEAD
 import { useState, useRef, useMemo, useEffect } from "react";
-=======
-import { useState, useRef, useEffect } from "react";
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, Plus, Trash2, Pencil, CheckCircle2, Loader2,
-<<<<<<< HEAD
-  Save, RotateCcw, ListChecks, ImageIcon, BarChart3, Keyboard,
-=======
   ChevronLeft, ChevronRight, Save, RotateCcw, Upload, ListChecks, ImageIcon,
   Lightbulb, Sparkles, Download, FileSpreadsheet, Zap, CheckSquare, Square,
   Check, FileText, X, Layers, Tag, HelpCircle, FileCode, Award, Palette,
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+  BarChart3, Keyboard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,9 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-<<<<<<< HEAD
 import { Switch } from "@/components/ui/switch";
-=======
 import {
   Dialog,
   DialogContent,
@@ -41,7 +32,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+import { MathText } from "@/components/math-text";
 import { cn } from "@/lib/utils";
 
 function ImageUploader({ onUpload, minimal }: { onUpload: (url: string) => void; minimal?: boolean }) {
@@ -123,12 +114,8 @@ function splitQuestionTextAndSolution(rawText: string) {
 
 const emptyDraft = (defaultMarks = 1, keepTopic = ""): DraftQuestion => ({
   question_text: "", option_a: "", option_b: "", option_c: "", option_d: "",
-<<<<<<< HEAD
-  correct_option: "a", topic: keepTopic, marks: defaultMarks,
-=======
-  correct_option: "a", topic: "", marks: 1, explanation: "",
+  correct_option: "a", topic: keepTopic, marks: defaultMarks, explanation: "",
   pyq_exam: "", pyq_year: "", pyq_shift: "",
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 });
 
 const DEFAULT_TOPICS = ["Maths", "Reasoning", "GK / GS", "Hindi", "English", "Science"];
@@ -233,20 +220,12 @@ function QuestionsAdmin() {
       );
 
       const payload = {
-<<<<<<< HEAD
-        ...draft,
-        question_text: draft.question_text.trim(),
-=======
         question_text: finalQuestionText,
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
         option_a: draft.option_a.trim(),
         option_b: draft.option_b.trim(),
         option_c: draft.option_c.trim(),
         option_d: draft.option_d.trim(),
-<<<<<<< HEAD
-=======
         correct_option: draft.correct_option,
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
         test_id: testId,
         marks: Number(draft.marks) || (test?.marks_per_question ?? 1),
         topic: draft.topic?.trim() || null,
@@ -516,8 +495,7 @@ function QuestionsAdmin() {
             {questions.length} Q
           </span>
         </div>
-<<<<<<< HEAD
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {test && (
             <div className="flex items-center gap-2 rounded-full border border-border/70 bg-muted/40 px-3 py-1">
               <Switch
@@ -531,18 +509,10 @@ function QuestionsAdmin() {
             </div>
           )}
           <Link to="/admin/cbt/$testId/leaderboard" params={{ testId }}>
-            <Button variant="outline" size="sm" className="gap-1.5">
+            <Button variant="outline" size="sm" className="h-8 rounded-xl gap-1.5 text-xs">
               <BarChart3 className="h-3.5 w-3.5 text-primary" /> Analytics
             </Button>
           </Link>
-          <AiQuestionParser
-            testId={testId}
-            testTitle={test?.title}
-            defaultTestMarks={Number(test?.marks_per_question ?? 1)}
-            onSuccess={() => { invalidate(); window.scrollTo(0, 0); }}
-          />
-=======
-        <div className="flex items-center gap-2">
           <Button
             type="button"
             size="sm"
@@ -561,7 +531,12 @@ function QuestionsAdmin() {
           >
             <Download className="w-3.5 h-3.5" /> Sample Template (.csv)
           </Button>
-          <AiQuestionParser testId={testId} testTitle={test?.title} onSuccess={() => { invalidate(); window.scrollTo(0, 0); }} />
+          <AiQuestionParser
+            testId={testId}
+            testTitle={test?.title}
+            defaultTestMarks={Number(test?.marks_per_question ?? 1)}
+            onSuccess={() => { invalidate(); window.scrollTo(0, 0); }}
+          />
         </div>
       </div>
 
@@ -693,23 +668,20 @@ function QuestionsAdmin() {
               Upload PDF/Photo →
             </span>
           </div>
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
         {/* ── LEFT: Question Bank List ── */}
         <div className="order-2 lg:order-1">
-<<<<<<< HEAD
-=======
           {/* Header Controls for Question List */}
           {questions.length > 0 && (
-            <div className="mb-3 flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-border/70 bg-white dark:bg-card p-3 shadow-2xs">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={toggleSelectAll}
-                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-indigo-600 cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-foreground hover:text-indigo-600 cursor-pointer"
                 >
                   {selectedIds.length === questions.length && questions.length > 0 ? (
                     <CheckSquare className="w-4 h-4 text-indigo-600" />
@@ -764,13 +736,11 @@ function QuestionsAdmin() {
           )}
 
           {/* Questions list */}
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
           {isLoading ? (
             <div className="flex items-center justify-center py-20">
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             </div>
           ) : questions.length === 0 ? (
-<<<<<<< HEAD
             <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border py-16 text-center bg-card/40">
               <ListChecks className="h-10 w-10 text-muted-foreground/40 mb-3" />
               <p className="text-sm font-semibold text-foreground">No questions added yet</p>
@@ -780,79 +750,14 @@ function QuestionsAdmin() {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {questions.map((q, i) => (
-                <div
-                  key={q.id}
-                  className={cn(
-                    "group rounded-2xl border bg-card p-4 transition-all hover:shadow-sm",
-                    editingId === q.id ? "border-primary ring-2 ring-primary/20" : "border-border/70",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-foreground leading-snug line-clamp-2">
-                          {q.question_text}
-                        </p>
-                        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-0.5">
-                          {(["a", "b", "c", "d"] as const).map((opt) => (
-                            <span
-                              key={opt}
-                              className={cn(
-                                "text-[11px] leading-relaxed",
-                                q.correct_option === opt ? "font-bold text-emerald-600" : "text-muted-foreground",
-                              )}
-                            >
-                              {opt.toUpperCase()}) {q[`option_${opt}`]}
-                              {q.correct_option === opt && " ✓"}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="mt-1.5 flex items-center gap-2">
-                          {q.topic && (
-                            <span className="inline-block rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                              {q.topic}
-                            </span>
-                          )}
-                          <span className="text-[10px] font-medium text-muted-foreground">+{q.marks}m</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={() => startEdit(q)}
-                        className="rounded-lg p-1.5 hover:bg-muted transition-colors"
-                        title="Edit question"
-                      >
-                        <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                      </button>
-                      <button
-                        onClick={() => { if (confirm("Delete this question?")) deleteMutation.mutate(q.id); }}
-                        className="rounded-lg p-1.5 hover:bg-red-500/10 transition-colors"
-                        title="Delete question"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                      </button>
-                    </div>
-=======
-            <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 py-16 text-center">
-              <ListChecks className="h-10 w-10 text-slate-300 mb-3" />
-              <p className="text-sm font-medium text-slate-600">No questions yet</p>
-              <p className="text-xs text-slate-400 mt-1">Add your first question from the form or use Quick Upload above ↑</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
               {questions.map((q, i) => {
                 const { questionText: cleanQText, explanation: hasSolution } = splitQuestionTextAndSolution(q.question_text);
                 return (
                   <div
                     key={q.id}
                     className={cn(
-                      "group rounded-2xl border bg-white p-4 transition-all hover:shadow-sm",
-                      editingId === q.id ? "border-primary ring-2 ring-primary/20" : "border-slate-200",
+                      "group rounded-2xl border bg-card p-4 transition-all hover:shadow-sm",
+                      editingId === q.id ? "border-primary ring-2 ring-primary/20" : "border-border/70",
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -860,7 +765,7 @@ function QuestionsAdmin() {
                         <button
                           type="button"
                           onClick={() => toggleSelectOne(q.id)}
-                          className="mt-1 p-0.5 rounded hover:bg-slate-100 cursor-pointer text-slate-400 hover:text-indigo-600 shrink-0"
+                          className="mt-1 p-0.5 rounded hover:bg-muted cursor-pointer text-muted-foreground hover:text-indigo-600 shrink-0"
                           title="Select question"
                         >
                           {selectedIds.includes(q.id) ? (
@@ -873,19 +778,20 @@ function QuestionsAdmin() {
                           {i + 1}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-slate-900 leading-snug line-clamp-2">
-                            {cleanQText}
-                          </p>
+                          <div className="text-sm font-medium text-foreground leading-snug line-clamp-3">
+                            <MathText text={cleanQText} />
+                          </div>
                           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-0.5">
                             {(["a", "b", "c", "d"] as const).map((opt) => (
                               <span
                                 key={opt}
                                 className={cn(
-                                  "text-[11px] leading-relaxed",
-                                  q.correct_option === opt ? "font-bold text-emerald-600" : "text-slate-500",
+                                  "text-[11px] leading-relaxed min-w-0",
+                                  q.correct_option === opt ? "font-bold text-emerald-600" : "text-muted-foreground",
                                 )}
                               >
-                                {opt.toUpperCase()}) {q[`option_${opt}`]}
+                                {opt.toUpperCase()}){" "}
+                                <MathText text={q[`option_${opt}`]} inline />
                                 {q.correct_option === opt && " ✓"}
                               </span>
                             ))}
@@ -893,10 +799,11 @@ function QuestionsAdmin() {
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             <PyqBadge rawText={q.question_text} topic={q.topic} mode="admin" />
                             {q.topic && (
-                              <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                              <span className="inline-block rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                                 {q.topic}
                               </span>
                             )}
+                            <span className="text-[10px] font-medium text-muted-foreground">+{q.marks}m</span>
                             {q.question_text.includes("![") && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
                                 <ImageIcon className="w-2.5 h-2.5 text-indigo-600" /> Diagram
@@ -910,22 +817,23 @@ function QuestionsAdmin() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex shrink-0 gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex shrink-0 gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => startEdit(q)}
-                          className="rounded-lg p-1.5 hover:bg-slate-100 transition-colors"
+                          className="rounded-lg p-1.5 hover:bg-muted transition-colors"
+                          title="Edit question"
                         >
-                          <Pencil className="h-3.5 w-3.5 text-slate-500" />
+                          <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
                         </button>
                         <button
                           onClick={() => { if (confirm("Delete this question?")) deleteMutation.mutate(q.id); }}
-                          className="rounded-lg p-1.5 hover:bg-red-50 transition-colors"
+                          className="rounded-lg p-1.5 hover:bg-red-500/10 transition-colors"
+                          title="Delete question"
                         >
                           <Trash2 className="h-3.5 w-3.5 text-red-500" />
                         </button>
                       </div>
                     </div>
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
                   </div>
                 );
               })}
@@ -1035,12 +943,11 @@ function QuestionsAdmin() {
               ))}
             </div>
 
-<<<<<<< HEAD
             {/* Topic + Marks + Quick Topic Chips */}
             <div className="mb-4 space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-muted-foreground uppercase tracking-wide">Topic</label>
+                  <label className="mb-1 block text-xs font-semibold text-muted-foreground uppercase tracking-wide">Topic / Subject</label>
                   <Input
                     value={draft.topic ?? ""}
                     onChange={(e) => setDraft((d) => ({ ...d, topic: e.target.value }))}
@@ -1057,18 +964,6 @@ function QuestionsAdmin() {
                     className="h-8 text-xs rounded-xl"
                   />
                 </div>
-=======
-            {/* Topic + Marks */}
-            <div className="mb-3 grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600 uppercase tracking-wide">Topic / Subject</label>
-                <Input
-                  value={draft.topic ?? ""}
-                  onChange={(e) => setDraft((d) => ({ ...d, topic: e.target.value }))}
-                  placeholder="GK, Maths, Reasoning..."
-                  className="h-8 text-xs rounded-xl"
-                />
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
               </div>
               <div className="flex flex-wrap gap-1">
                 {topicChips.map((chip) => (
@@ -1179,13 +1074,10 @@ function QuestionsAdmin() {
               </div>
             )}
           </div>
-<<<<<<< HEAD
 
           <p className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground">
             <Keyboard className="h-3 w-3" /> Press Ctrl+Enter to save & jump to next question (topic stays selected)
           </p>
-=======
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
         </div>
       </div>
 
@@ -1193,6 +1085,7 @@ function QuestionsAdmin() {
       <AiQuestionParser
         testId={testId}
         testTitle={test?.title}
+        defaultTestMarks={Number(test?.marks_per_question ?? 1)}
         open={isBulkOpen}
         onOpenChange={setIsBulkOpen}
         initialMode={bulkUploadMode || "upload"}

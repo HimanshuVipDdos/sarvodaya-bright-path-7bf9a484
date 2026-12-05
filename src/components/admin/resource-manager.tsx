@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-<<<<<<< HEAD
-import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check, Video, Play, CheckCircle2, AlertTriangle } from "lucide-react";
-=======
-import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check, Clipboard } from "lucide-react";
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check, Clipboard, Video, Play, CheckCircle2, AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import Cropper, { type Area } from "react-easy-crop";
@@ -31,7 +27,6 @@ import { VideoPlayer, extractYouTubeId, getEmbedableSource, normalizeVideoUrl } 
 import { cn, getStorageUrl } from "@/lib/utils";
 import { normalizePdfUrl, isGoogleDriveLink, toEmbeddableDocumentUrl } from "@/lib/document-utils";
 import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.functions";
-import { VideoLinkInputWithPreview } from "@/components/admin/video-link-preview";
 
 export type Field = {
   name: string;
@@ -65,11 +60,8 @@ type Props<T extends Record<string, unknown>> = {
   searchKeys?: string[];
   presetFilter?: { column: string; value: unknown };
   rowKey?: string;
-<<<<<<< HEAD
   requireBatchFirst?: boolean;
-=======
   headerBanner?: ReactNode;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 };
 
 type FormState = Record<string, unknown>;
@@ -85,11 +77,7 @@ function coerceArrayField(value: unknown): string[] {
 export function ResourceManager<T extends Record<string, unknown>>({
   table, title, eyebrow, description, columns, fields, defaults = {},
   orderBy = { column: "created_at", ascending: false }, searchKeys = ["title"],
-<<<<<<< HEAD
-  presetFilter, rowKey = "id", requireBatchFirst = false,
-=======
-  presetFilter, rowKey = "id", headerBanner,
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+  presetFilter, rowKey = "id", requireBatchFirst = false, headerBanner,
 }: Props<T>) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -613,9 +601,6 @@ function FieldsForm({
     },
   });
 
-<<<<<<< HEAD
-  // Fetch faculty options from faculty table, selected batch, past classes, and localStorage
-=======
   const suggestedLectureNumber = (() => {
     const sub = (form.subject as string)?.trim();
     const ch = (form.chapter as string)?.trim();
@@ -623,8 +608,7 @@ function FieldsForm({
     return folderOptions.nextLectureByFolder?.[`${sub}|||${ch}`] ?? 1;
   })();
 
-  // Fetch faculty options from faculty table and current batch
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+  // Fetch faculty options from faculty table, selected batch, past classes, and localStorage
   const { data: facultyOptions = [] } = useQuery({
     queryKey: ["admin-faculty-recommendations", form.batch_id],
     queryFn: async () => {
@@ -773,13 +757,8 @@ function FieldsForm({
       )}
       {fields.map((f) => {
         const v = form[f.name];
-<<<<<<< HEAD
-        const isVideoField = f.type === "video" || f.name === "video_url";
+        const isVideoField = f.type === "video" || f.name === "video_url" || (f.type === "url" && f.name.toLowerCase().includes("video"));
         const full = ["textarea", "array"].includes(f.type) || f.type === "document" || isVideoField || (f.type === "text" && f.name === "title");
-=======
-        const isVideoField = f.name === "video_url" || (f.type === "url" && f.name.toLowerCase().includes("video"));
-        const full = ["textarea", "array"].includes(f.type) || f.type === "document" || (f.type === "text" && f.name === "title") || isVideoField;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
         return (
           <div key={f.name} className={full ? "sm:col-span-2" : ""}>
             {!isVideoField && (
@@ -818,31 +797,7 @@ function FieldsForm({
                 <span className="text-sm text-muted-foreground">{Boolean(v) ? "Yes" : "No"}</span>
               </div>
             )}
-<<<<<<< HEAD
-            {(f.type === "text" || (f.type === "url" && f.name !== "video_url") || f.type === "array") && (
-=======
-            {isVideoField ? (
-              <VideoLinkInputWithPreview
-                value={(v as string) ?? ""}
-                onChange={(url, autoThumb, suggestedTitle) => {
-                  setForm((prev) => {
-                    const next = { ...prev, [f.name]: url };
-                    if (autoThumb && (!prev.thumbnail_url || String(prev.thumbnail_url).includes("img.youtube.com"))) {
-                      next.thumbnail_url = autoThumb;
-                    }
-                    if (suggestedTitle && (!prev.title || !String(prev.title).trim())) {
-                      next.title = suggestedTitle;
-                    }
-                    return next;
-                  });
-                }}
-                label={f.label}
-                helper={f.helper}
-                required={f.required}
-                placeholder={f.placeholder}
-              />
-            ) : (f.type === "text" || f.type === "url" || f.type === "array") ? (
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+            {(f.type === "text" || (f.type === "url" && !isVideoField) || f.type === "array") && (
               <>
                 <Input
                   value={(v as string) ?? ""}
@@ -936,7 +891,7 @@ function FieldsForm({
                   })()
                 )}
               </>
-            ) : null}
+            )}
 
             {f.type === "number" && (
               <>

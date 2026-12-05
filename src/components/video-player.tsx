@@ -50,25 +50,14 @@ export function extractYouTubeId(url: string): string | null {
     target = iframeMatch[1].trim();
   }
 
-<<<<<<< HEAD
-  // Comprehensive regex matching all standard YouTube formats:
-  // youtu.be/ID, youtube.com/embed/ID, youtube-nocookie.com/embed/ID, /v/ID, /live/ID, /shorts/ID, /watch?v=ID, studio.youtube.com/video/ID
-  const patterns = [
-    /(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|e\/|live\/|shorts\/))([a-zA-Z0-9_-]{11})/i,
-    /studio\.youtube\.com\/video\/([a-zA-Z0-9_-]{11})/i,
-    /[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
-    /youtube(?:-nocookie)?\.com\/.*[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
-=======
   // Comprehensive regex matching all standard YouTube & SpoilShield formats:
-  // youtu.be/ID, youtube.com/embed/ID, /v/ID, /live/ID, /shorts/ID, /watch?v=ID (including m.youtube.com, etc.)
-  // spoilshield.com/v/ID, spoilshield.com/embed/ID, spoilshield.com/video/ID, spoilshield.com/watch?v=ID, etc.
   const patterns = [
-    /(?:youtu\.be\/|(?:[a-zA-Z0-9_-]+\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/))([a-zA-Z0-9_-]{11})/i,
+    /(?:youtu\.be\/|(?:www\.|m\.|music\.|[a-zA-Z0-9_-]+\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|e\/|live\/|shorts\/))([a-zA-Z0-9_-]{11})/i,
+    /studio\.youtube\.com\/video\/([a-zA-Z0-9_-]{11})/i,
     /(?:[a-zA-Z0-9_-]+\.)?spoilshield\.com\/(?:v\/|embed\/|video\/|watch\?v=)?([a-zA-Z0-9_-]{11})/i,
-    /[?&]v=([a-zA-Z0-9_-]{11})/i,
-    /(?:[a-zA-Z0-9_-]+\.)?youtube(?:-nocookie)?\.com\/.*[?&]v=([a-zA-Z0-9_-]{11})/i,
+    /[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
+    /(?:[a-zA-Z0-9_-]+\.)?youtube(?:-nocookie)?\.com\/.*[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
     /(?:[a-zA-Z0-9_-]+\.)?spoilshield\.com\/.*[?&]v=([a-zA-Z0-9_-]{11})/i,
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     /\/([a-zA-Z0-9_-]{11})(?:[?#&/]|$)/,
   ];
 
@@ -99,7 +88,6 @@ export function extractYouTubeId(url: string): string | null {
   return null;
 }
 
-<<<<<<< HEAD
 /**
  * Normalizes any pasted video input (raw YouTube URL, YouTube <iframe> embed snippet,
  * HTML-encoded iframe, YouTube Live/Shorts/Studio link, or Google Drive share link)
@@ -109,26 +97,24 @@ export function normalizeVideoUrl(raw: string): string {
   if (!raw || !raw.trim()) return "";
   let target = decodeHtmlEntities(raw.trim());
 
-  // Extract src from pasted <iframe> embed code
   const iframeMatch = target.match(/<iframe[^>]*\bsrc=["']([^"']+)["']/i) || target.match(/src=["']([^"']+)["']/i);
   if (iframeMatch && iframeMatch[1]) {
     target = iframeMatch[1].trim();
   }
 
-  // Convert any YouTube link/ID into a clean canonical watch/embed-friendly URL
   const ytId = extractYouTubeId(target);
   if (ytId) {
     return `https://www.youtube.com/watch?v=${ytId}`;
   }
 
-  // Convert Google Drive link into canonical preview URL
   const driveMatch = target.match(/drive\.google\.com\/file\/d\/([^\/\?&#]+)/i) || target.match(/drive\.google\.com\/open\?id=([^&#]+)/i);
   if (driveMatch && driveMatch[1]) {
     return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
   }
 
   return target;
-=======
+}
+
 export function isSpoilShieldLink(url: string): boolean {
   if (!url || typeof url !== "string") return false;
   return /(?:[a-zA-Z0-9_-]+\.)?spoilshield\.com/i.test(url);
@@ -182,7 +168,6 @@ export function extractStartTimeFromUrl(url: string): number {
     }
   }
   return 0;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 }
 
 export function getEmbedableSource(url: string): {
@@ -239,24 +224,9 @@ export function getEmbedableSource(url: string): {
     };
   }
 
-<<<<<<< HEAD
-  if (target.includes("youtube.com") || target.includes("youtube-nocookie.com") || target.includes("youtu.be")) {
-    const fallbackId = extractYouTubeId(target);
-    return {
-      type: "youtube",
-      embedUrl: fallbackId
-        ? `https://www.youtube.com/embed/${fallbackId}?autoplay=1&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0`
-        : target.includes("?")
-          ? `${target}&autoplay=1`
-          : `${target}?autoplay=1`,
-      rawUrl: target,
-      videoId: fallbackId || undefined,
-    };
-=======
-  // If input was a YouTube or SpoilShield link but could not resolve an 11-char video ID, do NOT generate an invalid embed URL (which causes YouTube 404 TV screen)
-  if (target.includes("youtube.com") || target.includes("youtu.be") || target.includes("spoilshield.com")) {
+  // If input was a YouTube or SpoilShield link but could not resolve an 11-char video ID, do NOT generate an invalid embed URL
+  if (target.includes("youtube.com") || target.includes("youtube-nocookie.com") || target.includes("youtu.be") || target.includes("spoilshield.com")) {
     return null;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
   }
 
   // Direct video file
@@ -693,17 +663,11 @@ function CustomYouTubePlayer({
   }, [sendCommand]);
 
   const initYTPlayer = useCallback(() => {
-<<<<<<< HEAD
-=======
-    if (!iframeRef.current || ytPlayerRef.current) return;
-    setReady(true);
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     try {
-      iframeRef.current.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
+      iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
     } catch {}
 
     const w = typeof window !== "undefined" ? (window as any) : null;
-<<<<<<< HEAD
     if (ytInitializedRef.current || !w || !w.YT || !w.YT.Player || !iframeRef.current) {
       return;
     }
@@ -724,29 +688,6 @@ function CustomYouTubePlayer({
             const state = e.target.getPlayerState?.();
             if (typeof state === "number") {
               const isP = state === 1;
-=======
-    if (w && w.YT && w.YT.Player && iframeRef.current) {
-      try {
-        ytPlayerRef.current = new w.YT.Player(iframeRef.current, {
-          events: {
-            onReady: (e: any) => {
-              setReady(true);
-              const d = e.target.getDuration?.();
-              if (d) setDuration(d);
-              const state = e.target.getPlayerState?.();
-              if (typeof state === "number") {
-                const isP = state === 1;
-                setPlaying(isP);
-                if (isP) setHasStarted(true);
-              }
-              updateAvailableLevels();
-            },
-            onPlaybackQualityChange: () => {
-              updateAvailableLevels();
-            },
-            onStateChange: (e: any) => {
-              const isP = e.data === 1;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
               setPlaying(isP);
               if (isP) setHasStarted(true);
             }
@@ -1236,29 +1177,9 @@ function CustomYouTubePlayer({
   const displayTime = seeking ? seekPreview : currentTime;
   const remainingTime = Math.max(0, duration - displayTime);
 
-<<<<<<< HEAD
-  const originParam = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
-  const embedSrc = `https://www.youtube.com/embed/${videoId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`;
-=======
   const cleanId = (videoId || "").trim();
-
-  const embedSrc = useMemo(() => {
-    if (!cleanId) return "";
-    const params = new URLSearchParams({
-      enablejsapi: "1",
-      controls: "0",
-      disablekb: "1",
-      modestbranding: "1",
-      rel: "0",
-      iv_load_policy: "3",
-      playsinline: "1",
-      fs: "1",
-    });
-    if (initialTime && initialTime > 0) {
-      params.set("start", Math.floor(initialTime).toString());
-    }
-    return `https://www.youtube-nocookie.com/embed/${cleanId}?${params.toString()}`;
-  }, [cleanId, initialTime]);
+  const originParam = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
+  const embedSrc = `https://www.youtube.com/embed/${cleanId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`;
 
   if (!cleanId || cleanId.length < 5) {
     return (
@@ -1271,7 +1192,6 @@ function CustomYouTubePlayer({
       </div>
     );
   }
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
   if (embeddingDisabled) {
     return (
@@ -2886,14 +2806,9 @@ export function VideoPlayer({
 
   const embedInfo = getEmbedableSource(src);
 
-<<<<<<< HEAD
   // Default to clean YouTube player; automatically fall back to Direct Stream or Standard Embed when needed
   const [streamMode, setStreamMode] = useState<"direct" | "youtube" | "standard">("youtube");
   const [directTried, setDirectTried] = useState(false);
-  const [fallbackTime, setFallbackTime] = useState<number>(0);
-=======
-  // Default to clean YouTube player for 100% reliability and 0-delay playback
-  const [streamMode, setStreamMode] = useState<"direct" | "youtube">("youtube");
   const [fallbackTime, setFallbackTime] = useState<number>(() => embedInfo?.startTime || 0);
 
   useEffect(() => {
@@ -2904,7 +2819,6 @@ export function VideoPlayer({
 
   const displayTitle = title || embedInfo?.extractedTitle;
   const displaySubtitle = subtitle || (embedInfo?.isSpoilShield ? "SpoilShield" : undefined);
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
   useEffect(() => {
     setStreamMode("youtube");
@@ -3025,16 +2939,6 @@ export function VideoPlayer({
             />
           )
         ) : embedInfo.type === "youtube" ? (
-<<<<<<< HEAD
-          <iframe
-            key={embedInfo.embedUrl}
-            src={embedInfo.embedUrl}
-            title={title || "Video Lecture"}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="w-full h-full border-0"
-=======
           <CustomYouTubePlayer
             key={embedInfo.videoId || "yt-fallback"}
             videoId={embedInfo.videoId || extractYouTubeId(src) || ""}
@@ -3049,7 +2953,6 @@ export function VideoPlayer({
             fullscreenTargetRef={effectiveFullscreenRef}
             hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
             onClose={onClose}
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
           />
         ) : (
           <CustomHtml5Player

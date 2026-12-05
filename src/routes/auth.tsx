@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import {
   Loader2,
@@ -15,6 +16,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { sendPasswordRecovery, verifyPasswordRecoveryOtp } from "@/lib/auth-recovery.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Section } from "@/components/section";
@@ -41,6 +43,7 @@ type LoginMethod = "password" | "otp";
 type OtpStep = {
   kind: "login" | "signup" | "recovery";
   email: string;
+  displayTarget?: string;
 } | null;
 
 function AuthPage() {
@@ -48,6 +51,9 @@ function AuthPage() {
   const [loginMethod, setLoginMethod] = useState<LoginMethod>("password");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  const sendRecoveryFn = useServerFn(sendPasswordRecovery);
+  const verifyRecoveryOtpFn = useServerFn(verifyPasswordRecoveryOtp);
 
   // OTP & Recovery state
   const [otpStep, setOtpStep] = useState<OtpStep>(null);
@@ -150,18 +156,33 @@ function AuthPage() {
           toast.success("Verification email & OTP sent! Check your inbox.");
         }
       } else if (mode === "forgot") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + "/reset-password",
-        });
-        if (error) {
-          toast.error(error.message);
+        if (email.includes("@")) {
+          const { error } = await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin + "/reset-password",
+          });
+          if (error) {
+            toast.error(error.message);
+          } else {
+            setOtpStep({ kind: "recovery", email, displayTarget: email });
+            setOtpCode("");
+            setResendCooldown(30);
+            toast.success("Password reset link & code sent! Check your email.");
+          }
         } else {
-          setOtpStep({ kind: "recovery", email });
+          const res = await sendRecoveryFn({
+            data: {
+              identifier: email,
+              redirectTo: window.location.origin + "/reset-password",
+            },
+          });
+          setOtpStep({ kind: "recovery", email, displayTarget: res.maskedEmail });
           setOtpCode("");
           setResendCooldown(30);
-          toast.success("Password reset link & code sent! Check your email.");
+          toast.success(`Reset link & code sent to ${res.maskedEmail}!`);
         }
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -179,6 +200,19 @@ function AuthPage() {
     setLoading(true);
     try {
       if (otpStep.kind === "recovery") {
+        if (!otpStep.email.includes("@")) {
+          const session = await verifyRecoveryOtpFn({
+            data: { identifier: otpStep.email, token },
+          });
+          const { error: sessErr } = await supabase.auth.setSession(session);
+          if (sessErr) {
+            toast.error(sessErr.message);
+          } else {
+            setRecoveryVerified(true);
+            toast.success("Verified! Now set your new password.");
+          }
+          return;
+        }
         // Try recovery OTP first; if user requested fallback email OTP, try email OTP too
         let res = await supabase.auth.verifyOtp({
           email: otpStep.email,
@@ -223,6 +257,8 @@ function AuthPage() {
           switchMode("login");
         }
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Invalid or expired OTP.");
     } finally {
       setLoading(false);
     }
@@ -233,13 +269,24 @@ function AuthPage() {
     setLoading(true);
     try {
       if (otpStep.kind === "recovery") {
-        const { error } = await supabase.auth.resetPasswordForEmail(otpStep.email, {
-          redirectTo: window.location.origin + "/reset-password",
-        });
-        if (error) toast.error(error.message);
-        else {
+        if (!otpStep.email.includes("@")) {
+          const res = await sendRecoveryFn({
+            data: {
+              identifier: otpStep.email,
+              redirectTo: window.location.origin + "/reset-password",
+            },
+          });
           setResendCooldown(30);
-          toast.success("Reset email resent!");
+          toast.success(`Reset email resent to ${res.maskedEmail}!`);
+        } else {
+          const { error } = await supabase.auth.resetPasswordForEmail(otpStep.email, {
+            redirectTo: window.location.origin + "/reset-password",
+          });
+          if (error) toast.error(error.message);
+          else {
+            setResendCooldown(30);
+            toast.success("Reset email resent!");
+          }
         }
       } else if (otpStep.kind === "signup") {
         const { error } = await supabase.auth.resend({
@@ -266,6 +313,8 @@ function AuthPage() {
           toast.success("Login OTP resent!");
         }
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Could not resend email.");
     } finally {
       setLoading(false);
     }
@@ -275,15 +324,25 @@ function AuthPage() {
     if (!otpStep || resendCooldown > 0) return;
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: otpStep.email,
-        options: { shouldCreateUser: false },
-      });
-      if (error) toast.error(error.message);
-      else {
+      if (!otpStep.email.includes("@")) {
+        const res = await sendRecoveryFn({
+          data: { identifier: otpStep.email, sendOtpOnly: true },
+        });
         setResendCooldown(30);
-        toast.success("OTP code sent to your email! Enter it below.");
+        toast.success(`OTP code sent to ${res.maskedEmail}! Enter it below.`);
+      } else {
+        const { error } = await supabase.auth.signInWithOtp({
+          email: otpStep.email,
+          options: { shouldCreateUser: false },
+        });
+        if (error) toast.error(error.message);
+        else {
+          setResendCooldown(30);
+          toast.success("OTP code sent to your email! Enter it below.");
+        }
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Could not send OTP code.");
     } finally {
       setLoading(false);
     }
@@ -347,12 +406,12 @@ function AuthPage() {
             {recoveryVerified
               ? "Enter your new password below."
               : otpStep
-                ? `We sent an email to ${otpStep.email}`
+                ? `We sent an email to ${otpStep.displayTarget || otpStep.email}`
                 : mode === "login"
                   ? "Access your dashboard, classes and notes."
                   : mode === "signup"
                     ? "Join our community and start preparing."
-                    : "Enter your registered email to reset your password."}
+                    : "Enter your registered email or 10-digit mobile number to reset your password."}
           </p>
         </div>
 
@@ -546,7 +605,13 @@ function AuthPage() {
             )}
             <div className="relative">
               <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input type="email" name="email" placeholder="Email address" className="pl-9 glass" required />
+              <Input
+                type={mode === "forgot" ? "text" : "email"}
+                name="email"
+                placeholder={mode === "forgot" ? "Registered Email or 10-digit Mobile" : "Email address"}
+                className="pl-9 glass"
+                required
+              />
             </div>
 
             {(mode === "signup" || (mode === "login" && loginMethod === "password")) && (

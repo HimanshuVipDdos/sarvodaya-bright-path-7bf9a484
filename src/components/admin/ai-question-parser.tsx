@@ -75,16 +75,12 @@ interface AiQuestionParserProps {
   trigger?: React.ReactNode;
 }
 
-<<<<<<< HEAD
-export function AiQuestionParser({ testId, testTitle, defaultTestMarks = 1, onSuccess }: AiQuestionParserProps) {
-  const [open, setOpen] = useState(false);
-  const [inputMode, setInputMode] = useState<InputMode>("paste");
-=======
 export function AiQuestionParser({
   testId,
   testTitle,
+  defaultTestMarks = 1,
   onSuccess,
-  initialMode = "upload",
+  initialMode = "paste",
   open: externalOpen,
   onOpenChange: setExternalOpen,
   trigger,
@@ -94,13 +90,11 @@ export function AiQuestionParser({
   const setOpen = setExternalOpen !== undefined ? setExternalOpen : setInternalOpen;
   const [inputMode, setInputMode] = useState<InputMode>(initialMode);
 
-  // Sync initialMode when dialog opens or initialMode prop changes
   const prevOpenRef = useRef(open);
   if (!prevOpenRef.current && open && initialMode) {
     setInputMode(initialMode);
   }
   prevOpenRef.current = open;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
   const [parserMode, setParserMode] = useState<ParserMode>("auto");
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStep, setProcessingStep] = useState("");
@@ -352,7 +346,6 @@ export function AiQuestionParser({
       const opts = { defaultTopic: defaultTopic || null, defaultMarks };
 
       if (parserMode === "delimited") {
-<<<<<<< HEAD
         questions = parseFromDelimited(bulkText, "|", opts);
       } else if (parserMode === "labeled") {
         questions = parseFromLabeledFormat(bulkText, opts);
@@ -371,17 +364,6 @@ export function AiQuestionParser({
         if (questions.length === 0) {
           questions = parseFromDelimited(bulkText, "|", opts);
         }
-=======
-        questions = parseFromDelimited(bulkText, "|", {
-          defaultTopic: defaultTopic || undefined,
-          defaultMarks,
-        });
-      } else if (parserMode === "labeled") {
-        questions = parseFromLabeledFormat(bulkText, {
-          defaultTopic: defaultTopic || undefined,
-          defaultMarks,
-        });
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
       }
 
       if (questions.length === 0) {
@@ -524,42 +506,24 @@ export function AiQuestionParser({
   return (
     <>
       {/* Trigger Button */}
-<<<<<<< HEAD
-      <Button onClick={() => setOpen(true)} className="gap-2 bg-primary/10 text-primary hover:bg-primary/20 border-primary/20" variant="outline">
-        <Sparkles className="h-4 w-4" /> Bulk Upload / AI
-      </Button>
-=======
       {trigger !== undefined ? (
         trigger
       ) : (
-        <Button
-          onClick={() => setOpen(true)}
-          className="gap-2 bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-700 hover:to-purple-800 text-white font-bold shadow-sm hover:shadow-md rounded-xl transition-all h-9 text-xs sm:text-sm"
-        >
-          <Sparkles className="h-4 w-4 shrink-0" />
-          <span>⚡ Quick Bulk Upload (Word / PDF / Excel)</span>
+        <Button onClick={() => setOpen(true)} className="gap-2 bg-primary/10 text-primary hover:bg-primary/20 border-primary/20" variant="outline">
+          <Sparkles className="h-4 w-4" /> Bulk Upload / AI
         </Button>
       )}
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
       {/* Main Dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-<<<<<<< HEAD
               <Sparkles className="h-5 w-5 text-primary" />
               Easy Bulk Question Uploader
             </DialogTitle>
             <p className="text-sm text-muted-foreground">
               Paste MCQs directly (instant, no API needed), import CSV/JSON, or extract from PDF/Photo with AI.
-=======
-              <Sparkles className="h-5 w-5 text-indigo-600" />
-              Quick Bulk Question Upload & AI Parser
-            </DialogTitle>
-            <p className="text-sm text-muted-foreground">
-              Paste questions directly from Word/WhatsApp, upload PDF/Photos, or import Excel/CSV files with step-by-step solutions.
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
             </p>
           </DialogHeader>
 

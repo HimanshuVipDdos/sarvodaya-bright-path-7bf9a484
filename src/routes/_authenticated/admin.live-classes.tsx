@@ -1,11 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-<<<<<<< HEAD
-import { BookOpen, CalendarDays, Clock3, FolderOpen, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, XCircle } from "lucide-react";
-=======
-import { BookOpen, CalendarDays, Clock3, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, XCircle, Sparkles, Zap, Check } from "lucide-react";
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+import { BookOpen, CalendarDays, Clock3, FolderOpen, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, XCircle, Sparkles, Zap, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
@@ -20,7 +16,6 @@ import { VideoUrlField } from "@/components/admin/resource-manager";
 import { normalizeVideoUrl } from "@/components/video-player";
 import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.functions";
 import { cn, getStorageUrl } from "@/lib/utils";
-import { VideoLinkInputWithPreview } from "@/components/admin/video-link-preview";
 import { LectureLiveSwitcher } from "@/components/admin/lecture-live-switcher";
 
 type LiveClass = {
@@ -37,15 +32,6 @@ type Form = Omit<LiveClass, "id" | "scheduled_at" | "end_at" | "duration_minutes
   subject: string; chapter: string; lecture_number: string; faculty: string;
 };
 
-<<<<<<< HEAD
-const emptyForm = (batchId: string | null = null): Form => ({
-  title: "", batch_id: batchId, description: "", date: new Date().toISOString().slice(0, 10),
-  startTime: "16:00", endTime: "17:00",
-  is_live: false, auto_start: true, auto_end: true,
-  thumbnail_url: "", youtube_url: "", zoom_url: "", meet_url: "",
-  subject: "", chapter: "", lecture_number: "", faculty: "",
-});
-=======
 function getNowLocalParts() {
   const now = new Date();
   const start = toLocalParts(now.toISOString());
@@ -54,17 +40,28 @@ function getNowLocalParts() {
   return { date: start.date, startTime: start.time, endTime: end.time };
 }
 
-const emptyForm = (): Form => {
+function addMinutesToTime(timeStr: string, minutes: number) {
+  if (!timeStr || !timeStr.includes(":")) return "00:00";
+  const [hStr, mStr] = timeStr.split(":");
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (isNaN(h) || isNaN(m)) return "00:00";
+  const total = (h * 60 + m + minutes) % (24 * 60);
+  const newH = Math.floor(total / 60);
+  const newM = total % 60;
+  return `${String(newH).padStart(2, "0")}:${String(newM).padStart(2, "0")}`;
+}
+
+const emptyForm = (batchId: string | null = null): Form => {
   const t = getNowLocalParts();
   return {
-    title: "", batch_id: null, description: "", date: t.date,
+    title: "", batch_id: batchId, description: "", date: t.date,
     startTime: t.startTime, endTime: t.endTime,
     is_live: false, auto_start: true, auto_end: true,
     thumbnail_url: "", youtube_url: "", zoom_url: "", meet_url: "",
     subject: "", chapter: "", lecture_number: "", faculty: "",
   };
 };
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
 async function saveLiveClassRecord(payload: Record<string, unknown>, id?: string | null) {
   try {
@@ -218,10 +215,8 @@ function LiveClassesAdmin() {
 
   const endNow = useMutation({
     mutationFn: async (id: string) => {
-<<<<<<< HEAD
       const { error } = await supabase.rpc("end_live_class_now", { p_class_id: id });
       if (error) {
-        // Fallback if RPC missing or schema drift: mark live class ended & archive via adminSaveResource
         const target = classes.find((c) => c.id === id);
         if (target && !target.recorded_lecture_id) {
           await adminSaveResource({
@@ -245,10 +240,6 @@ function LiveClassesAdmin() {
         }
         await saveLiveClassRecord({ is_live: false, status: "ended" }, id);
       }
-=======
-      const { error } = await (supabase as any).rpc("end_live_class_now", { p_class_id: id });
-      if (error) throw error;
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "live_classes"] });
@@ -326,15 +317,10 @@ function LiveClassesAdmin() {
               </SelectContent>
             </Select>
           )}
-          <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> Schedule class</Button>
-        </div>
-<<<<<<< HEAD
-=======
-        <div className="flex items-center gap-2">
           <Button
             onClick={() => {
               setEditing(null);
-              const f = emptyForm();
+              const f = emptyForm(selectedBatchFilter !== "ALL" ? selectedBatchFilter : null);
               f.is_live = true;
               setForm(f);
               setOpen(true);
@@ -342,11 +328,10 @@ function LiveClassesAdmin() {
             variant="outline"
             className="gap-2 border-red-500/40 text-red-600 hover:bg-red-500/10 dark:text-red-400"
           >
-            <Radio className="h-4 w-4 animate-pulse text-red-500" /> 🔴 Start Live Now
+            <Radio className="h-4 w-4 animate-pulse text-red-500" /> Go Live Now
           </Button>
           <Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" /> Schedule class</Button>
         </div>
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
       </div>
 
       <div className="glass-strong overflow-x-auto rounded-3xl p-4 sm:p-6">
@@ -478,11 +463,7 @@ function LiveClassesAdmin() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-<<<<<<< HEAD
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-=======
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
           <DialogHeader>
             <DialogTitle>
               {editing
@@ -497,20 +478,12 @@ function LiveClassesAdmin() {
                 : "Indian Standard Time (IST). क्लास खत्म होने पर रिकॉर्डेड सेक्शन में सेव हो जाएगी।"}
             </DialogDescription>
           </DialogHeader>
-<<<<<<< HEAD
           <ClassForm form={form} setForm={setForm} batches={batches} isEditing={Boolean(editing)} />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending || (!editing && !form.batch_id)} className="gap-2">
-              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {editing ? "Save changes" : "Schedule class"}
-=======
-          <ClassForm form={form} setForm={setForm} batches={batches} />
           <DialogFooter className="gap-2 sm:gap-0 pt-4 border-t border-border/50 mt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button
               onClick={() => save.mutate()}
-              disabled={save.isPending}
+              disabled={save.isPending || (!editing && !form.batch_id)}
               className={cn(
                 "gap-2",
                 form.is_live && !editing ? "bg-red-600 hover:bg-red-700 text-white shadow-md shadow-red-500/20" : ""
@@ -518,7 +491,6 @@ function LiveClassesAdmin() {
             >
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : form.is_live && !editing ? <Radio className="h-4 w-4 animate-pulse" /> : <Save className="h-4 w-4" />}
               {editing ? "Save changes" : form.is_live ? "Go Live Now (अभी लाइव शुरू करें)" : "Schedule Class (शेड्यूल करें)"}
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -527,23 +499,17 @@ function LiveClassesAdmin() {
   );
 }
 
-<<<<<<< HEAD
-function ClassForm({ form, setForm, batches, isEditing = false }: { form: Form; setForm: (value: Form) => void; batches: Batch[]; isEditing?: boolean }) {
-=======
-function addMinutesToTime(timeStr: string, minutes: number) {
-  if (!timeStr || !timeStr.includes(":")) return "00:00";
-  const [hStr, mStr] = timeStr.split(":");
-  const h = parseInt(hStr, 10);
-  const m = parseInt(mStr, 10);
-  if (isNaN(h) || isNaN(m)) return "00:00";
-  const total = (h * 60 + m + minutes) % (24 * 60);
-  const newH = Math.floor(total / 60);
-  const newM = total % 60;
-  return `${String(newH).padStart(2, "0")}:${String(newM).padStart(2, "0")}`;
-}
-
-function ClassForm({ form, setForm, batches }: { form: Form; setForm: React.Dispatch<React.SetStateAction<Form>>; batches: Batch[] }) {
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
+function ClassForm({
+  form,
+  setForm,
+  batches,
+  isEditing = false,
+}: {
+  form: Form;
+  setForm: React.Dispatch<React.SetStateAction<Form>>;
+  batches: Batch[];
+  isEditing?: boolean;
+}) {
   const duration = useMemo(() => {
     const start = new Date(makeIndiaIso(form.date, form.startTime));
     const end = new Date(makeIndiaIso(form.date, form.endTime));
@@ -736,40 +702,12 @@ function ClassForm({ form, setForm, batches }: { form: Form; setForm: React.Disp
   }
 
   return (
-<<<<<<< HEAD
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="sm:col-span-2">
-        <Label>Batch *</Label>
-        <Select value={form.batch_id ?? ""} onValueChange={(v) => set("batch_id", v)}>
-          <SelectTrigger><SelectValue placeholder="Select target batch *" /></SelectTrigger>
-          <SelectContent>
-            {batches.map((b) => <SelectItem key={b.id} value={b.id}>{b.title}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="sm:col-span-2">
-        <Label>Class title *</Label>
-        <Input value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Maths – Algebra" />
-      </div>
-
-      <div className="sm:col-span-2">
-        <Label className="flex items-center gap-1.5">
-          <User className="h-3.5 w-3.5 text-indigo-600" /> Faculty / Teacher Name
-        </Label>
-        <Input
-          list="recommended-faculty-list"
-          value={form.faculty}
-          onChange={(e) => set("faculty", e.target.value)}
-          placeholder="Select or type teacher name (e.g. Anurag Sir)"
-=======
     <div className="space-y-4">
-      {/* STEP 1: Video Link & Live Preview */}
-      <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-b from-primary/5 via-background to-background p-4 shadow-sm">
-        <div className="mb-2 flex items-center justify-between">
+      <div className="rounded-2xl border-2 border-primary/20 bg-gradient-to-b from-primary/5 via-background to-background p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
             <Radio className="h-3.5 w-3.5 animate-pulse text-red-500" />
-            Step 1: YouTube Live / Video Link
+            Live / Video Link & Batch
           </span>
           {form.youtube_url && (
             <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
@@ -777,25 +715,26 @@ function ClassForm({ form, setForm, batches }: { form: Form; setForm: React.Disp
             </span>
           )}
         </div>
-        <VideoLinkInputWithPreview
-          value={form.youtube_url ?? ""}
-          onChange={(url, autoThumb, suggestedTitle) => {
-            setForm((prev) => {
-              const next = { ...prev, youtube_url: url };
-              if (autoThumb && (!prev.thumbnail_url || prev.thumbnail_url.includes("img.youtube.com"))) {
-                next.thumbnail_url = autoThumb;
-              }
-              if (suggestedTitle && (!prev.title || !prev.title.trim())) {
-                next.title = suggestedTitle;
-              }
-              return next;
-            });
-          }}
-          label="YouTube / SpoilShield Video Link (यूट्यूब या SpoilShield लिंक)"
-          helper="YouTube (Live/Watch) ya SpoilShield (spoilshield.com/v/...) लिंक यहाँ पेस्ट करें। Zero-distraction player और थंबनेल अपने आप लग जाएगा!"
-          placeholder="https://youtu.be/... ya https://spoilshield.com/v/..."
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
-        />
+        <div>
+          <Label className="text-xs font-semibold">Target Batch *</Label>
+          <Select value={form.batch_id ?? ""} onValueChange={(v) => set("batch_id", v)}>
+            <SelectTrigger className="mt-1 bg-background"><SelectValue placeholder="Select target batch *" /></SelectTrigger>
+            <SelectContent>
+              {batches.map((b) => <SelectItem key={b.id} value={b.id}>{b.title}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label className="text-xs font-semibold">YouTube Live / Embed / Video URL</Label>
+          <div className="mt-1">
+            <VideoUrlField
+              value={form.youtube_url ?? ""}
+              isLive={true}
+              placeholder="Paste YouTube Live URL, <iframe> embed code, or recording URL"
+              onChange={(url) => set("youtube_url", url)}
+            />
+          </div>
+        </div>
       </div>
 
       {/* STEP 2: When to Go Live */}
@@ -1134,41 +1073,6 @@ function ClassForm({ form, setForm, batches }: { form: Form; setForm: React.Disp
           <Switch checked={form.auto_end} onCheckedChange={(v) => set("auto_end", v)} />
         </div>
 
-<<<<<<< HEAD
-      <div>
-        <Label className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" /> Class date</Label>
-        <Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />
-      </div>
-      <div>
-        <Label className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> Start time</Label>
-        {timeInput("startTime")}
-      </div>
-      <div>
-        <Label className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" /> Fixed end time</Label>
-        {timeInput("endTime")}
-        <p className="mt-1 text-[11px] text-muted-foreground">Duration: {duration}</p>
-      </div>
-      <div className="flex items-center justify-between rounded-xl border p-3">
-        <div><Label>Start automatically</Label><p className="text-[11px] text-muted-foreground">Go live at the start time</p></div>
-        <Switch checked={form.auto_start} onCheckedChange={(v) => set("auto_start", v)} />
-      </div>
-      <div className="flex items-center justify-between rounded-xl border p-3">
-        <div><Label>Archive automatically</Label><p className="text-[11px] text-muted-foreground">Move to recorded after end time</p></div>
-        <Switch checked={form.auto_end} onCheckedChange={(v) => set("auto_end", v)} />
-      </div>
-      <div className="sm:col-span-2">
-        <Label>Live video URL / YouTube Embed</Label>
-        <VideoUrlField
-          value={form.youtube_url ?? ""}
-          isLive={true}
-          placeholder="Paste YouTube Live URL, <iframe> embed code, or recording URL"
-          onChange={(url) => set("youtube_url", url)}
-        />
-      </div>
-      <div className="sm:col-span-2">
-        <Label>Description</Label>
-        <Textarea value={form.description ?? ""} onChange={(e) => set("description", e.target.value)} rows={3} />
-=======
         <div className="sm:col-span-2">
           <Label className="text-xs font-semibold">Description (Optional)</Label>
           <Textarea
@@ -1179,7 +1083,6 @@ function ClassForm({ form, setForm, batches }: { form: Form; setForm: React.Disp
             className="mt-1"
           />
         </div>
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
       </div>
     </div>
   );

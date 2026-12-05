@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import { Loader2, Lock, CheckCircle2, AlertTriangle, Mail, KeyRound, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { sendPasswordRecovery, verifyPasswordRecoveryOtp } from "@/lib/auth-recovery.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Section } from "@/components/section";
@@ -23,8 +25,12 @@ function ResetPasswordPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Fallback Email + OTP reset when link was opened on another browser/device (PKCE mismatch) or expired
+  const sendRecoveryFn = useServerFn(sendPasswordRecovery);
+  const verifyRecoveryOtpFn = useServerFn(verifyPasswordRecoveryOtp);
+
+  // Fallback Email/Phone + OTP reset when link was opened on another browser/device (PKCE mismatch) or expired
   const [otpEmail, setOtpEmail] = useState("");
+  const [otpDisplayTarget, setOtpDisplayTarget] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
 
@@ -164,18 +170,34 @@ function ResetPasswordPage() {
 
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
-    if (!otpEmail.trim()) return;
+    const raw = otpEmail.trim();
+    if (!raw) return;
     setLoading(true);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: otpEmail.trim(),
-      options: { shouldCreateUser: false },
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-    } else {
-      setOtpSent(true);
-      toast.success("OTP sent! Enter the code from your email.");
+    try {
+      if (raw.includes("@")) {
+        const { error } = await supabase.auth.signInWithOtp({
+          email: raw,
+          options: { shouldCreateUser: false },
+        });
+        if (error) {
+          toast.error(error.message);
+        } else {
+          setOtpDisplayTarget(raw);
+          setOtpSent(true);
+          toast.success("OTP sent! Enter the code from your email.");
+        }
+      } else {
+        const res = await sendRecoveryFn({
+          data: { identifier: raw, sendOtpOnly: true },
+        });
+        setOtpDisplayTarget(res.maskedEmail);
+        setOtpSent(true);
+        toast.success(`OTP sent to your registered email (${res.maskedEmail})!`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Could not send OTP. Check your email or mobile number.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -186,26 +208,47 @@ function ResetPasswordPage() {
       toast.error("Enter the 6-digit OTP code from your email.");
       return;
     }
+    const raw = otpEmail.trim();
     setLoading(true);
-    let res = await supabase.auth.verifyOtp({
-      email: otpEmail.trim(),
-      token,
-      type: "email",
-    });
-    if (res.error) {
-      res = await supabase.auth.verifyOtp({
-        email: otpEmail.trim(),
+    try {
+      if (!raw.includes("@")) {
+        const session = await verifyRecoveryOtpFn({
+          data: { identifier: raw, token },
+        });
+        const { error: sessErr } = await supabase.auth.setSession(session);
+        if (sessErr) {
+          toast.error(sessErr.message);
+        } else {
+          setErrorMsg(null);
+          setReady(true);
+          toast.success("Verified! Choose your new password.");
+        }
+        return;
+      }
+
+      let res = await supabase.auth.verifyOtp({
+        email: raw,
         token,
-        type: "recovery",
+        type: "email",
       });
-    }
-    setLoading(false);
-    if (res.error) {
-      toast.error(res.error.message || "Invalid or expired OTP.");
-    } else {
-      setErrorMsg(null);
-      setReady(true);
-      toast.success("Verified! Choose your new password.");
+      if (res.error) {
+        res = await supabase.auth.verifyOtp({
+          email: raw,
+          token,
+          type: "recovery",
+        });
+      }
+      if (res.error) {
+        toast.error(res.error.message || "Invalid or expired OTP.");
+      } else {
+        setErrorMsg(null);
+        setReady(true);
+        toast.success("Verified! Choose your new password.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Invalid or expired OTP.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -285,22 +328,22 @@ function ResetPasswordPage() {
                 <div className="relative">
                   <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
-                    type="email"
+                    type="text"
                     value={otpEmail}
                     onChange={(e) => setOtpEmail(e.target.value)}
-                    placeholder="Enter your registered email"
+                    placeholder="Registered Email or 10-digit Mobile"
                     className="pl-9 glass"
                     required
                   />
                 </div>
                 <Button type="submit" disabled={loading} className="w-full rounded-xl">
-                  {loading ? <Loader2 className="animate-spin h-4 w-4" /> : "Send Reset OTP to Email"}
+                  {loading ? <Loader2 className="animate-spin h-4 w-4" /> : "Send Reset OTP"}
                 </Button>
               </form>
             ) : (
               <form onSubmit={handleVerifyOtp} className="space-y-3">
                 <p className="text-xs text-muted-foreground text-center">
-                  Enter the OTP code sent to <strong className="text-foreground">{otpEmail}</strong>
+                  Enter the OTP code sent to <strong className="text-foreground">{otpDisplayTarget || otpEmail}</strong>
                 </p>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
