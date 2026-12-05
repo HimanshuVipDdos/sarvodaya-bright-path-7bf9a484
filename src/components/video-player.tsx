@@ -50,6 +50,7 @@ export function extractYouTubeId(url: string): string | null {
     target = iframeMatch[1].trim();
   }
 
+<<<<<<< HEAD
   // Comprehensive regex matching all standard YouTube formats:
   // youtu.be/ID, youtube.com/embed/ID, youtube-nocookie.com/embed/ID, /v/ID, /live/ID, /shorts/ID, /watch?v=ID, studio.youtube.com/video/ID
   const patterns = [
@@ -57,6 +58,17 @@ export function extractYouTubeId(url: string): string | null {
     /studio\.youtube\.com\/video\/([a-zA-Z0-9_-]{11})/i,
     /[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
     /youtube(?:-nocookie)?\.com\/.*[?&](?:v|vi)=([a-zA-Z0-9_-]{11})/i,
+=======
+  // Comprehensive regex matching all standard YouTube & SpoilShield formats:
+  // youtu.be/ID, youtube.com/embed/ID, /v/ID, /live/ID, /shorts/ID, /watch?v=ID (including m.youtube.com, etc.)
+  // spoilshield.com/v/ID, spoilshield.com/embed/ID, spoilshield.com/video/ID, spoilshield.com/watch?v=ID, etc.
+  const patterns = [
+    /(?:youtu\.be\/|(?:[a-zA-Z0-9_-]+\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|live\/|shorts\/))([a-zA-Z0-9_-]{11})/i,
+    /(?:[a-zA-Z0-9_-]+\.)?spoilshield\.com\/(?:v\/|embed\/|video\/|watch\?v=)?([a-zA-Z0-9_-]{11})/i,
+    /[?&]v=([a-zA-Z0-9_-]{11})/i,
+    /(?:[a-zA-Z0-9_-]+\.)?youtube(?:-nocookie)?\.com\/.*[?&]v=([a-zA-Z0-9_-]{11})/i,
+    /(?:[a-zA-Z0-9_-]+\.)?spoilshield\.com\/.*[?&]v=([a-zA-Z0-9_-]{11})/i,
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     /\/([a-zA-Z0-9_-]{11})(?:[?#&/]|$)/,
   ];
 
@@ -87,6 +99,7 @@ export function extractYouTubeId(url: string): string | null {
   return null;
 }
 
+<<<<<<< HEAD
 /**
  * Normalizes any pasted video input (raw YouTube URL, YouTube <iframe> embed snippet,
  * HTML-encoded iframe, YouTube Live/Shorts/Studio link, or Google Drive share link)
@@ -115,6 +128,61 @@ export function normalizeVideoUrl(raw: string): string {
   }
 
   return target;
+=======
+export function isSpoilShieldLink(url: string): boolean {
+  if (!url || typeof url !== "string") return false;
+  return /(?:[a-zA-Z0-9_-]+\.)?spoilshield\.com/i.test(url);
+}
+
+export function extractVideoTitleFromUrl(url: string): string | null {
+  if (!url || typeof url !== "string") return null;
+  try {
+    const target = url.trim();
+    const parsed = new URL(target.startsWith("http") ? target : `https://${target}`);
+    const title = parsed.searchParams.get("title");
+    if (title && title.trim()) {
+      return decodeURIComponent(title.trim());
+    }
+  } catch {
+    const m = url.match(/[?&]title=([^&#]+)/i);
+    if (m && m[1]) {
+      try {
+        return decodeURIComponent(m[1].replace(/\+/g, " ").trim());
+      } catch {
+        return m[1].trim();
+      }
+    }
+  }
+  return null;
+}
+
+export function extractStartTimeFromUrl(url: string): number {
+  if (!url || typeof url !== "string") return 0;
+  try {
+    const target = url.trim();
+    const parsed = new URL(target.startsWith("http") ? target : `https://${target}`);
+    const start = parsed.searchParams.get("start") || parsed.searchParams.get("t");
+    if (start) {
+      if (/^\d+$/.test(start)) {
+        return parseInt(start, 10);
+      }
+      const match = start.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i);
+      if (match) {
+        const h = parseInt(match[1] || "0", 10);
+        const m = parseInt(match[2] || "0", 10);
+        const s = parseInt(match[3] || "0", 10);
+        return h * 3600 + m * 60 + s;
+      }
+    }
+  } catch {
+    const m = url.match(/[?&](?:start|t)=([^&#]+)/i);
+    if (m && m[1]) {
+      const val = m[1];
+      if (/^\d+$/.test(val)) return parseInt(val, 10);
+    }
+  }
+  return 0;
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 }
 
 export function getEmbedableSource(url: string): {
@@ -122,6 +190,9 @@ export function getEmbedableSource(url: string): {
   embedUrl: string;
   rawUrl: string;
   videoId?: string;
+  startTime?: number;
+  extractedTitle?: string;
+  isSpoilShield?: boolean;
 } | null {
   if (!url || !url.trim()) return null;
   let target = decodeHtmlEntities(url.trim());
@@ -149,17 +220,26 @@ export function getEmbedableSource(url: string): {
     };
   }
 
-  // YouTube - always resolve videoId
+  // YouTube / SpoilShield - always resolve videoId
   const ytId = extractYouTubeId(target);
+  const startTime = extractStartTimeFromUrl(target);
+  const extractedTitle = extractVideoTitleFromUrl(target) || undefined;
+  const isSpoil = isSpoilShieldLink(target);
+
   if (ytId) {
+    const startParam = startTime > 0 ? `&start=${startTime}` : "";
     return {
       type: "youtube",
-      embedUrl: `https://www.youtube.com/embed/${ytId}?autoplay=1&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=1${startParam}`,
       rawUrl: `https://www.youtube.com/watch?v=${ytId}`,
       videoId: ytId,
+      startTime: startTime > 0 ? startTime : undefined,
+      extractedTitle,
+      isSpoilShield: isSpoil,
     };
   }
 
+<<<<<<< HEAD
   if (target.includes("youtube.com") || target.includes("youtube-nocookie.com") || target.includes("youtu.be")) {
     const fallbackId = extractYouTubeId(target);
     return {
@@ -172,6 +252,11 @@ export function getEmbedableSource(url: string): {
       rawUrl: target,
       videoId: fallbackId || undefined,
     };
+=======
+  // If input was a YouTube or SpoilShield link but could not resolve an 11-char video ID, do NOT generate an invalid embed URL (which causes YouTube 404 TV screen)
+  if (target.includes("youtube.com") || target.includes("youtu.be") || target.includes("spoilshield.com")) {
+    return null;
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
   }
 
   // Direct video file
@@ -608,11 +693,17 @@ function CustomYouTubePlayer({
   }, [sendCommand]);
 
   const initYTPlayer = useCallback(() => {
+<<<<<<< HEAD
+=======
+    if (!iframeRef.current || ytPlayerRef.current) return;
+    setReady(true);
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     try {
-      iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
+      iframeRef.current.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
     } catch {}
 
     const w = typeof window !== "undefined" ? (window as any) : null;
+<<<<<<< HEAD
     if (ytInitializedRef.current || !w || !w.YT || !w.YT.Player || !iframeRef.current) {
       return;
     }
@@ -633,6 +724,29 @@ function CustomYouTubePlayer({
             const state = e.target.getPlayerState?.();
             if (typeof state === "number") {
               const isP = state === 1;
+=======
+    if (w && w.YT && w.YT.Player && iframeRef.current) {
+      try {
+        ytPlayerRef.current = new w.YT.Player(iframeRef.current, {
+          events: {
+            onReady: (e: any) => {
+              setReady(true);
+              const d = e.target.getDuration?.();
+              if (d) setDuration(d);
+              const state = e.target.getPlayerState?.();
+              if (typeof state === "number") {
+                const isP = state === 1;
+                setPlaying(isP);
+                if (isP) setHasStarted(true);
+              }
+              updateAvailableLevels();
+            },
+            onPlaybackQualityChange: () => {
+              updateAvailableLevels();
+            },
+            onStateChange: (e: any) => {
+              const isP = e.data === 1;
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
               setPlaying(isP);
               if (isP) setHasStarted(true);
             }
@@ -676,6 +790,15 @@ function CustomYouTubePlayer({
       ytInitializedRef.current = false;
     }
   }, [updateAvailableLevels]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        ytPlayerRef.current?.destroy?.();
+        ytPlayerRef.current = null;
+      } catch {}
+    };
+  }, [videoId]);
 
   useEffect(() => {
     let unmounted = false;
@@ -1113,8 +1236,42 @@ function CustomYouTubePlayer({
   const displayTime = seeking ? seekPreview : currentTime;
   const remainingTime = Math.max(0, duration - displayTime);
 
+<<<<<<< HEAD
   const originParam = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
   const embedSrc = `https://www.youtube.com/embed/${videoId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`;
+=======
+  const cleanId = (videoId || "").trim();
+
+  const embedSrc = useMemo(() => {
+    if (!cleanId) return "";
+    const params = new URLSearchParams({
+      enablejsapi: "1",
+      controls: "0",
+      disablekb: "1",
+      modestbranding: "1",
+      rel: "0",
+      iv_load_policy: "3",
+      playsinline: "1",
+      fs: "1",
+    });
+    if (initialTime && initialTime > 0) {
+      params.set("start", Math.floor(initialTime).toString());
+    }
+    return `https://www.youtube-nocookie.com/embed/${cleanId}?${params.toString()}`;
+  }, [cleanId, initialTime]);
+
+  if (!cleanId || cleanId.length < 5) {
+    return (
+      <div className="relative flex h-full w-full flex-col items-center justify-center bg-zinc-950 p-6 text-center text-white select-none">
+        <AlertTriangle className="h-10 w-10 text-amber-400 mb-3" />
+        <h3 className="text-base font-bold text-white">Video Link Unavailable</h3>
+        <p className="mt-1 max-w-md text-xs text-white/70">
+          This lecture does not have a valid video link attached.
+        </p>
+      </div>
+    );
+  }
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
   if (embeddingDisabled) {
     return (
@@ -1174,13 +1331,13 @@ function CustomYouTubePlayer({
         src={embedSrc}
         title={title || "Video Lecture"}
         onLoad={handleIframeLoad}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
         data-idm-ignore="true"
         tabIndex={-1}
         className={cn(
-          "pointer-events-none absolute top-[-20px] left-0 w-full h-[calc(100%+54px)] border-0 select-none transition-opacity duration-300",
+          "pointer-events-none absolute inset-0 w-full h-full border-0 select-none transition-opacity duration-300",
           hasStarted ? "opacity-100" : "opacity-0"
         )}
       />
@@ -1193,8 +1350,7 @@ function CustomYouTubePlayer({
         <div
           className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-gradient-to-br from-zinc-950 via-zinc-900 to-black text-white p-6 cursor-pointer select-none touch-manipulation"
           onClick={togglePlay}
-          onTouchEnd={(e) => {
-            e.preventDefault();
+          onTouchEnd={() => {
             togglePlay();
           }}
         >
@@ -1223,7 +1379,6 @@ function CustomYouTubePlayer({
               }}
               onTouchEnd={(e) => {
                 e.stopPropagation();
-                e.preventDefault();
                 togglePlay();
               }}
               aria-label="Start Lecture"
@@ -1234,23 +1389,6 @@ function CustomYouTubePlayer({
 
             <p className="mt-4 text-xs text-white/70 font-medium">Click or tap to begin lecture</p>
           </div>
-        </div>
-      )}
-
-      {/* 2. PAUSE OVERLAY: 100% Zero YouTube 'More Videos' & Zero YouTube Pause UI (Zero blur, crisp overlay) */}
-      {hasStarted && !playing && !isEnded && (
-        <div
-          className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-black/40 cursor-pointer select-none transition-opacity duration-150 touch-manipulation"
-          onClick={togglePlay}
-          onTouchEnd={(e) => {
-            e.preventDefault();
-            togglePlay();
-          }}
-        >
-          <div className="flex h-16 w-16 sm:h-18 sm:w-18 items-center justify-center rounded-full bg-gradient-to-tr from-red-600 to-rose-500 text-white shadow-[0_0_35px_rgba(225,29,72,0.55)] ring-4 ring-white/30 hover:scale-110 transition-transform active:scale-95">
-            <Play className="h-8 w-8 fill-current translate-x-0.5" />
-          </div>
-          <span className="mt-3 text-xs font-semibold text-white/90 drop-shadow-md">Tap to resume</span>
         </div>
       )}
 
@@ -1322,8 +1460,13 @@ function CustomYouTubePlayer({
         </div>
       )}
 
-      {/* 4. PERMANENT TOP HEADER MASK (Zero Crop, Zero Blur) — permanently conceals top 44px where YouTube title would show */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-16 bg-gradient-to-b from-black/90 via-black/45 to-transparent transition-opacity duration-300" />
+      {/* 4. Top Header Mask: auto-fades during playback so 100% of lecture board is visible with zero blur and zero darkening */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-20 h-16 bg-gradient-to-b from-black/90 via-black/45 to-transparent transition-opacity duration-300",
+          controlsVisible || !playing ? "opacity-100" : "opacity-0"
+        )}
+      />
 
       {/* Top Bar Controls */}
       <div
@@ -1346,20 +1489,6 @@ function CustomYouTubePlayer({
         </div>
 
         <div className="shrink-0 flex items-center gap-2 pl-2">
-          {sourceBadge === "youtube" && onToggleSourceMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleSourceMode();
-              }}
-              title="Try Direct Stream (0% YouTube UI)"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/30 hover:bg-red-600/50 text-rose-300 border border-red-500/40 text-[10px] font-bold transition active:scale-95 shadow-xs"
-            >
-              <span>📺 YouTube Mode</span>
-              <span className="text-[9px] opacity-75 font-normal">Switch to ⚡ Direct</span>
-            </button>
-          )}
           <LiveClock />
           {onClose && (
             <button
@@ -1823,6 +1952,18 @@ function CustomHtml5Player({
   const lagSeconds = isLive && duration > 0 ? Math.max(0, duration - currentTime) : 0;
   const isAtLiveEdge = isLive ? lagSeconds <= 8 : true;
 
+  // HUD Action Feedback
+  const [hud, setHud] = useState<{ id: number; text: string; icon?: React.ReactNode } | null>(null);
+  const hudTimerRef = useRef<number | null>(null);
+
+  const showHud = useCallback((text: string, icon?: React.ReactNode) => {
+    if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
+    setHud({ id: Date.now(), text, icon });
+    hudTimerRef.current = window.setTimeout(() => {
+      setHud(null);
+    }, 1100);
+  }, []);
+
   const handleGoLive = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -1837,18 +1978,6 @@ function CustomHtml5Player({
     v.play().catch(() => {});
     showHud("Live Edge", <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" />);
   }, [duration, showHud]);
-
-  // HUD Action Feedback
-  const [hud, setHud] = useState<{ id: number; text: string; icon?: React.ReactNode } | null>(null);
-  const hudTimerRef = useRef<number | null>(null);
-
-  const showHud = useCallback((text: string, icon?: React.ReactNode) => {
-    if (hudTimerRef.current) window.clearTimeout(hudTimerRef.current);
-    setHud({ id: Date.now(), text, icon });
-    hudTimerRef.current = window.setTimeout(() => {
-      setHud(null);
-    }, 1100);
-  }, []);
 
   // Hover Tooltip on Seekbar
   const [hoverTooltip, setHoverTooltip] = useState<{ visible: boolean; x: number; time: number }>({
@@ -2427,20 +2556,6 @@ function CustomHtml5Player({
         </div>
 
         <div className="shrink-0 flex items-center gap-2 pl-2">
-          {sourceBadge === "direct" && onToggleSourceMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleSourceMode();
-              }}
-              title="Direct stream active (0% YouTube UI). Click to switch to YouTube player"
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 text-[10px] font-bold transition active:scale-95 shadow-xs"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>⚡ Direct Stream (0% UI)</span>
-            </button>
-          )}
           <LiveClock />
           {onClose && (
             <button
@@ -2771,10 +2886,25 @@ export function VideoPlayer({
 
   const embedInfo = getEmbedableSource(src);
 
+<<<<<<< HEAD
   // Default to clean YouTube player; automatically fall back to Direct Stream or Standard Embed when needed
   const [streamMode, setStreamMode] = useState<"direct" | "youtube" | "standard">("youtube");
   const [directTried, setDirectTried] = useState(false);
   const [fallbackTime, setFallbackTime] = useState<number>(0);
+=======
+  // Default to clean YouTube player for 100% reliability and 0-delay playback
+  const [streamMode, setStreamMode] = useState<"direct" | "youtube">("youtube");
+  const [fallbackTime, setFallbackTime] = useState<number>(() => embedInfo?.startTime || 0);
+
+  useEffect(() => {
+    if (embedInfo?.startTime && embedInfo.startTime > 0) {
+      setFallbackTime(embedInfo.startTime);
+    }
+  }, [src, embedInfo?.startTime]);
+
+  const displayTitle = title || embedInfo?.extractedTitle;
+  const displaySubtitle = subtitle || (embedInfo?.isSpoilShield ? "SpoilShield" : undefined);
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
   useEffect(() => {
     setStreamMode("youtube");
@@ -2811,6 +2941,7 @@ export function VideoPlayer({
       transition={{ duration: 0.35, ease: "easeOut" }}
       className={cn(
         "group relative flex flex-row bg-black overflow-hidden transition-all duration-300 w-full h-full rounded-2xl border border-zinc-800 shadow-xl",
+        !className?.includes("h-") && !className?.includes("aspect-") && "aspect-video",
         className
       )}
     >
@@ -2818,7 +2949,7 @@ export function VideoPlayer({
         {embedInfo.type === "drive" ? (
           <iframe
             src={embedInfo.embedUrl}
-            title={title || "Video Lecture"}
+            title={displayTitle || "Video Lecture"}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
@@ -2850,8 +2981,8 @@ export function VideoPlayer({
               src={directStreamUrl}
               streamType={isLive ? "hls" : "mp4"}
               poster={poster}
-              title={title}
-              subtitle={subtitle}
+              title={displayTitle}
+              subtitle={displaySubtitle}
               canShowChat={canShowChat}
               chatOpen={chatVisible}
               onChatToggle={handleChatToggle}
@@ -2873,8 +3004,8 @@ export function VideoPlayer({
             <CustomYouTubePlayer
               key={embedInfo.videoId}
               videoId={embedInfo.videoId}
-              title={title}
-              subtitle={subtitle}
+              title={displayTitle}
+              subtitle={displaySubtitle}
               canShowChat={canShowChat}
               chatOpen={chatVisible}
               onChatToggle={handleChatToggle}
@@ -2894,6 +3025,7 @@ export function VideoPlayer({
             />
           )
         ) : embedInfo.type === "youtube" ? (
+<<<<<<< HEAD
           <iframe
             key={embedInfo.embedUrl}
             src={embedInfo.embedUrl}
@@ -2902,14 +3034,30 @@ export function VideoPlayer({
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
             className="w-full h-full border-0"
+=======
+          <CustomYouTubePlayer
+            key={embedInfo.videoId || "yt-fallback"}
+            videoId={embedInfo.videoId || extractYouTubeId(src) || ""}
+            title={displayTitle}
+            subtitle={displaySubtitle}
+            canShowChat={canShowChat}
+            chatOpen={chatVisible}
+            onChatToggle={handleChatToggle}
+            isLive={isLive}
+            initialTime={fallbackTime}
+            onTimeProgress={(t) => setFallbackTime(t)}
+            fullscreenTargetRef={effectiveFullscreenRef}
+            hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
+            onClose={onClose}
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
           />
         ) : (
           <CustomHtml5Player
             key={embedInfo.embedUrl}
             src={embedInfo.embedUrl}
             poster={poster}
-            title={title}
-            subtitle={subtitle}
+            title={displayTitle}
+            subtitle={displaySubtitle}
             canShowChat={canShowChat}
             chatOpen={chatVisible}
             onChatToggle={handleChatToggle}

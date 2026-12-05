@@ -22,7 +22,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
 
     // Confirm the test is published & the user is eligible (re-checked here
     // even though RLS also checks this, since we use the admin client below).
-    const { data: test, error: testErr } = await context.supabase
+    const { data: test, error: testErr } = await (context.supabase as any)
       .from("cbt_tests")
       .select("id,title,description,duration_minutes,marks_per_question,is_published,access_mode,batch_id,question_limit")
       .eq("id", data.test_id)
@@ -31,7 +31,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     if (!test || !test.is_published) throw new Error("This test is not available.");
 
     // Resume an existing attempt if one is already in progress or submitted.
-    const { data: existing } = await supabaseAdmin
+    const { data: existing } = await (supabaseAdmin as any)
       .from("cbt_attempts")
       .select("id,status,question_ids")
       .eq("test_id", data.test_id)
@@ -57,7 +57,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     let questionIds = existing?.question_ids as string[] | null | undefined;
 
     if (!attemptId) {
-      const { data: created, error: insErr } = await supabaseAdmin
+      const { data: created, error: insErr } = await (supabaseAdmin as any)
         .from("cbt_attempts")
         .insert({ test_id: data.test_id, user_id: userId, status: "in_progress" })
         .select("id")
@@ -81,11 +81,11 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     if (test.question_limit && test.question_limit > 0 && questions.length > test.question_limit) {
       if (!questionIds || questionIds.length === 0) {
         const shuffled = [...questions].sort(() => Math.random() - 0.5);
-        questionIds = shuffled.slice(0, test.question_limit).map((q) => q.id);
-        await supabaseAdmin.from("cbt_attempts").update({ question_ids: questionIds }).eq("id", attemptId);
+        questionIds = shuffled.slice(0, test.question_limit).map((q: any) => q.id);
+        await (supabaseAdmin as any).from("cbt_attempts").update({ question_ids: questionIds }).eq("id", attemptId);
       }
       const idSet = new Set(questionIds);
-      questions = questions.filter((q) => idSet.has(q.id));
+      questions = questions.filter((q: any) => idSet.has(q.id));
     }
 
     return {
@@ -108,7 +108,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const userId = context.userId;
 
-    const { data: attempt, error: attErr } = await supabaseAdmin
+    const { data: attempt, error: attErr } = await (supabaseAdmin as any)
       .from("cbt_attempts")
       .select("id,test_id,user_id,status,question_ids")
       .eq("id", data.attempt_id)
@@ -117,7 +117,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
     if (!attempt || attempt.user_id !== userId) throw new Error("Attempt not found.");
     if (attempt.status === "submitted") throw new Error("This test was already submitted.");
 
-    const { data: test, error: testErr } = await supabaseAdmin
+    const { data: test, error: testErr } = await (supabaseAdmin as any)
       .from("cbt_tests")
       .select("negative_marking,negative_marks")
       .eq("id", attempt.test_id)
@@ -187,7 +187,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
       if (ansErr) throw new Error(ansErr.message);
     }
 
-    const { error: updErr } = await supabaseAdmin
+    const { error: updErr } = await (supabaseAdmin as any)
       .from("cbt_attempts")
       .update({
         status: "submitted",
@@ -216,7 +216,11 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
 
     const { data: attempt, error } = await supabaseAdmin
       .from("cbt_attempts")
+<<<<<<< HEAD
       .select("*, test:cbt_tests(id,title,marks_per_question,duration_minutes,negative_marking,negative_marks)")
+=======
+      .select("*, test:cbt_tests(id,title,marks_per_question,negative_marking,negative_marks,duration_minutes)")
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
       .eq("id", data.attempt_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -268,6 +272,7 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
         ? 100
         : Math.min(100, Math.max(0, Math.round(((totalParticipants - higherScores) / totalParticipants) * 1000) / 10));
 
+<<<<<<< HEAD
     const peerScores = peerAttempts.map((a) => Number(a.score ?? 0));
     const topperAttempt = peerAttempts[0] ?? null;
     const topperScore = peerScores.length > 0 ? Math.max(...peerScores) : myScore;
@@ -492,6 +497,87 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
     const scoreDeltaPercent = prevAttempt
       ? Math.round((percentage - prevAttempt.percentage) * 10) / 10
       : null;
+=======
+    // Fetch peer attempts for real peer benchmarking (Topper vs Average vs You)
+    const { data: peerAttempts } = await supabaseAdmin
+      .from("cbt_attempts")
+      .select("score, correct_count, wrong_count, unanswered_count, total_questions")
+      .eq("test_id", attempt.test_id)
+      .eq("status", "submitted")
+      .order("score", { ascending: false });
+
+    const peers = peerAttempts ?? [];
+    const topperAttempt = peers[0];
+    const topperScore = topperAttempt ? Number(topperAttempt.score) : Number(attempt.score);
+    const topperAttempted = topperAttempt
+      ? (topperAttempt.correct_count + topperAttempt.wrong_count)
+      : (attempt.correct_count + attempt.wrong_count);
+    const topperAccuracy = topperAttempted > 0 ? Math.round((topperAttempt.correct_count / topperAttempted) * 100) : 0;
+    const topperCorrect = topperAttempt ? topperAttempt.correct_count : attempt.correct_count;
+
+    const cohortCount = peers.length || 1;
+    let sumScores = 0;
+    let sumCorrect = 0;
+    let sumAttempted = 0;
+    for (const p of peers) {
+      sumScores += Number(p.score || 0);
+      sumCorrect += Number(p.correct_count || 0);
+      sumAttempted += Number((p.correct_count || 0) + (p.wrong_count || 0));
+    }
+    const averageScore = Math.round((sumScores / cohortCount) * 10) / 10;
+    const averageCorrect = Math.round((sumCorrect / cohortCount) * 10) / 10;
+    const averageAttempted = Math.round((sumAttempted / cohortCount) * 10) / 10;
+    const averageAccuracy = sumAttempted > 0 ? Math.round((sumCorrect / sumAttempted) * 100) : 0;
+
+    // Cutoff estimation (standard 45% qualifying threshold for general mock)
+    const maxScore = Number(attempt.max_score || 100);
+    const cutoffScore = Math.round(maxScore * 0.45 * 10) / 10;
+
+    // Mistake review: wrongly-answered + unanswered questions with correct answers revealed
+    const { data: answers } = await supabaseAdmin
+      .from("cbt_answers")
+      .select("selected_option,is_correct,question:cbt_questions(id,question_text,option_a,option_b,option_c,option_d,correct_option,topic,marks,sort_order)")
+      .eq("attempt_id", attempt.id);
+
+    // Sort by question sort_order so Q1, Q2, Q3 maintain test order
+    const sortedAnswers = [...(answers ?? [])].sort((a, b) => {
+      const soA = (a.question as any)?.sort_order ?? 0;
+      const soB = (b.question as any)?.sort_order ?? 0;
+      return soA - soB;
+    });
+
+    const mistakes = sortedAnswers
+      .filter((a) => !a.is_correct)
+      .map((a) => ({
+        id: (a.question as any)?.id,
+        sort_order: (a.question as any)?.sort_order,
+        question_text: (a.question as any)?.question_text,
+        option_a: (a.question as any)?.option_a,
+        option_b: (a.question as any)?.option_b,
+        option_c: (a.question as any)?.option_c,
+        option_d: (a.question as any)?.option_d,
+        correct_option: (a.question as any)?.correct_option,
+        selected_option: a.selected_option,
+        marks: Number((a.question as any)?.marks ?? 1),
+        topic: (a.question as any)?.topic || "General",
+      }));
+
+    // Full review: every question the student saw, correct or not
+    const allAnswers = sortedAnswers.map((a, idx) => ({
+      id: (a.question as any)?.id,
+      sort_order: (a.question as any)?.sort_order ?? idx + 1,
+      question_text: (a.question as any)?.question_text,
+      option_a: (a.question as any)?.option_a,
+      option_b: (a.question as any)?.option_b,
+      option_c: (a.question as any)?.option_c,
+      option_d: (a.question as any)?.option_d,
+      correct_option: (a.question as any)?.correct_option,
+      selected_option: a.selected_option,
+      is_correct: a.is_correct,
+      marks: Number((a.question as any)?.marks ?? 1),
+      topic: (a.question as any)?.topic || "General",
+    }));
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 
     return {
       attempt,
@@ -500,6 +586,7 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
       total_participants: totalParticipants,
       mistakes,
       all_answers: allAnswers,
+<<<<<<< HEAD
       analytics: {
         percentage,
         accuracy_percent: accuracyPercent,
@@ -529,6 +616,18 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
         total_correct: totalCorrectLifetime,
         score_delta_percent: scoreDeltaPercent,
         history,
+=======
+      peer_benchmark: {
+        topper_score: topperScore,
+        topper_accuracy: topperAccuracy,
+        topper_correct: topperCorrect,
+        topper_attempted: topperAttempted,
+        average_score: averageScore,
+        average_accuracy: averageAccuracy,
+        average_correct: averageCorrect,
+        average_attempted: averageAttempted,
+        cutoff_score: cutoffScore,
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
       },
     };
   });

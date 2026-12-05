@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+<<<<<<< HEAD
 import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check, Video, Play, CheckCircle2, AlertTriangle } from "lucide-react";
+=======
+import { Plus, Pencil, Trash2, Search, Loader2, Save, X, FolderPlus, FolderOpen, FileText, Sparkles, Eye, Check, Clipboard } from "lucide-react";
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import Cropper, { type Area } from "react-easy-crop";
@@ -27,6 +31,7 @@ import { VideoPlayer, extractYouTubeId, getEmbedableSource, normalizeVideoUrl } 
 import { cn, getStorageUrl } from "@/lib/utils";
 import { normalizePdfUrl, isGoogleDriveLink, toEmbeddableDocumentUrl } from "@/lib/document-utils";
 import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.functions";
+import { VideoLinkInputWithPreview } from "@/components/admin/video-link-preview";
 
 export type Field = {
   name: string;
@@ -60,7 +65,11 @@ type Props<T extends Record<string, unknown>> = {
   searchKeys?: string[];
   presetFilter?: { column: string; value: unknown };
   rowKey?: string;
+<<<<<<< HEAD
   requireBatchFirst?: boolean;
+=======
+  headerBanner?: ReactNode;
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 };
 
 type FormState = Record<string, unknown>;
@@ -76,7 +85,11 @@ function coerceArrayField(value: unknown): string[] {
 export function ResourceManager<T extends Record<string, unknown>>({
   table, title, eyebrow, description, columns, fields, defaults = {},
   orderBy = { column: "created_at", ascending: false }, searchKeys = ["title"],
+<<<<<<< HEAD
   presetFilter, rowKey = "id", requireBatchFirst = false,
+=======
+  presetFilter, rowKey = "id", headerBanner,
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 }: Props<T>) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -112,6 +125,7 @@ export function ResourceManager<T extends Record<string, unknown>>({
   });
 
   const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>("ALL");
+  const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string>("ALL");
 
   const { data: batchOptions = [] } = useQuery({
     queryKey: ["admin", "batch-options"],
@@ -131,17 +145,33 @@ export function ResourceManager<T extends Record<string, unknown>>({
     [fields]
   );
 
+  const availableSubjects = useMemo(() => {
+    const set = new Set<string>();
+    rows.forEach((r) => {
+      const s = (r as Record<string, unknown>).subject;
+      if (s && typeof s === "string" && s.trim()) {
+        if (selectedBatchFilter === "ALL" || (r as Record<string, unknown>).batch_id === selectedBatchFilter) {
+          set.add(s.trim());
+        }
+      }
+    });
+    return Array.from(set).sort();
+  }, [rows, selectedBatchFilter]);
+
   const filtered = useMemo(() => {
     let list = rows;
     if (selectedBatchFilter !== "ALL") {
       list = list.filter((r) => (r as Record<string, unknown>).batch_id === selectedBatchFilter);
+    }
+    if (selectedSubjectFilter !== "ALL") {
+      list = list.filter((r) => (r as Record<string, unknown>).subject === selectedSubjectFilter);
     }
     const term = search.trim().toLowerCase();
     if (!term) return list;
     return list.filter((r) =>
       searchKeys.some((k) => String((r as Record<string, unknown>)[k] ?? "").toLowerCase().includes(term))
     );
-  }, [rows, search, searchKeys, selectedBatchFilter]);
+  }, [rows, search, searchKeys, selectedBatchFilter, selectedSubjectFilter]);
 
   function openCreate() {
     setEditing(null);
@@ -297,6 +327,7 @@ export function ResourceManager<T extends Record<string, unknown>>({
 
   return (
     <Section>
+      {headerBanner}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           {eyebrow && (
@@ -329,7 +360,13 @@ export function ResourceManager<T extends Record<string, unknown>>({
           {hasBatchField && batchOptions.length > 0 && (
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground hidden sm:inline font-medium">Batch:</span>
-              <Select value={selectedBatchFilter} onValueChange={setSelectedBatchFilter}>
+              <Select
+                value={selectedBatchFilter}
+                onValueChange={(val) => {
+                  setSelectedBatchFilter(val);
+                  setSelectedSubjectFilter("ALL");
+                }}
+              >
                 <SelectTrigger className="w-[180px] sm:w-[220px] rounded-xl text-xs font-semibold">
                   <SelectValue placeholder="All Batches" />
                 </SelectTrigger>
@@ -346,6 +383,47 @@ export function ResourceManager<T extends Record<string, unknown>>({
           )}
           <div className="text-xs text-muted-foreground">{filtered.length} item{filtered.length === 1 ? "" : "s"}</div>
         </div>
+
+        {availableSubjects.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/40">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mr-1">
+              Subject Filter:
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedSubjectFilter("ALL")}
+              className={cn(
+                "px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer",
+                selectedSubjectFilter === "ALL"
+                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                  : "bg-background hover:bg-muted text-foreground border-border/70"
+              )}
+            >
+              All Subjects
+            </button>
+            {availableSubjects.map((sub) => {
+              const count = rows.filter((r: any) =>
+                (selectedBatchFilter === "ALL" || r.batch_id === selectedBatchFilter) && r.subject === sub
+              ).length;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => setSelectedSubjectFilter(sub === selectedSubjectFilter ? "ALL" : sub)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1",
+                    selectedSubjectFilter === sub
+                      ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                      : "bg-background hover:bg-muted text-foreground border-border/70"
+                  )}
+                >
+                  <span>📁 {sub}</span>
+                  <span className="text-[10px] opacity-75 font-mono">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -475,12 +553,12 @@ function FieldsForm({
 }: {
   fields: Field[];
   form: FormState;
-  setForm: (f: FormState) => void;
+  setForm: React.Dispatch<React.SetStateAction<FormState>>;
   batchOptions: { value: string; label: string }[];
   requireBatchFirst?: boolean;
   isEditing?: boolean;
 }) {
-  const set = (name: string, value: unknown) => setForm({ ...form, [name]: value });
+  const set = (name: string, value: unknown) => setForm((prev) => ({ ...prev, [name]: value }));
 
   // Fetch existing subjects & chapters for the selected batch
   const { data: folderOptions } = useQuery({
@@ -488,12 +566,13 @@ function FieldsForm({
     enabled: Boolean(form.batch_id),
     queryFn: async () => {
       const [lecturesRes, materialsRes, liveRes] = await Promise.all([
-        supabase.from("lectures").select("subject,chapter").eq("batch_id", form.batch_id as string),
+        supabase.from("lectures").select("subject,chapter,lecture_number").eq("batch_id", form.batch_id as string),
         supabase.from("study_materials").select("subject,chapter").eq("batch_id", form.batch_id as string),
-        supabase.from("live_classes").select("subject,chapter").eq("batch_id", form.batch_id as string),
+        supabase.from("live_classes").select("subject,chapter,lecture_number").eq("batch_id", form.batch_id as string),
       ]);
       const subjectsSet = new Set<string>();
       const subjectToChapters = new Map<string, Set<string>>();
+      const maxLectureByFolder = new Map<string, number>();
 
       const addPair = (sub: string | null, ch: string | null) => {
         if (!sub?.trim()) return;
@@ -502,10 +581,15 @@ function FieldsForm({
         if (!subjectToChapters.has(s)) subjectToChapters.set(s, new Set());
         if (ch?.trim()) subjectToChapters.get(s)!.add(ch.trim());
       };
+      const trackLectureNumber = (sub: string | null, ch: string | null, num: number | null) => {
+        if (!sub?.trim() || !ch?.trim() || num == null) return;
+        const key = `${sub.trim()}|||${ch.trim()}`;
+        maxLectureByFolder.set(key, Math.max(maxLectureByFolder.get(key) ?? 0, num));
+      };
 
-      (lecturesRes.data ?? []).forEach((l: any) => addPair(l.subject, l.chapter));
+      (lecturesRes.data ?? []).forEach((l: any) => { addPair(l.subject, l.chapter); trackLectureNumber(l.subject, l.chapter, l.lecture_number); });
       (materialsRes.data ?? []).forEach((m: any) => addPair(m.subject, m.chapter));
-      (liveRes.data ?? []).forEach((lc: any) => addPair(lc.subject, lc.chapter));
+      (liveRes.data ?? []).forEach((lc: any) => { addPair(lc.subject, lc.chapter); trackLectureNumber(lc.subject, lc.chapter, lc.lecture_number); });
 
       // Merge premade custom batch folders
       if (form.batch_id) {
@@ -522,11 +606,25 @@ function FieldsForm({
         subjectToChapters: Object.fromEntries(
           Array.from(subjectToChapters.entries()).map(([k, v]) => [k, Array.from(v).sort()])
         ),
+        nextLectureByFolder: Object.fromEntries(
+          Array.from(maxLectureByFolder.entries()).map(([k, v]) => [k, v + 1])
+        ) as Record<string, number>,
       };
     },
   });
 
+<<<<<<< HEAD
   // Fetch faculty options from faculty table, selected batch, past classes, and localStorage
+=======
+  const suggestedLectureNumber = (() => {
+    const sub = (form.subject as string)?.trim();
+    const ch = (form.chapter as string)?.trim();
+    if (!sub || !ch || !folderOptions) return null;
+    return folderOptions.nextLectureByFolder?.[`${sub}|||${ch}`] ?? 1;
+  })();
+
+  // Fetch faculty options from faculty table and current batch
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
   const { data: facultyOptions = [] } = useQuery({
     queryKey: ["admin-faculty-recommendations", form.batch_id],
     queryFn: async () => {
@@ -675,11 +773,37 @@ function FieldsForm({
       )}
       {fields.map((f) => {
         const v = form[f.name];
+<<<<<<< HEAD
         const isVideoField = f.type === "video" || f.name === "video_url";
         const full = ["textarea", "array"].includes(f.type) || f.type === "document" || isVideoField || (f.type === "text" && f.name === "title");
+=======
+        const isVideoField = f.name === "video_url" || (f.type === "url" && f.name.toLowerCase().includes("video"));
+        const full = ["textarea", "array"].includes(f.type) || f.type === "document" || (f.type === "text" && f.name === "title") || isVideoField;
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
         return (
           <div key={f.name} className={full ? "sm:col-span-2" : ""}>
-            <Label className="text-xs">{f.label}{f.required && " *"}</Label>
+            {!isVideoField && (
+              <div className="flex items-center justify-between mb-1">
+                <Label className="text-xs">{f.label}{f.required && " *"}</Label>
+                {f.name === "title" && Boolean(form.subject || form.chapter) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const parts: string[] = [];
+                      if (form.subject && String(form.subject).trim()) parts.push(String(form.subject).trim());
+                      if (form.chapter && String(form.chapter).trim()) parts.push(String(form.chapter).trim());
+                      if (form.lecture_number) parts.push(`Lecture ${form.lecture_number}`);
+                      else if (form.material_type === "dpp") parts.push("DPP Practice Sheet");
+                      else if (form.material_type === "notes") parts.push("Class Notes");
+                      if (parts.length > 0) set("title", parts.join(" – "));
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" /> Auto-Fill Title
+                  </button>
+                )}
+              </div>
+            )}
             {f.type === "textarea" && (
               <Textarea
                 rows={4}
@@ -694,7 +818,31 @@ function FieldsForm({
                 <span className="text-sm text-muted-foreground">{Boolean(v) ? "Yes" : "No"}</span>
               </div>
             )}
+<<<<<<< HEAD
             {(f.type === "text" || (f.type === "url" && f.name !== "video_url") || f.type === "array") && (
+=======
+            {isVideoField ? (
+              <VideoLinkInputWithPreview
+                value={(v as string) ?? ""}
+                onChange={(url, autoThumb, suggestedTitle) => {
+                  setForm((prev) => {
+                    const next = { ...prev, [f.name]: url };
+                    if (autoThumb && (!prev.thumbnail_url || String(prev.thumbnail_url).includes("img.youtube.com"))) {
+                      next.thumbnail_url = autoThumb;
+                    }
+                    if (suggestedTitle && (!prev.title || !String(prev.title).trim())) {
+                      next.title = suggestedTitle;
+                    }
+                    return next;
+                  });
+                }}
+                label={f.label}
+                helper={f.helper}
+                required={f.required}
+                placeholder={f.placeholder}
+              />
+            ) : (f.type === "text" || f.type === "url" || f.type === "array") ? (
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
               <>
                 <Input
                   value={(v as string) ?? ""}
@@ -788,14 +936,28 @@ function FieldsForm({
                   })()
                 )}
               </>
-            )}
+            ) : null}
 
             {f.type === "number" && (
-              <Input
-                type="number"
-                value={(v as number | string) ?? ""}
-                onChange={(e) => set(f.name, e.target.value)}
-              />
+              <>
+                <Input
+                  type="number"
+                  value={(v as number | string) ?? ""}
+                  onChange={(e) => set(f.name, e.target.value)}
+                  placeholder={f.placeholder}
+                />
+                {f.name === "lecture_number" && suggestedLectureNumber != null && String(v ?? "") !== String(suggestedLectureNumber) && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => set("lecture_number", suggestedLectureNumber)}
+                      className="px-2 py-0.5 rounded-md text-[11px] font-semibold border transition bg-primary/10 text-primary border-primary/30 hover:bg-primary/20 cursor-pointer"
+                    >
+                      🔢 Auto-Next: Lecture #{suggestedLectureNumber}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
             {f.type === "date" && (
               <Input
@@ -827,12 +989,20 @@ function FieldsForm({
               </Select>
             )}
             {f.type === "image" && (
-              <ImageUploadField
-                value={(v as string) ?? ""}
-                bucket={f.bucket ?? "batch-covers"}
-                aspect={f.aspect ?? 4 / 3}
-                onChange={(url) => setForm({ ...form, [f.name]: url })}
-              />
+              <div className="space-y-2">
+                {typeof v === "string" && v.includes("img.youtube.com") && (
+                  <div className="flex items-center gap-2 p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-700 dark:text-emerald-400">
+                    <img src={v} alt="" className="w-12 h-8 rounded object-cover border shrink-0" />
+                    <span>Auto-thumbnail from YouTube video ✓ (Aap chahein to neeche se apni photo bhi upload kar sakte hain)</span>
+                  </div>
+                )}
+                <ImageUploadField
+                  value={(v as string) ?? ""}
+                  bucket={f.bucket ?? "batch-covers"}
+                  aspect={f.aspect ?? 4 / 3}
+                  onChange={(url) => setForm({ ...form, [f.name]: url })}
+                />
+              </div>
             )}
             {f.type === "file" && (
               <FileUploadField
@@ -1274,8 +1444,41 @@ function DocumentUploadField({
     }
   }
 
+  const handlePaste = async () => {
+    try {
+      if (navigator.clipboard?.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text?.trim()) {
+          handleInputChange(text.trim());
+          toast.success("Document link pasted!");
+        } else {
+          toast.info("Clipboard is empty. Please copy document link first.");
+        }
+      } else {
+        toast.info("Please use Ctrl+V to paste.");
+      }
+    } catch {
+      toast.info("Please use Ctrl+V to paste.");
+    }
+  };
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
+      {/* Quick Paste & Upload Header */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+          <FileText className="h-3.5 w-3.5 text-primary" /> Document File or Google Drive Link
+        </span>
+        <button
+          type="button"
+          onClick={handlePaste}
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary/80 transition cursor-pointer bg-primary/10 hover:bg-primary/15 px-2.5 py-1 rounded-lg"
+        >
+          <Clipboard className="h-3 w-3" />
+          <span>Paste Link (पेस्ट करें)</span>
+        </button>
+      </div>
+
       {/* Input row */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <Input

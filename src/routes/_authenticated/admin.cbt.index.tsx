@@ -90,7 +90,7 @@ function CbtAdmin() {
         .select("*, batch:batches(title)")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as TestRow[];
+      return (data ?? []) as any as TestRow[];
     },
   });
 
@@ -163,8 +163,18 @@ function CbtAdmin() {
         question_limit: form.question_limit === "" ? null : Number(form.question_limit) || null,
       };
       if (form.access_mode === "batch" && !payload.batch_id) throw new Error("Select a batch for a batch-restricted test.");
+<<<<<<< HEAD
       const saved = await saveCbtTestRecord(payload, editingId);
       return { saved, goToQuestions };
+=======
+      if (editingId) {
+        const { error } = await (supabase.from("cbt_tests") as any).update(payload).eq("id", editingId);
+        if (error) throw error;
+      } else {
+        const { error } = await (supabase.from("cbt_tests") as any).insert(payload);
+        if (error) throw error;
+      }
+>>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     },
     onSuccess: ({ saved, goToQuestions }) => {
       toast.success(editingId ? "Test updated" : "Test created");
