@@ -509,6 +509,7 @@ export function TheaterModal({
           subtitle={currentLecture?.subject || currentLecture?.chapter || meta || "Sarvodaya Classes"}
           poster={poster ?? undefined}
           isLive={isLive}
+          scheduledAt={currentLecture?.scheduled_at ?? null}
           chatVisible={panelOpen}
           onChatToggle={() => setPanelOpen(!panelOpen)}
           chatComponent={sidePanelNode}

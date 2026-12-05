@@ -407,6 +407,7 @@ function CustomYouTubePlayer({
   chatOpen,
   onChatToggle,
   isLive = false,
+  scheduledAt = null,
   fullscreenTargetRef,
   initialTime = 0,
   hideTopTitleWhenNotFullscreen = false,
@@ -424,6 +425,7 @@ function CustomYouTubePlayer({
   chatOpen: boolean;
   onChatToggle?: () => void;
   isLive?: boolean;
+  scheduledAt?: string | null;
   fullscreenTargetRef?: RefObject<HTMLElement | null>;
   initialTime?: number;
   hideTopTitleWhenNotFullscreen?: boolean;
@@ -1812,6 +1814,7 @@ function CustomHtml5Player({
   chatOpen,
   onChatToggle,
   isLive = false,
+  scheduledAt = null,
   fullscreenTargetRef,
   streamType,
   onError,
@@ -1830,6 +1833,7 @@ function CustomHtml5Player({
   chatOpen: boolean;
   onChatToggle?: () => void;
   isLive?: boolean;
+  scheduledAt?: string | null;
   fullscreenTargetRef?: RefObject<HTMLElement | null>;
   streamType?: "hls" | "mp4";
   onError?: (err: string) => void;
@@ -1899,23 +1903,41 @@ function CustomHtml5Player({
     }
   }, [activeQualityOptions, maxAvailableOption, quality]);
 
-  // Live class auto-sync on load: seek to duration / live edge
+  // Live class auto-sync on load: seek to simulive live edge (or stream live edge)
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!isLive || !scheduledAt) return;
+    const iv = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(iv);
+  }, [isLive, scheduledAt]);
+
+  const scheduledStartMs = scheduledAt ? Date.parse(scheduledAt) : NaN;
+  const simuliveEdgeSec =
+    isLive && !Number.isNaN(scheduledStartMs) ? Math.max(0, (nowMs - scheduledStartMs) / 1000) : null;
+  const maxAllowedTime =
+    simuliveEdgeSec !== null && duration > 0
+      ? Math.min(duration, simuliveEdgeSec)
+      : simuliveEdgeSec !== null
+        ? simuliveEdgeSec
+        : duration;
+
   useEffect(() => {
     if (isLive && duration > 0 && !hasSeekedLiveRef.current) {
       hasSeekedLiveRef.current = true;
       const v = videoRef.current;
       if (v) {
-        let target = duration;
-        if (v.seekable && v.seekable.length > 0) {
+        let target = simuliveEdgeSec !== null ? Math.min(duration, simuliveEdgeSec) : duration;
+        if (simuliveEdgeSec === null && v.seekable && v.seekable.length > 0) {
           target = v.seekable.end(v.seekable.length - 1);
         }
         v.currentTime = target;
         setCurrentTime(target);
       }
     }
-  }, [isLive, duration]);
+  }, [isLive, duration, simuliveEdgeSec]);
 
-  const lagSeconds = isLive && duration > 0 ? Math.max(0, duration - currentTime) : 0;
+  const liveReferenceTime = simuliveEdgeSec !== null ? maxAllowedTime : duration;
+  const lagSeconds = isLive && liveReferenceTime > 0 ? Math.max(0, liveReferenceTime - currentTime) : 0;
   const isAtLiveEdge = isLive ? lagSeconds <= 8 : true;
 
   // HUD Action Feedback
@@ -1933,8 +1955,8 @@ function CustomHtml5Player({
   const handleGoLive = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
-    let target = duration;
-    if (v.seekable && v.seekable.length > 0) {
+    let target = simuliveEdgeSec !== null ? maxAllowedTime : duration;
+    if (simuliveEdgeSec === null && v.seekable && v.seekable.length > 0) {
       target = v.seekable.end(v.seekable.length - 1);
     }
     v.currentTime = target;
@@ -1943,7 +1965,7 @@ function CustomHtml5Player({
     setRate(1);
     v.play().catch(() => {});
     showHud("Live Edge", <span className="h-2 w-2 rounded-full bg-red-500 animate-ping" />);
-  }, [duration, showHud]);
+  }, [duration, maxAllowedTime, showHud, simuliveEdgeSec]);
 
   // Hover Tooltip on Seekbar
   const [hoverTooltip, setHoverTooltip] = useState<{ visible: boolean; x: number; time: number }>({
@@ -2050,7 +2072,8 @@ function CustomHtml5Player({
     const rect = seekbarRef.current.getBoundingClientRect();
     if (rect.width <= 0) return;
     const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const target = duration > 0 ? pct * duration : 0;
+    const rawTarget = duration > 0 ? pct * duration : 0;
+    const target = simuliveEdgeSec !== null ? Math.min(rawTarget, maxAllowedTime) : rawTarget;
     setSeekPreview(target);
     setCurrentTime(target);
     if (commit && videoRef.current) {
@@ -2108,7 +2131,8 @@ function CustomHtml5Player({
   const seekTo = (t: number) => {
     const v = videoRef.current;
     if (!v) return;
-    v.currentTime = Math.max(0, Math.min(duration || 0, t));
+    const upperBound = simuliveEdgeSec !== null ? maxAllowedTime : (duration || 0);
+    v.currentTime = Math.max(0, Math.min(upperBound, t));
     setCurrentTime(v.currentTime);
   };
 
@@ -2446,6 +2470,11 @@ function CustomHtml5Player({
         onTimeUpdate={() => {
           if (!seeking && videoRef.current) {
             const t = videoRef.current.currentTime;
+            if (simuliveEdgeSec !== null && t > maxAllowedTime + 2) {
+              videoRef.current.currentTime = maxAllowedTime;
+              setCurrentTime(maxAllowedTime);
+              return;
+            }
             setCurrentTime(t);
             onTimeProgress?.(t);
           }
@@ -2823,6 +2852,7 @@ type Props = {
   fullscreenTargetRef?: RefObject<HTMLElement | null>;
   chatComponent?: React.ReactNode;
   isLive?: boolean;
+  scheduledAt?: string | null;
   chatVisible?: boolean;
   onChatToggle?: () => void;
   hideTopTitleWhenNotFullscreen?: boolean;
@@ -2838,6 +2868,7 @@ export function VideoPlayer({
   fullscreenTargetRef,
   chatComponent,
   isLive = false,
+  scheduledAt = null,
   chatVisible: externalChatVisible,
   onChatToggle: externalOnChatToggle,
   hideTopTitleWhenNotFullscreen = false,
@@ -3011,6 +3042,7 @@ export function VideoPlayer({
             chatOpen={chatVisible}
             onChatToggle={handleChatToggle}
             isLive={isLive}
+            scheduledAt={scheduledAt}
             fullscreenTargetRef={effectiveFullscreenRef}
             hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
             onClose={onClose}
