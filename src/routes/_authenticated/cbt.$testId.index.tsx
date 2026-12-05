@@ -395,7 +395,12 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const syncProgress = useServerFn(syncCbtAttemptProgress);
   const { isFullscreen, enter: enterFullscreen, exit: exitFullscreen, toggle: toggleFullscreen } = useFullscreen();
 
-  const questions = (data.questions ?? []) as any[];
+  const [practiceSubsetIds, setPracticeSubsetIds] = useState<string[] | null>(null);
+  const rawQuestions = (data.questions ?? []) as any[];
+  const questions = useMemo(
+    () => (practiceSubsetIds ? rawQuestions.filter((q) => practiceSubsetIds.includes(q.id)) : rawQuestions),
+    [rawQuestions, practiceSubsetIds]
+  );
   const totalQuestions = questions.length;
   const draftKey = `cbt_draft_${data.attempt_id}`;
   const tabLockKey = `cbt_tab_lock_${data.attempt_id}`;
@@ -938,9 +943,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                           for (const wq of wrongQuestions) delete next[wq.id];
                           return next;
                         });
+                        setPracticeSubsetIds(wrongQuestions.map((wq: any) => wq.id));
                         setPracticeResult(null);
                         setShowPracticeReview(false);
-                        setCurrentQIndex(firstWrongIdx >= 0 ? firstWrongIdx : 0);
+                        setCurrentQIndex(0);
                         hasSubmittedRef.current = false;
                       }}
                       className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl cursor-pointer"
@@ -953,6 +959,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                     <Button
                       size="lg"
                       onClick={() => {
+                        setPracticeSubsetIds(null);
                         setPracticeResult(null);
                         setShowPracticeReview(false);
                         setCurrentQIndex(firstUnattemptedIdx);
@@ -980,6 +987,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                   <Button
                     variant="outline"
                     onClick={() => {
+                      setPracticeSubsetIds(null);
                       setPracticeResult(null);
                       setShowPracticeReview(false);
                       setAnswers({});

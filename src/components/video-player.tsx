@@ -229,6 +229,16 @@ export function getEmbedableSource(url: string): {
     return null;
   }
 
+  // Bunny.net Stream embed (iframe.mediadelivery.net/embed/... or /play/...)
+  if (target.includes("iframe.mediadelivery.net/")) {
+    const normalizedBunny = target.replace(/\/play\//i, "/embed/");
+    return {
+      type: "bunny" as any,
+      embedUrl: normalizedBunny,
+      rawUrl: normalizedBunny,
+    };
+  }
+
   // Direct video file
   const resolved = getStorageUrl(target) || target;
   return {
@@ -1381,7 +1391,7 @@ function CustomYouTubePlayer({
             }
             togglePlay();
           }}
-          className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-black/80 backdrop-blur-[2px] text-white p-6 text-center select-none cursor-pointer"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/80 backdrop-blur-[2px] text-white p-6 text-center select-none cursor-pointer"
         >
           <div className="max-w-md w-full rounded-2xl border border-white/15 bg-zinc-900/90 p-6 shadow-2xl space-y-3">
             <span className="inline-flex items-center rounded-full bg-indigo-500/20 border border-indigo-400/30 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
@@ -2894,7 +2904,7 @@ export function VideoPlayer({
       )}
     >
       <div className="flex-1 relative min-w-0 h-full w-full flex items-center justify-center bg-black overflow-hidden">
-        {embedInfo.type === "drive" ? (
+        {embedInfo.type === "drive" || (embedInfo.type as string) === "bunny" ? (
           <iframe
             src={embedInfo.embedUrl}
             title={displayTitle || "Video Lecture"}
