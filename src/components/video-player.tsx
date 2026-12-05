@@ -22,6 +22,7 @@ import Hls from "hls.js";
 import { useVideoFullscreen } from "@/hooks/use-video-fullscreen";
 import { cn, getStorageUrl } from "@/lib/utils";
 import { resolveVideoStream, type ResolvedStream } from "@/lib/stream-resolver";
+import { supabase } from "@/integrations/supabase/client";
 import { useDevToolsGuard, DevToolsSecurityOverlay } from "./video-security";
 
 function decodeHtmlEntities(input: string): string {
@@ -2843,6 +2844,114 @@ function CustomHtml5Player({
   );
 }
 
+function PlyrYouTubePlayer({
+  videoId,
+  title,
+  isLive = false,
+  canShowChat = false,
+  onChatToggle,
+}: {
+  videoId: string;
+  title?: string;
+  isLive?: boolean;
+  canShowChat?: boolean;
+  onChatToggle?: () => void;
+}) {
+  const [PlyrComp, setPlyrComp] = useState<any>(null);
+  const [watermark, setWatermark] = useState<string>("");
+
+  useEffect(() => {
+    let active = true;
+    import("plyr-react")
+      .then((mod) => {
+        if (active) setPlyrComp(() => mod.Plyr);
+      })
+      .catch(() => {});
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      const u = data?.user;
+      const label = u?.email || u?.phone || "";
+      if (label) setWatermark(label);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const plyrSource = useMemo(
+    () => ({
+      type: "video" as const,
+      sources: [
+        {
+          src: videoId,
+          provider: "youtube" as const,
+        },
+      ],
+    }),
+    [videoId]
+  );
+
+  const plyrOptions = useMemo(
+    () => ({
+      controls: [
+        "play-large",
+        "play",
+        "rewind",
+        "fast-forward",
+        "progress",
+        "current-time",
+        "duration",
+        "mute",
+        "volume",
+        "settings",
+        "fullscreen",
+      ],
+      seekTime: 10,
+      speed: { selected: 1, options: [0.75, 1, 1.25, 1.5, 1.75, 2] },
+      youtube: {
+        noCookie: true,
+        rel: 0,
+        showinfo: 0,
+        iv_load_policy: 3,
+        modestbranding: 1,
+      },
+    }),
+    []
+  );
+
+  return (
+    <div
+      className="plyr-classroom-wrap relative h-full w-full overflow-hidden bg-black select-none"
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {PlyrComp ? (
+        <PlyrComp source={plyrSource} options={plyrOptions} />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-black text-xs text-white/70">
+          Loading {title || "Lecture"}…
+        </div>
+      )}
+
+      {watermark && (
+        <div className="pointer-events-none absolute right-3 top-3 z-30 rounded-md bg-black/40 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white/50 backdrop-blur-[1px]">
+          {watermark}
+        </div>
+      )}
+
+      {isLive && canShowChat && onChatToggle && (
+        <button
+          type="button"
+          onClick={onChatToggle}
+          className="absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-bold text-white border border-white/15 hover:bg-black/85 transition"
+        >
+          <MessageCircle className="h-3.5 w-3.5 text-red-400" />
+          Live Chat
+        </button>
+      )}
+    </div>
+  );
+}
+
 type Props = {
   src: string;
   poster?: string;
@@ -2992,44 +3101,23 @@ export function VideoPlayer({
               onToggleSourceMode={() => setStreamMode("youtube")}
             />
           ) : (
-            <CustomYouTubePlayer
+            <PlyrYouTubePlayer
               key={embedInfo.videoId}
               videoId={embedInfo.videoId}
               title={displayTitle}
-              subtitle={displaySubtitle}
-              canShowChat={canShowChat}
-              chatOpen={chatVisible}
-              onChatToggle={handleChatToggle}
               isLive={isLive}
-              initialTime={fallbackTime}
-              onTimeProgress={(t) => setFallbackTime(t)}
-              fullscreenTargetRef={effectiveFullscreenRef}
-              hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
-              onClose={onClose}
-              sourceBadge="youtube"
-              onToggleSourceMode={() => {
-                setDirectTried(true);
-                setStreamMode("direct");
-              }}
-              onEmbedRestricted={handleEmbedRestricted}
-              onSwitchStandard={() => setStreamMode("standard")}
+              canShowChat={canShowChat}
+              onChatToggle={handleChatToggle}
             />
           )
         ) : embedInfo.type === "youtube" ? (
-          <CustomYouTubePlayer
+          <PlyrYouTubePlayer
             key={embedInfo.videoId || "yt-fallback"}
             videoId={embedInfo.videoId || extractYouTubeId(src) || ""}
             title={displayTitle}
-            subtitle={displaySubtitle}
-            canShowChat={canShowChat}
-            chatOpen={chatVisible}
-            onChatToggle={handleChatToggle}
             isLive={isLive}
-            initialTime={fallbackTime}
-            onTimeProgress={(t) => setFallbackTime(t)}
-            fullscreenTargetRef={effectiveFullscreenRef}
-            hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
-            onClose={onClose}
+            canShowChat={canShowChat}
+            onChatToggle={handleChatToggle}
           />
         ) : (
           <CustomHtml5Player

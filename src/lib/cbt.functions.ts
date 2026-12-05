@@ -379,7 +379,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
       __meta: {
         time_spent_by_question: data.time_spent_by_question ?? {},
         bookmarked_question_ids: data.bookmarked_question_ids ?? [],
-        proctoring_logs: data.proctoring_logs ?? [],
+        proctoring_logs: (data as any).proctoring_logs ?? [],
       },
     };
 
@@ -628,7 +628,7 @@ export const submitGuestTestAttempt = createServerFn({ method: "POST" })
       __meta: {
         time_spent_by_question: data.time_spent_by_question ?? {},
         bookmarked_question_ids: data.bookmarked_question_ids ?? [],
-        proctoring_logs: data.proctoring_logs ?? [],
+        proctoring_logs: (data as any).proctoring_logs ?? [],
       },
     };
 

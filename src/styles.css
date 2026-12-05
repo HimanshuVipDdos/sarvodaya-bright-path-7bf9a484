@@ -1,6 +1,22 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "plyr-react/plyr.css";
+
+/* Custom Plyr YouTube Classroom Overrides: crop top title/share bar & block direct iframe clicks */
+.plyr-classroom-wrap {
+  overflow: hidden;
+  --plyr-color-main: #ef4444;
+}
+.plyr-classroom-wrap .plyr {
+  height: 100%;
+  width: 100%;
+}
+.plyr-classroom-wrap .plyr__video-embed iframe {
+  top: -50% !important;
+  height: 200% !important;
+  pointer-events: none !important;
+}
 
 @custom-variant dark (&:is(.dark *));
 
