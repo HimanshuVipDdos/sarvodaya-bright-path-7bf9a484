@@ -19,7 +19,6 @@ const columns: Column<Lecture>[] = [
 ];
 
 const fields: Field[] = [
-<<<<<<< HEAD
   { name: "batch_id", label: "Batch", type: "batch", required: true },
   { name: "title", label: "Title", type: "text", required: true },
   { name: "faculty", label: "Faculty / Teacher Name", type: "text", placeholder: "Select or type teacher name (e.g. Anurag Sir)" },
@@ -31,75 +30,6 @@ const fields: Field[] = [
   { name: "thumbnail_url", label: "Thumbnail / Cover Image", type: "image", bucket: "batch-thumbnails", aspect: 16 / 9 },
   { name: "description", label: "Description", type: "textarea" },
   { name: "is_published", label: "Published", type: "boolean" },
-=======
-  {
-    name: "video_url",
-    label: "Video / Lecture Link (YouTube / SpoilShield / Drive)",
-    type: "url",
-    required: true,
-    placeholder: "YouTube ya SpoilShield link paste karein (e.g. https://youtu.be/... ya https://spoilshield.com/v/...)",
-    helper: "💡 Teacher Tip: YouTube ya SpoilShield (spoilshield.com/v/...) link paste karein. Zero-distraction player aur thumbnail automatically lag jayega.",
-  },
-  {
-    name: "title",
-    label: "Lecture Title (क्लास का नाम)",
-    type: "text",
-    required: true,
-    placeholder: "e.g. Physics – Kinematics – Lecture 01",
-  },
-  {
-    name: "batch_id",
-    label: "Target Batch (किस बैच के लिए है?)",
-    type: "batch",
-  },
-  {
-    name: "faculty",
-    label: "Faculty / Teacher Name (पढ़ाने वाले शिक्षक)",
-    type: "text",
-    placeholder: "Select or type teacher name (e.g. Anurag Sir)",
-  },
-  {
-    name: "subject",
-    label: "Subject (सब्जेक्ट)",
-    type: "text",
-    placeholder: "e.g. Physics",
-  },
-  {
-    name: "chapter",
-    label: "Chapter (चैप्टर)",
-    type: "text",
-    placeholder: "e.g. Kinematics",
-  },
-  {
-    name: "lecture_number",
-    label: "Lecture # (लेक्चर नंबर)",
-    type: "number",
-    placeholder: "e.g. 1",
-  },
-  {
-    name: "thumbnail_url",
-    label: "Custom Thumbnail / Cover (Optional)",
-    type: "image",
-    bucket: "batch-thumbnails",
-    helper: "YouTube video ka thumbnail automatically lag jata hai. Agar badalna ho tabhi photo upload karein.",
-  },
-  {
-    name: "duration_minutes",
-    label: "Duration in Minutes (Optional)",
-    type: "number",
-    placeholder: "e.g. 60",
-  },
-  {
-    name: "description",
-    label: "Description (विवरण - Optional)",
-    type: "textarea",
-  },
-  {
-    name: "is_published",
-    label: "Published (विद्यार्थियों को पोर्टल पर दिखे)",
-    type: "boolean",
-  },
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
 ];
 
 export const Route = createFileRoute("/_authenticated/admin/lectures")({
@@ -113,11 +43,8 @@ export const Route = createFileRoute("/_authenticated/admin/lectures")({
       fields={fields}
       defaults={{ is_published: true }}
       searchKeys={["title", "subject", "chapter", "faculty"]}
-<<<<<<< HEAD
       requireBatchFirst={true}
-=======
       headerBanner={<LectureLiveSwitcher current="recorded" />}
->>>>>>> 45235ec29643aa89f87e546d1130bf2d7958188c
     />
   ),
 });
