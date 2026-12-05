@@ -329,14 +329,14 @@ function QuestionsAdmin() {
   const [bulkUploadMode, setBulkUploadMode] = useState<"upload" | "paste" | "csv" | null>(null);
   const [isBulkOpen, setIsBulkOpen] = useState(false);
 
-  // Download Sample Excel/CSV Template with bilingual questions & solutions
+  // Download Sample Excel/CSV Template with bilingual questions, solutions & hints
   function downloadSampleCSV() {
-    const csvContent = `Question,Option A,Option B,Option C,Option D,Correct Option,Topic,Marks,Explanation
-"Which law of thermodynamics states that energy cannot be created or destroyed?","First Law","Second Law","Third Law","Zeroth Law","a","Physics",4,"The First Law of Thermodynamics is the law of conservation of energy."
-"What is the pH of pure water at 25°C?","5","7","9","14","b","Chemistry",4,"At 25°C (298 K), the concentration of H+ and OH- in pure water is 10^-7 M, so pH = 7."
-"यदि sin θ = 3/5 है, तो cos θ का मान क्या होगा? (If sin θ = 3/5, find cos θ)","4/5","5/4","3/4","1/2","a","Mathematics",4,"cos θ = √(1 - sin²θ) = √(1 - 9/25) = √(16/25) = 4/5."
-"Which Indian state has the longest coastline?","Tamil Nadu","Maharashtra","Gujarat","Kerala","c","General Knowledge",2,"Gujarat has the longest coastline in India, extending about 1,600 km."
-"Choose the correctly spelt word:","Accomodate","Accommodate","Acommodate","Acomodate","b","English",2,"The correct spelling is 'Accommodate' with double 'c' and double 'm'."`;
+    const csvContent = `Question,Option A,Option B,Option C,Option D,Correct Option,Topic,Marks,Explanation,Hint
+"Which law of thermodynamics states that energy cannot be created or destroyed?","First Law","Second Law","Third Law","Zeroth Law","a","Physics",4,"The First Law of Thermodynamics is the law of conservation of energy.","Conservation of energy law."
+"What is the pH of pure water at 25°C?","5","7","9","14","b","Chemistry",4,"At 25°C (298 K), the concentration of H+ and OH- in pure water is 10^-7 M, so pH = 7.","Pure water is neutral."
+"यदि sin θ = 3/5 है, तो cos θ का मान क्या होगा? (If sin θ = 3/5, find cos θ)","4/5","5/4","3/4","1/2","a","Mathematics",4,"cos θ = √(1 - sin²θ) = √(1 - 9/25) = √(16/25) = 4/5.","Use sin²θ + cos²θ = 1."
+"Which Indian state has the longest coastline?","Tamil Nadu","Maharashtra","Gujarat","Kerala","c","General Knowledge",2,"Gujarat has the longest coastline in India, extending about 1,600 km.","Westernmost state of India."
+"Choose the correctly spelt word:","Accomodate","Accommodate","Acommodate","Acomodate","b","English",2,"The correct spelling is 'Accommodate' with double 'c' and double 'm'.","Double c and double m."`;
 
     const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -346,7 +346,7 @@ function QuestionsAdmin() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    toast.success("Excel/CSV template downloaded with bilingual sample questions & solutions!");
+    toast.success("Excel/CSV template downloaded with bilingual questions, hints & solutions!");
   }
 
   // Keyboard Ctrl+V listener on empty page opens smart paste
@@ -723,7 +723,9 @@ function QuestionsAdmin() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              <span>Total Questions: <strong className="text-foreground">{questions.length}</strong> (Unlimited)</span>
+              <span>Total Questions: <strong className="text-foreground">{questions.length}</strong></span>
+              <span>With Hints: <strong className="text-amber-600">{sectionStats.reduce((s, x) => s + x.withHint, 0)}</strong></span>
+              <span>With Solutions: <strong className="text-emerald-600">{sectionStats.reduce((s, x) => s + x.withSolution, 0)}</strong></span>
               <span>Total Marks: <strong className="text-foreground">{totalMarksAll}</strong></span>
             </div>
           </div>

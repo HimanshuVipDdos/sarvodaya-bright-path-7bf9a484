@@ -22,37 +22,79 @@ const mockTestsQuery = queryOptions({
     const [{ data: tests }, { data: attempts }] = await Promise.all([
       supabase
         .from("cbt_tests")
-        .select("id,title,description,duration_minutes")
+        .select("id,title,description,duration_minutes,question_limit")
         .eq("access_mode", "free")
         .eq("is_published", true)
         .order("created_at", { ascending: false }),
       supabase
         .from("cbt_attempts")
-        .select("test_id,id,status,score,max_score")
-        .eq("user_id", userId),
+        .select("test_id,id,status,score,max_score,submitted_at")
+        .eq("user_id", userId)
+        .order("started_at", { ascending: true }),
     ]);
 
     const testIds = (tests ?? []).map((t) => t.id);
-    const { data: allAttempts } = await supabase
-      .from("cbt_attempts")
-      .select("test_id, user_id, score")
-      .eq("status", "submitted")
-      .in("test_id", testIds);
+    const [{ data: allAttempts }, qCountsMap] = await Promise.all([
+      supabase
+        .from("cbt_attempts")
+        .select("test_id, user_id, score, submitted_at")
+        .eq("status", "submitted")
+        .in("test_id", testIds),
+      (async () => {
+        const map = new Map<string, number>();
+        if (testIds.length === 0) return map;
+        const PAGE = 1000;
+        let offset = 0;
+        while (true) {
+          const { data: qRows } = await supabase
+            .from("cbt_questions")
+            .select("test_id")
+            .in("test_id", testIds)
+            .range(offset, offset + PAGE - 1);
+          if (!qRows || qRows.length === 0) break;
+          qRows.forEach((r) => map.set(r.test_id, (map.get(r.test_id) ?? 0) + 1));
+          if (qRows.length < PAGE) break;
+          offset += PAGE;
+        }
+        return map;
+      })(),
+    ]);
 
-    const attemptByTest = new Map((attempts ?? []).map((a) => {
-       // calculate rank if submitted
-       let rank = 1;
-       if (a.status === "submitted" && allAttempts) {
-         const others = allAttempts.filter(x => x.test_id === a.test_id);
-         others.sort((x, y) => (y.score || 0) - (x.score || 0));
-         const myIdx = others.findIndex(x => x.user_id === userId);
-         if (myIdx >= 0) rank = myIdx + 1;
-       }
-       return [a.test_id, { ...a, rank }];
-    }));
+    const attemptByTest = new Map<string, any>();
+    for (const a of attempts ?? []) {
+      const existing = attemptByTest.get(a.test_id);
+      if (!existing || (a.status === "in_progress" && existing.status !== "in_progress")) {
+        // Keep first submitted attempt for official rank, or active in_progress attempt
+        if (existing?.status === "submitted" && a.status === "submitted") continue;
+        let rank = 1;
+        if (a.status === "submitted" && allAttempts) {
+          const firstByUser = new Map<string, any>();
+          for (const x of allAttempts) {
+            if (x.test_id !== a.test_id) continue;
+            const prev = firstByUser.get(x.user_id);
+            if (!prev || new Date(x.submitted_at ?? 0).getTime() < new Date(prev.submitted_at ?? 0).getTime()) {
+              firstByUser.set(x.user_id, x);
+            }
+          }
+          const others = Array.from(firstByUser.values()).sort((x, y) => (y.score || 0) - (x.score || 0));
+          const myIdx = others.findIndex((x) => x.user_id === userId);
+          if (myIdx >= 0) rank = myIdx + 1;
+        }
+        attemptByTest.set(a.test_id, { ...a, rank });
+      }
+    }
 
     return {
-      tests: (tests ?? []).map((t) => ({ ...t, attempt: attemptByTest.get(t.id) ?? null })),
+      tests: (tests ?? []).map((t: any) => {
+        const rawCount = qCountsMap.get(t.id) ?? 0;
+        const effectiveCount =
+          t.question_limit && t.question_limit > 0 ? Math.min(rawCount, t.question_limit) : rawCount;
+        return {
+          ...t,
+          questionCount: effectiveCount,
+          attempt: attemptByTest.get(t.id) ?? null,
+        };
+      }),
     };
   },
 });
@@ -137,7 +179,9 @@ function MockTestsPage() {
                          <li className="flex items-start gap-3">
                             <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
                             <div>
-                               <div className="text-sm font-bold text-slate-800">Detailed Analytics</div>
+                               <div className="text-sm font-bold text-slate-800">
+                                 {t.questionCount} Questions · {t.duration_minutes} min
+                               </div>
                                <div className="text-xs text-slate-500 mt-1">
                                  {cleanDescription || "Section-wise accuracy, AIR rank, track record & step-by-step solutions"}
                                </div>

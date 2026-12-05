@@ -96,17 +96,26 @@ function CbtAdmin() {
     },
   });
 
-  const { data: questionMeta = { counts: {} as Record<string, number>, sections: {} as Record<string, Record<string, number>> } } = useQuery({
+  const {
+    data: questionMeta = {
+      counts: {} as Record<string, number>,
+      sections: {} as Record<string, Record<string, number>>,
+      hints: {} as Record<string, number>,
+      solutions: {} as Record<string, number>,
+    },
+  } = useQuery({
     queryKey: ["admin", "cbt_question_counts"],
     queryFn: async () => {
       const counts: Record<string, number> = {};
       const sections: Record<string, Record<string, number>> = {};
+      const hints: Record<string, number> = {};
+      const solutions: Record<string, number> = {};
       const PAGE = 1000;
       let offset = 0;
       while (true) {
         const { data, error } = await supabase
           .from("cbt_questions")
-          .select("test_id, topic")
+          .select("test_id, topic, question_text")
           .range(offset, offset + PAGE - 1);
         if (error || !data) break;
         for (const q of data) {
@@ -114,15 +123,20 @@ function CbtAdmin() {
           const sec = q.topic?.trim() || "General";
           sections[q.test_id] ??= {};
           sections[q.test_id][sec] = (sections[q.test_id][sec] ?? 0) + 1;
+          const qt = q.question_text || "";
+          if (qt.includes("<!-- HINT")) hints[q.test_id] = (hints[q.test_id] ?? 0) + 1;
+          if (qt.includes("<!-- SOLUTION")) solutions[q.test_id] = (solutions[q.test_id] ?? 0) + 1;
         }
         if (data.length < PAGE) break;
         offset += PAGE;
       }
-      return { counts, sections };
+      return { counts, sections, hints, solutions };
     },
   });
   const questionCounts = questionMeta.counts;
   const questionSections = questionMeta.sections;
+  const questionHints = questionMeta.hints ?? {};
+  const questionSolutions = questionMeta.solutions ?? {};
 
   const filteredTests = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -346,6 +360,13 @@ function CbtAdmin() {
                           {qCount === 0 ? "Add Questions" : `${qCount} Qs · Edit`}
                         </Button>
                       </Link>
+                      {qCount > 0 && (
+                        <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <span>{questionHints[t.id] ?? 0} Hints</span>
+                          <span>·</span>
+                          <span>{questionSolutions[t.id] ?? 0} Sols</span>
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 pr-3 align-middle text-xs text-muted-foreground">
                       <div>{t.duration_minutes} min</div>
