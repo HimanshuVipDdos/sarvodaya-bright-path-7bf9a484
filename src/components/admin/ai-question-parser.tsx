@@ -722,18 +722,26 @@ export function AiQuestionParser({
 
                 {/* AI prompt helper */}
                 <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3 space-y-1.5">
-                  <p className="text-[11px] font-semibold text-primary">💡 ChatGPT / Gemini Prompt (Anti-Cutoff 40Q Batches + Hint + Solution)</p>
-                  <p className="text-[10px] text-muted-foreground">Copy this prompt when generating 80–150+ questions so AI never cuts off mid-JSON:</p>
+                  <p className="text-[11px] font-semibold text-primary">💡 ChatGPT / Gemini Prompt (Unlimited Batches + LaTeX + Hint + Solution)</p>
+                  <p className="text-[10px] text-muted-foreground">Copy this prompt to generate unlimited questions in clean 40Q batches with proper LaTeX, Hints &amp; Step-by-Step Solutions:</p>
                   <div className="bg-background rounded-lg p-2 text-[10px] font-mono text-slate-700 select-all overflow-x-auto whitespace-pre-wrap">
-                    {`Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] in a valid JSON array.\nDo NOT stop mid-object; output compact valid JSON with double-escaped LaTeX (\\\\frac, \\\\sqrt) and STOP after Q40 so I can ask "Continue Batch 2" for Q41–Q80.\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`}
+                    {`Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] as a valid JSON array.
+Rules:
+1. Unlimited batches: STOP cleanly after Q40 so I can say "Continue Batch 2" for Q41–Q80, etc.
+2. LaTeX & Chemistry: Wrap math/chemistry in $...$ and DOUBLE-ESCAPE all backslashes inside JSON strings (e.g. "$\\\\frac{a}{b}$", "$\\\\sqrt{x}$", "$\\\\ce{H2O}$", "$\\\\times$", "$\\\\rightarrow$").
+3. Bilingual (optional): Use "English || हिंदी" inside question_text, options, hint, and explanation if bilingual is requested.
+4. Always include BOTH "hint" (1-line clue without revealing answer) and "explanation" (step-by-step solution).
+Schema per item:
+{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`}
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
-                      const prompt = `Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] in a valid JSON array.\nDo NOT stop mid-object; output compact valid JSON with double-escaped LaTeX (\\\\frac, \\\\sqrt) and STOP after Q40 so I can ask "Continue Batch 2" for Q41–Q80.\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`;
+                      const prompt = `Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] as a valid JSON array.\nRules:\n1. Unlimited batches: STOP cleanly after Q40 so I can say "Continue Batch 2" for Q41–Q80, etc.\n2. LaTeX & Chemistry: Wrap math/chemistry in $...$ and DOUBLE-ESCAPE all backslashes inside JSON strings (e.g. "$\\\\frac{a}{b}$", "$\\\\sqrt{x}$", "$\\\\ce{H2O}$", "$\\\\times$", "$\\\\rightarrow$").\n3. Bilingual (optional): Use "English || हिंदी" inside question_text, options, hint, and explanation if bilingual is requested.\n4. Always include BOTH "hint" (1-line clue without revealing answer) and "explanation" (step-by-step solution).\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`;
                       navigator.clipboard?.writeText(prompt);
-                      toast.success("Anti-cutoff JSON prompt copied!");
+                      toast.success("Anti-cutoff LaTeX + Hint + Solution prompt copied!");
                     }}
-                    className="text-[10px] font-semibold text-primary hover:underline"
+                    className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
                   >
                     Copy prompt
                   </button>
@@ -741,7 +749,7 @@ export function AiQuestionParser({
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs">Or Paste JSON Questions</Label>
+                    <Label className="text-xs">Or Paste JSON Questions (Unlimited · LaTeX · Hint · Solution)</Label>
                     {jsonText.trim() && (
                       <span className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
                         {(() => {
@@ -764,14 +772,16 @@ export function AiQuestionParser({
                     spellCheck={false}
                     placeholder={`[
   {
-    "question_text": "What is 2+2?",
-    "option_a": "3",
-    "option_b": "4",
-    "option_c": "5",
-    "option_d": "6",
+    "question_text": "Evaluate $\\\\frac{1}{2} + \\\\frac{1}{3}$ || $\\\\frac{1}{2} + \\\\frac{1}{3}$ का मान ज्ञात करें",
+    "option_a": "$\\\\frac{2}{5}$",
+    "option_b": "$\\\\frac{5}{6}$",
+    "option_c": "$\\\\frac{1}{6}$",
+    "option_d": "$1$",
     "correct_option": "b",
-    "topic": "Maths",
-    "marks": 1
+    "topic": "Mathematics - Fractions",
+    "marks": 1,
+    "hint": "Take LCM of 2 and 3.",
+    "explanation": "LCM of 2 and 3 is 6, so $\\\\frac{3+2}{6} = \\\\frac{5}{6}$."
   }
 ]`}
                     className="min-h-[220px] text-xs font-mono"
