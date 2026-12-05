@@ -37,6 +37,9 @@ const emptyForm = {
   negative_marking: false, negative_marks: 0.25, question_limit: "" as string | number,
   hint_policy: "optional" as CbtHintPolicy,
   test_type: "test_series" as CbtTestType,
+  show_syllabus: false,
+  syllabus: "",
+  scheduled_at: "",
 };
 
 const EXAM_PRESETS = [
@@ -194,7 +197,7 @@ function CbtAdmin() {
 
   function openEdit(t: TestRow) {
     setEditingId(t.id);
-    const { hintPolicy, testType, cleanDescription } = parseCbtTestMeta(t.description);
+    const { hintPolicy, testType, showSyllabus, syllabus, scheduledAt, cleanDescription } = parseCbtTestMeta(t.description);
     setForm({
       id: t.id, title: t.title, description: cleanDescription, access_mode: t.access_mode,
       batch_id: t.batch_id ?? "", duration_minutes: t.duration_minutes, marks_per_question: t.marks_per_question,
@@ -204,6 +207,9 @@ function CbtAdmin() {
       question_limit: t.question_limit ?? "",
       hint_policy: hintPolicy,
       test_type: testType,
+      show_syllabus: showSyllabus,
+      syllabus,
+      scheduled_at: scheduledAt ?? "",
     });
     setOpen(true);
   }
@@ -213,7 +219,11 @@ function CbtAdmin() {
       if (!form.title.trim()) throw new Error("Enter a test title");
       const payload = {
         title: form.title.trim(),
-        description: buildCbtTestDescription(form.description, form.hint_policy, form.test_type),
+        description: buildCbtTestDescription(form.description, form.hint_policy, form.test_type, {
+          showSyllabus: form.show_syllabus,
+          syllabus: form.syllabus,
+          scheduledAt: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null,
+        }),
         access_mode: form.access_mode,
         batch_id: form.access_mode === "batch" ? form.batch_id || null : null,
         duration_minutes: Number(form.duration_minutes) || 30,
@@ -589,6 +599,42 @@ function CbtAdmin() {
               <p className="text-[11px] text-muted-foreground">
                 Step-by-step Solutions & Hints are always visible in the scorecard analysis after submitting.
               </p>
+            </div>
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="text-xs font-semibold">Show Syllabus to Students</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    ON karne par students ko test card ke neeche syllabus dikhega.
+                  </p>
+                </div>
+                <Switch
+                  checked={form.show_syllabus}
+                  onCheckedChange={(v) => setForm((f) => ({ ...f, show_syllabus: v }))}
+                />
+              </div>
+              {form.show_syllabus && (
+                <div className="space-y-1">
+                  <Label className="text-xs">Test Syllabus (Topics / Chapters)</Label>
+                  <Textarea
+                    rows={3}
+                    placeholder="e.g., Maths: Percentage, Profit & Loss | Reasoning: Coding-Decoding, Blood Relations..."
+                    value={form.syllabus}
+                    onChange={(e) => setForm((f) => ({ ...f, syllabus: e.target.value }))}
+                  />
+                </div>
+              )}
+              <div className="space-y-1 pt-1">
+                <Label className="text-xs font-semibold">Upcoming Test Schedule (Optional)</Label>
+                <Input
+                  type="datetime-local"
+                  value={form.scheduled_at ? form.scheduled_at.slice(0, 16) : ""}
+                  onChange={(e) => setForm((f) => ({ ...f, scheduled_at: e.target.value }))}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Future date/time daalne par ye test &quot;Upcoming Test Series&quot; me dikhega aur time hone par unlock hoga.
+                </p>
+              </div>
             </div>
             <div className="rounded-xl border border-border/60 p-3">
               <div className="flex items-center justify-between">

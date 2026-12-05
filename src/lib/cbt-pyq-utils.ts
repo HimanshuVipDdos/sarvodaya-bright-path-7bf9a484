@@ -19,6 +19,9 @@ export type CbtTestType = "test_series" | "practice";
 export interface CbtTestMeta {
   hintPolicy: CbtHintPolicy;
   testType: CbtTestType;
+  showSyllabus: boolean;
+  syllabus: string;
+  scheduledAt: string | null;
   cleanDescription: string;
 }
 
@@ -27,6 +30,9 @@ export function parseCbtTestMeta(rawDescription: string | null | undefined): Cbt
   const match = raw.match(/<!--\s*CBT_META:\s*(\{[\s\S]*?\})\s*-->/i);
   let hintPolicy: CbtHintPolicy = "optional";
   let testType: CbtTestType = "test_series";
+  let showSyllabus = false;
+  let syllabus = "";
+  let scheduledAt: string | null = null;
   if (match) {
     try {
       const parsed = JSON.parse(match[1]);
@@ -36,23 +42,37 @@ export function parseCbtTestMeta(rawDescription: string | null | undefined): Cbt
       if (parsed?.testType === "practice" || parsed?.testType === "test_series") {
         testType = parsed.testType;
       }
+      if (typeof parsed?.showSyllabus === "boolean") {
+        showSyllabus = parsed.showSyllabus;
+      }
+      if (typeof parsed?.syllabus === "string") {
+        syllabus = parsed.syllabus;
+      }
+      if (typeof parsed?.scheduledAt === "string" && parsed.scheduledAt.trim()) {
+        scheduledAt = parsed.scheduledAt.trim();
+      }
     } catch {
       // ignore malformed tag
     }
   }
   const cleanDescription = raw.replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "").trim();
-  return { hintPolicy, testType, cleanDescription };
+  return { hintPolicy, testType, showSyllabus, syllabus, scheduledAt, cleanDescription };
 }
 
 export function buildCbtTestDescription(
   cleanDescription: string | null | undefined,
   hintPolicy: CbtHintPolicy = "optional",
-  testType: CbtTestType = "test_series"
+  testType: CbtTestType = "test_series",
+  extra?: { showSyllabus?: boolean; syllabus?: string; scheduledAt?: string | null }
 ): string | null {
   const clean = (cleanDescription ?? "")
     .replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "")
     .trim();
-  const tag = `<!-- CBT_META: ${JSON.stringify({ hintPolicy, testType })} -->`;
+  const metaPayload: Record<string, unknown> = { hintPolicy, testType };
+  if (extra?.showSyllabus) metaPayload.showSyllabus = true;
+  if (extra?.syllabus?.trim()) metaPayload.syllabus = extra.syllabus.trim();
+  if (extra?.scheduledAt?.trim()) metaPayload.scheduledAt = extra.scheduledAt.trim();
+  const tag = `<!-- CBT_META: ${JSON.stringify(metaPayload)} -->`;
   return clean ? `${clean}\n\n${tag}` : tag;
 }
 

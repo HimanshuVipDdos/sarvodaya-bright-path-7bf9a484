@@ -531,6 +531,104 @@ function ResultPage() {
 
         {activeTab === "overview" && (
           <>
+        {/* Mathongo-Style Time, Speed & Pain-Area Matrix */}
+        {(() => {
+          const answersList = (data.all_answers ?? []) as any[];
+          let fastCorrect = 0;
+          let slowCorrect = 0;
+          let rushWrong = 0;
+          let conceptualWrong = 0;
+          for (const ans of answersList) {
+            const sec = Number(ans.time_spent_seconds ?? 0);
+            if (!ans.selected_option) continue;
+            if (ans.is_correct) {
+              if (sec <= 45) fastCorrect++;
+              else slowCorrect++;
+            } else {
+              if (sec > 0 && sec <= 25) rushWrong++;
+              else conceptualWrong++;
+            }
+          }
+          const painTopics = (analytics?.topic_stats ?? [])
+            .filter((t: any) => t.accuracy < 60)
+            .sort((a: any, b: any) => a.accuracy - b.accuracy)
+            .slice(0, 4);
+          const avgSecPerQ =
+            (a.correct_count + a.wrong_count) > 0
+              ? Math.round((analytics?.time_taken_seconds ?? 0) / (a.correct_count + a.wrong_count))
+              : 0;
+
+          return (
+            <div className="glass-strong rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-500/5 via-background to-rose-500/5 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-indigo-500" />
+                    Deep Attempt &amp; Time Diagnostics
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Speed vs Accuracy quadrant • Potential score without negative marks:{" "}
+                    <strong className="text-emerald-600">{formatScore(analytics?.positive_marks ?? a.score)}</strong>
+                    {avgSecPerQ > 0 ? ` • Avg ${avgSecPerQ}s/Q` : ""}
+                  </p>
+                </div>
+                {Number(a.wrong_count ?? 0) > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setActiveTab("solutions");
+                      setReviewFilter("wrong");
+                    }}
+                    className="rounded-xl text-xs font-bold border-rose-500/30 text-rose-600 hover:bg-rose-500/10"
+                  >
+                    Fix {a.wrong_count} Mistakes →
+                  </Button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3">
+                  <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">Fast &amp; Correct</div>
+                  <div className="mt-1 text-xl font-black text-emerald-600 tabular-nums">{fastCorrect}</div>
+                  <div className="text-[10px] text-muted-foreground">≤ 45s per question</div>
+                </div>
+                <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 p-3">
+                  <div className="text-[11px] font-bold text-sky-700 dark:text-sky-300">Slow &amp; Correct</div>
+                  <div className="mt-1 text-xl font-black text-sky-600 tabular-nums">{slowCorrect}</div>
+                  <div className="text-[10px] text-muted-foreground">&gt; 45s (speed up)</div>
+                </div>
+                <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3">
+                  <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">Rush Mistakes</div>
+                  <div className="mt-1 text-xl font-black text-amber-600 tabular-nums">{rushWrong}</div>
+                  <div className="text-[10px] text-muted-foreground">Wrong in ≤ 25s</div>
+                </div>
+                <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-3">
+                  <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">Concept Gaps</div>
+                  <div className="mt-1 text-xl font-black text-rose-600 tabular-nums">{conceptualWrong}</div>
+                  <div className="text-[10px] text-muted-foreground">Needs revision</div>
+                </div>
+              </div>
+
+              {painTopics.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1">
+                    <AlertTriangle className="h-3.5 w-3.5" /> Pain Areas:
+                  </span>
+                  {painTopics.map((pt: any) => (
+                    <span
+                      key={pt.topic}
+                      className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                    >
+                      {pt.topic} ({pt.accuracy}%)
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* 2. SCORE ANATOMY & PEER BENCHMARKS */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="glass-strong rounded-2xl border border-border/60 p-4">

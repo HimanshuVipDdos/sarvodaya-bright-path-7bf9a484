@@ -321,11 +321,20 @@ function MockTestsPage() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10">
             <div className="grid md:grid-cols-2 gap-6">
               {visibleTests.map((t: any) => {
-                const { cleanDescription } = parseCbtTestMeta(t.description);
+                const { cleanDescription, showSyllabus, syllabus, scheduledAt } = parseCbtTestMeta(t.description);
+                const schedMs = scheduledAt ? Date.parse(scheduledAt) : NaN;
+                const isUpcoming = !Number.isNaN(schedMs) && schedMs > Date.now();
                 return (
                 <div key={t.id} className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-lg border border-slate-100 flex flex-col">
-                   <div className="flex justify-between items-start mb-6">
-                      <h2 className="text-lg sm:text-xl font-bold text-slate-800 max-w-[80%]">{t.title}</h2>
+                   <div className="flex justify-between items-start mb-6 gap-2">
+                      <div>
+                        {isUpcoming && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-[11px] font-bold mb-2">
+                            Upcoming • {new Date(schedMs).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                          </span>
+                        )}
+                        <h2 className="text-lg sm:text-xl font-bold text-slate-800">{t.title}</h2>
+                      </div>
                       <div className="flex -space-x-2">
                         <div className="w-8 h-8 rounded-full bg-green-100 border-2 border-white flex items-center justify-center"><CheckCircle2 className="w-4 h-4 text-green-600" /></div>
                         <div className="w-8 h-8 rounded-full bg-orange-100 border-2 border-white flex items-center justify-center"><ClipboardList className="w-4 h-4 text-orange-600" /></div>
@@ -353,11 +362,14 @@ function MockTestsPage() {
                             </div>
                          </li>
                       </ul>
-                      <div className="mt-6">
-                         <button className="text-sm font-bold text-slate-800 underline underline-offset-4 decoration-slate-300 hover:decoration-slate-800">
-                           Explore benefits
-                         </button>
-                      </div>
+                      {showSyllabus && syllabus.trim() && (
+                        <div className="mt-4 rounded-xl bg-white/90 border border-orange-200/70 p-3.5">
+                          <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 mb-1">
+                            Test Syllabus
+                          </div>
+                          <p className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{syllabus}</p>
+                        </div>
+                      )}
                    </div>
 
                    <div className="flex items-center justify-between pt-2">
@@ -399,6 +411,10 @@ function MockTestsPage() {
                             <Button className="bg-slate-900 hover:bg-slate-800 text-white rounded-md h-10 px-4 text-sm font-semibold">Result</Button>
                           </Link>
                         </div>
+                      ) : isUpcoming ? (
+                        <Button disabled className="bg-amber-100 text-amber-800 rounded-md px-6 py-6 font-bold cursor-not-allowed">
+                          Upcoming
+                        </Button>
                       ) : (
                         <Link to="/cbt/$testId" params={{ testId: t.id }}>
                           <Button className="bg-slate-900 hover:bg-slate-800 text-white rounded-md px-8 py-6 font-bold shadow-md hover:scale-105 transition-transform">
