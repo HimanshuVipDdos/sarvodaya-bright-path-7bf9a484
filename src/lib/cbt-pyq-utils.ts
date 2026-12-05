@@ -324,19 +324,148 @@ export function normalizeCorrectOption(val: unknown): "a" | "b" | "c" | "d" {
   return "a"; // Safe fallback
 }
 
+export function sanitizeJsonText(rawInput: string): string {
+  let cleaned = rawInput
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim();
+
+  // Strip ```json ... ``` markdown code blocks anywhere in text
+  cleaned = cleaned.replace(/```(?:json)?/gi, "").trim();
+
+  // Fix invalid single-backslash escapes inside JSON strings (e.g. LaTeX \frac, \sqrt, \theta)
+  // Valid JSON escapes: \" \\ \/ \b \f \n \r \t \uXXXX
+  // Note: \f (\frac) and \t (\text, \theta, \times) can be LaTeX if followed by letters!
+  cleaned = cleaned.replace(/\\(frac|tfrac|dfrac|sqrt|text|textrm|textbf|mathrm|mathbf|theta|times|to|tau|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|lambda|mu|rho|div|pm|mp|neq|leq|geq|approx|equiv|propto|infty|circ|degree|angle|triangle|cdot|sum|prod|int|sin|cos|tan|sec|csc|cot|log|ln|lim|left|right|vec|hat|bar|underline|overline|boxed)/g, "\\\\$1");
+  cleaned = cleaned.replace(/\\([^"\\/bfnrtu\\])/g, "\\\\$1");
+
+  // Fix unescaped newlines/tabs inside double quotes
+  cleaned = cleaned.replace(/"([^"\\]*(?:\\.[^"\\]*)*)"/g, (match) =>
+    match.replace(/\r?\n/g, "\\n").replace(/\t/g, "\\t")
+  );
+
+  // Remove trailing commas before closing ] or }
+  cleaned = cleaned.replace(/,\s*([\]}])/g, "$1");
+
+  return cleaned;
+}
+
+/**
+ * Extracts all complete JSON objects cleanly even if:
+ * - Multiple JSON arrays `[...] [...]` were pasted back-to-back
+ * - ChatGPT/Gemini prose appears before/between arrays
+ * - The tail end of the JSON was truncated mid-question due to AI token limits
+ */
+export function robustExtractJsonItems(rawInput: string): {
+  items: any[];
+  envelopeMeta: { pyq: PyqMeta | null; topic?: string };
+  wasTruncated: boolean;
+} {
+  const sanitized = sanitizeJsonText(rawInput);
+
+  // Fast path: valid single JSON value
+  try {
+    const parsed = JSON.parse(sanitized);
+    if (Array.isArray(parsed)) {
+      return { items: parsed, envelopeMeta: { pyq: null }, wasTruncated: false };
+    }
+    if (parsed && typeof parsed === "object") {
+      const envPyq =
+        parsed.exam || parsed.year || parsed.shift || parsed.is_pyq
+          ? {
+              exam: parsed.exam || parsed.exam_name || undefined,
+              year: parsed.year || undefined,
+              shift: parsed.shift || parsed.session || undefined,
+              tier: parsed.tier || undefined,
+              paper: parsed.paper || undefined,
+              is_pyq: true,
+            }
+          : null;
+      const envTopic = parsed.topic || parsed.subject;
+      const arr = parsed.questions || parsed.items || parsed.data || [parsed];
+      return {
+        items: Array.isArray(arr) ? arr : [parsed],
+        envelopeMeta: { pyq: envPyq, topic: envTopic },
+        wasTruncated: false,
+      };
+    }
+  } catch {
+    // Fall through to multi-batch / truncated object recovery
+  }
+
+  // String-aware scanner for complete `{ ... }` objects (skipping any outer envelope if it wraps `questions`)
+  const items: any[] = [];
+  let inString = false;
+  let escaped = false;
+  let depth = 0;
+  let startIdx = -1;
+  let leftoverStart = -1;
+
+  for (let i = 0; i < sanitized.length; i++) {
+    const ch = sanitized[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+
+    if (ch === "{") {
+      if (depth === 0) {
+        startIdx = i;
+        leftoverStart = i;
+      }
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0 && startIdx !== -1) {
+        const block = sanitized.slice(startIdx, i + 1);
+        leftoverStart = -1;
+        try {
+          const obj = JSON.parse(block);
+          if (obj && typeof obj === "object") {
+            if (Array.isArray(obj.questions)) items.push(...obj.questions);
+            else if (Array.isArray(obj.data)) items.push(...obj.data);
+            else if (Array.isArray(obj.items)) items.push(...obj.items);
+            else items.push(obj);
+          }
+        } catch {
+          // Ignore malformed individual object
+        }
+        startIdx = -1;
+      } else if (depth < 0) {
+        depth = 0;
+      }
+    }
+  }
+
+  // Detect if trailing JSON was cut off mid-object
+  const wasTruncated = depth > 0 || inString || leftoverStart !== -1;
+
+  return {
+    items,
+    envelopeMeta: { pyq: null },
+    wasTruncated,
+  };
+}
+
 /**
  * Fault-Tolerant JSON Parser for Teacher Question Uploads.
- * Supports:
- * - Direct array `[...]`
- * - Envelope `{ exam: "...", year: 2024, questions: [...] }`
- * - Options as object `{ A: "...", B: "..." }` or array `["...", "..."]` or direct fields
- * - Inline diagrams `![alt](url)` and explicit `image_url`
- * - Detailed error feedback with line & question indices
+ * Supports unlimited questions, multi-batch pasted arrays, and recovers valid items
+ * even if AI output was truncated at the end.
  */
 export function parseTeacherJsonQuestions(rawInput: string): {
   success: boolean;
   questions: NormalizedQuestionPayload[];
   errors: string[];
+  warnings: string[];
   summary: {
     total: number;
     pyqCount: number;
@@ -344,77 +473,35 @@ export function parseTeacherJsonQuestions(rawInput: string): {
   };
 } {
   const errors: string[] = [];
+  const warnings: string[] = [];
   if (!rawInput || !rawInput.trim()) {
     return {
       success: false,
       questions: [],
       errors: ["Empty input provided. Please paste JSON content."],
+      warnings: [],
       summary: { total: 0, pyqCount: 0, diagramCount: 0 },
     };
   }
 
-  // 1. Text Sanitization (Word smart quotes, trailing commas, LaTeX backslash protection)
-  let sanitized = rawInput
-    .replace(/[\u201C\u201D]/g, '"') // Smart double quotes -> standard double quotes
-    .replace(/[\u2018\u2019]/g, "'") // Smart single quotes -> standard single quotes
-    .trim();
-
-  // Basic trailing comma fix in JSON arrays/objects: `, \n ]` or `, \n }`
-  sanitized = sanitized.replace(/,\s*([\]}])/g, "$1");
-
-  let parsedRaw: any;
-  try {
-    parsedRaw = JSON.parse(sanitized);
-  } catch (err: any) {
-    // Attempt fallback: try relaxing single quotes to double quotes if valid JSON wasn't formed
-    try {
-      const relaxed = sanitized
-        .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?:/g, '"$2":') // ensure quoted keys
-        .replace(/'/g, '"');
-      parsedRaw = JSON.parse(relaxed);
-    } catch {
-      return {
-        success: false,
-        questions: [],
-        errors: [`JSON Syntax Error: ${err.message}`],
-        summary: { total: 0, pyqCount: 0, diagramCount: 0 },
-      };
-    }
-  }
-
-  // 2. Unwrap Envelope (Batch-level default metadata)
-  let rawList: any[] = [];
-  let batchDefaultPyq: PyqMeta | null = null;
-  let batchDefaultTopic: string | undefined;
-
-  if (Array.isArray(parsedRaw)) {
-    rawList = parsedRaw;
-  } else if (typeof parsedRaw === "object" && parsedRaw !== null) {
-    if (parsedRaw.exam || parsedRaw.year || parsedRaw.shift || parsedRaw.is_pyq) {
-      batchDefaultPyq = {
-        exam: parsedRaw.exam || parsedRaw.exam_name || undefined,
-        year: parsedRaw.year || undefined,
-        shift: parsedRaw.shift || parsedRaw.session || undefined,
-        tier: parsedRaw.tier || undefined,
-        paper: parsedRaw.paper || undefined,
-        is_pyq: true,
-      };
-    }
-    batchDefaultTopic = parsedRaw.topic || parsedRaw.subject;
-    rawList =
-      parsedRaw.questions ||
-      parsedRaw.items ||
-      parsedRaw.data ||
-      [parsedRaw];
-  }
+  const { items: rawList, envelopeMeta, wasTruncated } = robustExtractJsonItems(rawInput);
+  const batchDefaultPyq = envelopeMeta.pyq;
+  const batchDefaultTopic = envelopeMeta.topic;
 
   if (!Array.isArray(rawList) || rawList.length === 0) {
     return {
       success: false,
       questions: [],
-      errors: ["No questions found in the provided JSON."],
+      errors: ["No complete question objects found. Make sure each item has question_text and options A–D."],
+      warnings: [],
       summary: { total: 0, pyqCount: 0, diagramCount: 0 },
     };
+  }
+
+  if (wasTruncated) {
+    warnings.push(
+      `Your JSON was cut off at the end (ChatGPT/AI output limit). Salvaged ${rawList.length} complete questions cleanly — you can import these now and paste the remaining batch next!`,
+    );
   }
 
   // 3. Normalize Each Question
@@ -598,10 +685,17 @@ export function parseTeacherJsonQuestions(rawInput: string): {
     });
   });
 
+  // If some valid questions were extracted, demote single-item skip notes to warnings so user isn't blocked
+  if (questions.length > 0 && errors.length > 0) {
+    warnings.push(...errors);
+    errors.length = 0;
+  }
+
   return {
-    success: errors.length === 0,
+    success: questions.length > 0 && errors.length === 0,
     questions,
     errors,
+    warnings,
     summary: {
       total: questions.length,
       pyqCount,

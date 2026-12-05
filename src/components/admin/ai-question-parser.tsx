@@ -721,19 +721,19 @@ export function AiQuestionParser({
                 </div>
 
                 {/* AI prompt helper */}
-                <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3 space-y-1">
-                  <p className="text-[11px] font-semibold text-primary">💡 ChatGPT / Gemini se 100+ Questions generate karein</p>
-                  <p className="text-[10px] text-muted-foreground">Prompt copy karein aur AI ko dein:</p>
-                  <div className="bg-background rounded-lg p-2 text-[10px] font-mono text-slate-700 select-all overflow-x-auto">
-                    {`Generate [number] MCQ questions for [topic] in valid JSON array format:\n[\n  {\n    "question_text": "...",\n    "option_a": "...",\n    "option_b": "...",\n    "option_c": "...",\n    "option_d": "...",\n    "correct_option": "a",\n    "topic": "[topic]",\n    "marks": 1\n  }\n]`}
+                <div className="rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-primary">💡 ChatGPT / Gemini Prompt (Anti-Cutoff 40Q Batches + Hint + Solution)</p>
+                  <p className="text-[10px] text-muted-foreground">Copy this prompt when generating 80–150+ questions so AI never cuts off mid-JSON:</p>
+                  <div className="bg-background rounded-lg p-2 text-[10px] font-mono text-slate-700 select-all overflow-x-auto whitespace-pre-wrap">
+                    {`Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] in a valid JSON array.\nDo NOT stop mid-object; output compact valid JSON with double-escaped LaTeX (\\\\frac, \\\\sqrt) and STOP after Q40 so I can ask "Continue Batch 2" for Q41–Q80.\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`}
                   </div>
                   <button
                     onClick={() => {
-                      const prompt = `Generate [number] MCQ questions for [topic] in valid JSON array format:\n[\n  {\n    "question_text": "...",\n    "option_a": "...",\n    "option_b": "...",\n    "option_c": "...",\n    "option_d": "...",\n    "correct_option": "a",\n    "topic": "[topic]",\n    "marks": 1\n  }\n]`;
+                      const prompt = `Generate 40 MCQ questions (Batch 1: Q1–Q40) for [EXAM/SUBJECT] in a valid JSON array.\nDo NOT stop mid-object; output compact valid JSON with double-escaped LaTeX (\\\\frac, \\\\sqrt) and STOP after Q40 so I can ask "Continue Batch 2" for Q41–Q80.\nSchema per item:\n{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Step-by-step solution"}`;
                       navigator.clipboard?.writeText(prompt);
-                      toast.success("Prompt copied to clipboard!");
+                      toast.success("Anti-cutoff JSON prompt copied!");
                     }}
-                    className="text-[10px] text-primary hover:underline"
+                    className="text-[10px] font-semibold text-primary hover:underline"
                   >
                     Copy prompt
                   </button>

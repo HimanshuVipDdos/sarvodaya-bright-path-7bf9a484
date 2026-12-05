@@ -67,8 +67,46 @@ export function JsonQuestionImporter({
   const [jsonText, setJsonText] = useState("");
   const [isImporting, setIsImporting] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
+  const [sessionAddedCount, setSessionAddedCount] = useState(0);
+  const [activePromptKey, setActivePromptKey] = useState<"paper" | "doc" | "fresh">("paper");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const AI_PROMPTS: Record<"paper" | "doc" | "fresh", { label: string; desc: string; prompt: string }> = {
+    paper: {
+      label: "📄 Paper / PDF -> JSON",
+      desc: "Extract all MCQs from an existing exam paper, PDF, or photo",
+      prompt: `Extract ALL MCQ questions from the provided paper/text in valid JSON array format.
+IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
+1. Output 40 questions at a time (Batch 1: Q1–Q40), then STOP and ask me "Send Batch 2 for Q41–Q80".
+2. Return ONLY a raw JSON array [...] with NO extra text. Escape LaTeX backslashes as \\\\frac, \\\\sqrt, etc.
+3. Preserve exact question numbers, options, and subject sections in "topic".
+Schema per question:
+{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue without giving answer","explanation":"Clear step-by-step solution"}`,
+    },
+    doc: {
+      label: "📚 Notes / Document -> JSON",
+      desc: "Generate exam-level MCQs from your study notes, chapter PDF, or textbook",
+      prompt: `Read the provided notes/document and create high-quality exam MCQ questions in valid JSON array format.
+IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
+1. Generate 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Continue for next 40 questions".
+2. Return ONLY a valid JSON array [...]. Escape LaTeX backslashes as \\\\frac, \\\\sqrt.
+3. Cover all key concepts & categorize each item clearly using "topic".
+Schema per question:
+{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Chapter","marks":1,"hint":"Short helpful clue","explanation":"Step-by-step concept explanation"}`,
+    },
+    fresh: {
+      label: "✨ Fresh Mock Test Paper",
+      desc: "Create a brand-new full-length test paper (e.g. 80–150 Qs) section by section",
+      prompt: `Create a fresh full-length competitive exam mock test (Exam: [UP Police / SSC / JEE / Other], Total Questions: [80 or 100]) divided across sections (e.g. Reasoning, General Awareness, Quantitative Aptitude, Hindi/English).
+IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
+1. Send strictly 40 questions per message (Batch 1: Q1–Q40) in compact valid JSON array [...] format, then STOP and wait for me to say "Continue Batch 2" for Q41–Q80.
+2. Never stop mid-object! Always close the array cleanly with ].
+3. Escape all LaTeX backslashes (\\\\frac, \\\\sqrt, \\\\times).
+Schema per question:
+{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
+    },
+  };
 
   // Multi-image upload states
   const [uploadedImages, setUploadedImages] = useState<UploadedDiagram[]>([]);
