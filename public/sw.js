@@ -1,4 +1,4 @@
-const CACHE_NAME = "sarvodaya-static-v2";
+const CACHE_NAME = "sarvodaya-static-v3";
 // Do not pre-cache authenticated or HTML routes. A cached /dashboard document
 // can reference an older JS build after deployment, which causes a blank page
 // until the user refreshes.
@@ -25,6 +25,12 @@ self.addEventListener("fetch", (event) => {
   // This prevents stale dashboard markup after a login or deployment.
   if (event.request.mode === "navigate") {
     event.respondWith(fetch(event.request).catch(() => caches.match("/")));
+    return;
+  }
+
+  // Never serve stale JS/CSS/API responses from SW cache
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/_server") || url.pathname.startsWith("/api/")) {
     return;
   }
 
