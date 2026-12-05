@@ -639,11 +639,6 @@ function FieldsForm({
       } catch {}
 
       try {
-        const { data: pastLec } = await supabase.from("lectures").select("faculty").not("faculty", "is", null).limit(60);
-        (pastLec ?? []).forEach((r: any) => { if (r.faculty) addName(r.faculty); });
-      } catch {}
-
-      try {
         const raw = localStorage.getItem("sarvodaya_custom_faculties");
         if (raw) {
           const arr: string[] = JSON.parse(raw);

@@ -633,14 +633,6 @@ function ClassForm({
         });
       } catch {}
 
-      // 4. Previously entered lecture faculty names
-      try {
-        const { data: pastLec } = await supabase.from("lectures").select("faculty").not("faculty", "is", null).limit(100);
-        (pastLec ?? []).forEach((row: any) => {
-          if (row.faculty) addName(row.faculty);
-        });
-      } catch {}
-
       // 5. Custom faculty stored in localStorage
       try {
         const raw = localStorage.getItem("sarvodaya_custom_faculties");
