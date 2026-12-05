@@ -45,21 +45,31 @@ export const grantBatchAccess = createServerFn({ method: "POST" })
       .maybeSingle();
     const adminName = adminProfile?.full_name ?? "Admin";
 
-    const { error: upErr } = await (supabaseAdmin.from("enrollments") as any).upsert(
-      {
-        user_id: userId,
-        batch_id: data.batch_id,
-        status: "active",
-        payment_status: data.payment_status ?? "paid",
-        payment_provider: "admin_grant",
-        amount_paid_inr: data.amount_paid_inr ?? 0,
-        expires_at: data.expires_at ?? null,
-        enrolled_by: context.userId,
-        enrolled_by_name: adminName,
-      },
-      { onConflict: "user_id,batch_id" },
-    );
+    const { data: enrolledRow, error: upErr } = await (supabaseAdmin.from("enrollments") as any)
+      .upsert(
+        {
+          user_id: userId,
+          batch_id: data.batch_id,
+          status: "active",
+          payment_status: data.payment_status ?? "paid",
+          payment_provider: "admin_grant",
+          amount_paid_inr: data.amount_paid_inr ?? 0,
+          expires_at: data.expires_at ?? null,
+          enrolled_by: context.userId,
+          enrolled_by_name: adminName,
+        },
+        { onConflict: "user_id,batch_id" },
+      )
+      .select("id, amount_paid_inr")
+      .maybeSingle();
     if (upErr) throw new Error(upErr.message);
+
+    const { recordEnrollmentTeacherSplitsHelper } = await import("@/lib/teacher-earnings.functions");
+    await recordEnrollmentTeacherSplitsHelper(supabaseAdmin, {
+      batchId: data.batch_id,
+      enrollmentId: enrolledRow?.id ?? null,
+      grossAmountInr: Number(data.amount_paid_inr ?? enrolledRow?.amount_paid_inr ?? 0),
+    });
 
     return { ok: true, user_id: userId };
   });

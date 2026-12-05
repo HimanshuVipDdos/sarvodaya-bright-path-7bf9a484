@@ -8,6 +8,7 @@ import {
   Loader2, Trophy, Search, ArrowLeft, Award, Clock, Target, TrendingUp,
   TrendingDown, CheckCircle2, XCircle, MinusCircle, Flame, Sparkles,
   History, BarChart3, AlertTriangle, Zap, BookOpen, ExternalLink, Lightbulb,
+  Bookmark, Share2, RotateCcw,
 } from "lucide-react";
 import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
@@ -53,7 +54,32 @@ function ResultPage() {
   const { testId } = Route.useParams();
   const search = Route.useSearch();
   const fetchResult = useServerFn(getCbtAttemptResult);
-  const [reviewFilter, setReviewFilter] = useState<"wrong" | "all" | "correct" | "unanswered">("wrong");
+  const [reviewFilter, setReviewFilter] = useState<"wrong" | "all" | "correct" | "unanswered" | "bookmarked">("all");
+  const [activeTab, setActiveTab] = useState<"overview" | "solutions" | "leaderboard">("overview");
+  const [subjectFilter, setSubjectFilter] = useState<string>("all");
+  const [langMode, setLangMode] = useState<"both" | "en" | "hi">("both");
+  const bookmarkStorageKey = `cbt_bookmarks_${testId}`;
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const saved = localStorage.getItem(bookmarkStorageKey);
+      return saved ? new Set(JSON.parse(saved)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  const toggleBookmark = (qid: string) => {
+    setBookmarkedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(qid)) next.delete(qid);
+      else next.add(qid);
+      try {
+        localStorage.setItem(bookmarkStorageKey, JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+  };
 
   const { data: latestAttemptId, isLoading: findingAttempt } = useQuery({
     queryKey: ["cbt-latest-attempt", testId],
@@ -82,13 +108,23 @@ function ResultPage() {
     queryFn: () => fetchResult({ data: { attempt_id: effectiveAttemptId! } }),
   });
 
+  const subjectsList = useMemo(() => {
+    const s = new Set<string>();
+    ((data?.all_answers ?? []) as any[]).forEach((q) => s.add(q.topic || "General"));
+    return Array.from(s);
+  }, [data?.all_answers]);
+
   const filteredQuestions = useMemo(() => {
-    const list = (data?.all_answers ?? []) as any[];
+    let list = (data?.all_answers ?? []) as any[];
+    if (subjectFilter !== "all") {
+      list = list.filter((q) => (q.topic || "General") === subjectFilter);
+    }
     if (reviewFilter === "all") return list;
     if (reviewFilter === "correct") return list.filter((q) => q.is_correct);
     if (reviewFilter === "unanswered") return list.filter((q) => !q.selected_option);
+    if (reviewFilter === "bookmarked") return list.filter((q) => bookmarkedIds.has(q.question_id) || q.is_bookmarked);
     return list.filter((q) => !q.is_correct && !!q.selected_option);
-  }, [data?.all_answers, reviewFilter]);
+  }, [data?.all_answers, reviewFilter, subjectFilter, bookmarkedIds]);
 
   function downloadCertificate() {
     if (!data) return;
@@ -268,6 +304,18 @@ function ResultPage() {
                 <span className={cn("inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold", verdict.color)}>
                   {verdict.label}
                 </span>
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold",
+                    (analytics as any)?.cutoff_cleared !== false
+                      ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
+                      : "border-rose-400/40 bg-rose-500/20 text-rose-200",
+                  )}
+                >
+                  {(analytics as any)?.cutoff_cleared !== false
+                    ? `Cutoff Cleared (≥ ${formatScore((analytics as any)?.cutoff_marks ?? 0)})`
+                    : `Missed Cutoff by ${formatScore((analytics as any)?.cutoff_diff ?? 0)} marks`}
+                </span>
                 {track?.score_delta_percent != null && (
                   <span className={cn(
                     "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold",
@@ -290,6 +338,42 @@ function ResultPage() {
                 <span>•</span>
                 <span>Submitted: {new Date(a.submitted_at ?? Date.now()).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
               </p>
+
+              <div className="pt-2 flex flex-wrap items-center gap-2.5">
+                <Button
+                  size="sm"
+                  onClick={() => setActiveTab("solutions")}
+                  className="rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold"
+                >
+                  <BookOpen className="h-3.5 w-3.5 mr-1.5" /> View Detailed Solutions
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20"
+                >
+                  <Link to="/cbt/$testId" params={{ testId }}>
+                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Re-attempt Test
+                  </Link>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20"
+                  onClick={() => {
+                    const msg = `I scored ${formatScore(a.score)}/${a.max_score} (Rank #${data.rank}, ${analytics?.percentile ?? 100}%ile) in ${a.test?.title ?? "CBT Mock Test"} on Sarvodaya Adhyeta!`;
+                    if (navigator.share) {
+                      navigator.share({ title: "CBT Scorecard", text: msg, url: window.location.href }).catch(() => {});
+                    } else if (navigator.clipboard) {
+                      navigator.clipboard.writeText(`${msg} ${window.location.href}`);
+                      toast.success("Scorecard summary copied to clipboard!");
+                    }
+                  }}
+                >
+                  <Share2 className="h-3.5 w-3.5 mr-1.5" /> Share Scorecard
+                </Button>
+              </div>
             </div>
 
             <div className="relative flex flex-wrap items-center gap-5 sm:gap-7">
@@ -322,25 +406,25 @@ function ResultPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Net Score</div>
+                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Total Score</div>
                   <div className="mt-1 text-xl font-extrabold text-white tabular-nums">
                     {formatScore(a.score)}<span className="text-xs font-normal text-slate-400">/{a.max_score}</span>
                   </div>
                 </div>
                 <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 backdrop-blur-md">
-                  <div className="text-[10px] uppercase tracking-wider text-amber-200">Rank & Percentile</div>
+                  <div className="text-[10px] uppercase tracking-wider text-amber-200">AIR & Percentile</div>
                   <div className="mt-1 text-xl font-extrabold text-amber-300 tabular-nums">
                     #{data.rank}<span className="text-xs font-normal text-amber-200/75">/{data.total_participants}</span>
                   </div>
                   <div className="text-[10px] text-amber-200/90">{analytics?.percentile ?? 100}%ile</div>
                 </div>
                 <div className="col-span-2 sm:col-span-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Time Taken</div>
+                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Accuracy & Time</div>
                   <div className="mt-1 text-xl font-extrabold text-sky-300 tabular-nums">
-                    {fmtDuration(analytics?.time_taken_seconds)}
+                    {analytics?.accuracy_percent ?? 0}%
                   </div>
                   <div className="text-[10px] text-slate-400">
-                    {analytics?.avg_time_per_question_sec ? `${analytics.avg_time_per_question_sec}s / Q` : "Timed"}
+                    {a.correct_count + a.wrong_count}/{a.total_questions} Qs · {fmtDuration(analytics?.time_taken_seconds)}
                   </div>
                 </div>
               </div>
@@ -348,6 +432,36 @@ function ResultPage() {
           </div>
         </motion.div>
 
+        {/* 3 INSTANT-SWITCH TABS */}
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 bg-background/80 p-1.5 shadow-2xs">
+          {[
+            { id: "overview", label: "Overview & Comparison", icon: BarChart3 },
+            { id: "solutions", label: `Step-by-Step Solutions (${data.all_answers?.length ?? 0})`, icon: BookOpen },
+            { id: "leaderboard", label: `AIR Leaderboard (#${data.rank})`, icon: Trophy },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as any)}
+                className={cn(
+                  "flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition cursor-pointer",
+                  active
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === "overview" && (
+          <>
         {/* 2. SCORE ANATOMY & PEER BENCHMARKS */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="glass-strong rounded-2xl border border-border/60 p-4">
@@ -535,6 +649,16 @@ function ResultPage() {
                     </div>
                   </div>
                 )}
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+                    <div className="text-[10px] font-bold uppercase text-amber-700">Overtime Mistakes (&gt;90s)</div>
+                    <div className="mt-1 text-lg font-extrabold text-amber-800">{(analytics as any)?.overtime_mistakes_count ?? 0}</div>
+                  </div>
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
+                    <div className="text-[10px] font-bold uppercase text-rose-700">Silly Mistakes (&lt;15s)</div>
+                    <div className="mt-1 text-lg font-extrabold text-rose-800">{(analytics as any)?.silly_mistakes_count ?? 0}</div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -723,46 +847,92 @@ function ResultPage() {
           </div>
         )}
 
-        {/* 6. INLINE QUESTION-WISE SOLUTIONS PREVIEW (with MathText) */}
-        {(data.all_answers?.length ?? 0) > 0 && (
-          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          </>
+        )}
+
+        {/* TAB 2: STEP-BY-STEP SOLUTIONS */}
+        {activeTab === "solutions" && (data.all_answers?.length ?? 0) > 0 && (
+          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold">Question-by-Question Review</h2>
-                <p className="text-xs text-muted-foreground">Inspect your exact choices vs verified solutions</p>
+                <h2 className="text-base font-bold">Step-by-Step Solutions</h2>
+                <p className="text-xs text-muted-foreground">Inspect your choices, peer accuracy, time spent & verified solutions</p>
               </div>
-              <div className="flex flex-wrap gap-1 rounded-full bg-muted p-1 text-xs">
-                {[
-                  { key: "wrong", label: `Wrong (${wrongOnlyCount})` },
-                  { key: "unanswered", label: `Skipped (${skippedOnlyCount})` },
-                  { key: "correct", label: `Correct (${correctOnlyCount})` },
-                  { key: "all", label: `All (${data.all_answers.length})` },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    onClick={() => setReviewFilter(tab.key as any)}
-                    className={cn(
-                      "rounded-full px-3 py-1 font-medium transition",
-                      reviewFilter === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Subject Dropdown */}
+                <select
+                  value={subjectFilter}
+                  onChange={(e) => setSubjectFilter(e.target.value)}
+                  className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold"
+                >
+                  <option value="all">All Subjects</option>
+                  {subjectsList.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                {/* Bilingual Switcher */}
+                <div className="inline-flex items-center rounded-xl border border-border bg-muted p-0.5 text-[11px] font-bold">
+                  {(["both", "en", "hi"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setLangMode(m)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-lg transition cursor-pointer",
+                        langMode === m ? "bg-background text-foreground shadow-xs" : "text-muted-foreground",
+                      )}
+                    >
+                      {m === "both" ? "EN/हिं" : m === "en" ? "EN" : "हिंदी"}
+                    </button>
+                  ))}
+                </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 rounded-2xl bg-muted p-1.5 text-xs">
+              {[
+                { key: "all", label: `All (${data.all_answers.length})` },
+                { key: "correct", label: `Correct (${correctOnlyCount})` },
+                { key: "wrong", label: `Incorrect (${wrongOnlyCount})` },
+                { key: "unanswered", label: `Unattempted (${skippedOnlyCount})` },
+                { key: "bookmarked", label: `Bookmarked (${bookmarkedIds.size})` },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setReviewFilter(tab.key as any)}
+                  className={cn(
+                    "rounded-xl px-3 py-1.5 font-semibold transition cursor-pointer",
+                    reviewFilter === tab.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {filteredQuestions.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                No questions in this filter!
+                No questions match this filter!
               </div>
             ) : (
               <div className="space-y-3">
-                {filteredQuestions.slice(0, 25).map((q: any, idx: number) => {
+                {filteredQuestions.map((q: any, idx: number) => {
                   const rich = parseQuestionRichContent(q.question_text, q.topic);
+                  const isBookmarked = bookmarkedIds.has(q.question_id) || Boolean(q.is_bookmarked);
+                  const pickLang = (str: string) => {
+                    if (langMode === "both" || !str) return str;
+                    const sep = str.includes("||") ? "||" : str.includes("\n---\n") ? "\n---\n" : null;
+                    if (!sep) return str;
+                    const parts = str.split(sep).map((p) => p.trim()).filter(Boolean);
+                    if (parts.length < 2) return str;
+                    const hasHi = (s: string) => /[\u0900-\u097F]/.test(s);
+                    return langMode === "hi" ? (parts.find(hasHi) ?? parts[1]) : (parts.find((p) => !hasHi(p)) ?? parts[0]);
+                  };
+
                   return (
-                    <div key={q.question_id ?? idx} className="rounded-2xl border border-border/60 bg-background/60 p-4">
-                      <div className="flex items-start justify-between gap-3">
+                    <div key={q.question_id ?? idx} className="rounded-2xl border border-border/60 bg-background/70 p-4 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex items-start gap-2.5 text-sm font-semibold min-w-0 flex-1">
                           {q.is_correct ? (
                             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
@@ -772,12 +942,30 @@ function ResultPage() {
                             <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                           )}
                           <div className="min-w-0 flex-1">
-                            <MathText text={rich.cleanText} />
+                            <MathText text={pickLang(rich.cleanText)} />
                           </div>
                         </div>
-                        <Badge variant="outline" className="shrink-0 text-[10px]">{q.topic}</Badge>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <Badge variant="outline" className="text-[10px]">{q.topic}</Badge>
+                          <Badge variant="secondary" className="text-[10px]">
+                            Your: {q.time_spent_seconds ?? 0}s vs Avg: {q.avg_peer_time_seconds ?? 30}s
+                          </Badge>
+                          <Badge className="bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px]">
+                            {q.peer_accuracy_percent ?? 50}% got right
+                          </Badge>
+                          <Button
+                            size="sm"
+                            variant={isBookmarked ? "default" : "outline"}
+                            onClick={() => toggleBookmark(q.question_id)}
+                            className="h-7 px-2.5 text-[11px] rounded-lg"
+                          >
+                            <Bookmark className="h-3 w-3 mr-1" />
+                            {isBookmarked ? "Bookmarked" : "Bookmark"}
+                          </Button>
+                        </div>
                       </div>
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
+
+                      <div className="grid gap-2 sm:grid-cols-2 text-xs">
                         {OPTION_KEYS.map((opt) => {
                           const isCorr = opt === q.correct_option;
                           const isSel = opt === q.selected_option;
@@ -795,7 +983,7 @@ function ResultPage() {
                             >
                               <span className="flex items-baseline gap-1.5 min-w-0">
                                 <strong className="uppercase shrink-0">{opt})</strong>
-                                <MathText text={q[OPTION_FIELDS[opt]]} inline />
+                                <MathText text={pickLang(q[OPTION_FIELDS[opt]] ?? "")} inline />
                               </span>
                               {isCorr && <span className="shrink-0 text-[10px] font-bold">✓ Correct</span>}
                               {isSel && !isCorr && <span className="shrink-0 text-[10px] font-bold">✗ Yours</span>}
@@ -805,36 +993,116 @@ function ResultPage() {
                       </div>
 
                       {rich.hint && (
-                        <div className="mt-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
                           <div className="font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1 mb-0.5">
                             <Lightbulb className="h-3.5 w-3.5" /> Hint
                           </div>
-                          <MathText text={rich.hint} />
+                          <MathText text={pickLang(rich.hint)} />
                         </div>
                       )}
 
                       {rich.explanation && (
-                        <div className="mt-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
                           <div className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1 mb-0.5">
-                            <BookOpen className="h-3.5 w-3.5" /> Solution (हल)
+                            <BookOpen className="h-3.5 w-3.5" /> Explanation / Solution
                           </div>
-                          <MathText text={rich.explanation} />
+                          <MathText text={pickLang(rich.explanation)} />
                         </div>
                       )}
                     </div>
                   );
                 })}
-                {filteredQuestions.length > 25 && effectiveAttemptId && (
-                  <div className="text-center pt-2">
-                    <Link to="/cbt/$testId/mistakes" params={{ testId }} search={{ attempt: effectiveAttemptId }}>
-                      <Button variant="outline" size="sm" className="rounded-full">
-                        View All {filteredQuestions.length} Questions →
-                      </Button>
-                    </Link>
-                  </div>
-                )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 3: AIR LEADERBOARD (Top-3 Podium + Top-50 + Sticky Your Rank Bar) */}
+        {activeTab === "leaderboard" && (
+          <div className="space-y-6 pb-16">
+            {(() => {
+              const lb = ((data as any)?.leaderboard ?? []) as any[];
+              const top3 = lb.slice(0, 3);
+              return (
+                <>
+                  {top3.length > 0 && (
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      {top3.map((entry: any) => (
+                        <div
+                          key={entry.attempt_id}
+                          className={cn(
+                            "rounded-2xl border p-5 text-center shadow-2xs",
+                            entry.rank === 1
+                              ? "border-amber-300 bg-gradient-to-b from-amber-50 to-white"
+                              : "border-slate-200 bg-white",
+                          )}
+                        >
+                          <div className="text-xs font-extrabold uppercase tracking-wider text-amber-600">
+                            AIR #{entry.rank}
+                          </div>
+                          <div className="mt-1 text-lg font-extrabold text-slate-900 truncate">
+                            {entry.name} {entry.is_me ? "(You)" : ""}
+                          </div>
+                          <div className="mt-2 text-2xl font-black text-indigo-600">
+                            {formatScore(entry.score)} <span className="text-xs font-normal text-slate-500">/ {entry.max_score}</span>
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            {entry.accuracy}% Acc · {fmtDuration(entry.time_taken_seconds)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
+                    <h2 className="text-base font-bold mb-4">Top 50 All-India Rankers</h2>
+                    {lb.length === 0 ? (
+                      <div className="py-8 text-center text-sm text-muted-foreground">No leaderboard entries yet.</div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-border text-left text-xs font-bold uppercase text-muted-foreground">
+                              <th className="py-2.5 pr-3">Rank</th>
+                              <th className="py-2.5 pr-3">Aspirant</th>
+                              <th className="py-2.5 pr-3">Score</th>
+                              <th className="py-2.5 pr-3">Accuracy</th>
+                              <th className="py-2.5 text-right">Time</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border/40">
+                            {lb.map((row: any) => (
+                              <tr key={row.attempt_id} className={row.is_me ? "bg-indigo-50/70 font-bold" : ""}>
+                                <td className="py-2.5 pr-3 font-mono">#{row.rank}</td>
+                                <td className="py-2.5 pr-3">{row.name} {row.is_me ? "(You)" : ""}</td>
+                                <td className="py-2.5 pr-3 tabular-nums">{formatScore(row.score)}/{row.max_score}</td>
+                                <td className="py-2.5 pr-3 text-emerald-600 tabular-nums">{row.accuracy}%</td>
+                                <td className="py-2.5 text-right text-muted-foreground">{fmtDuration(row.time_taken_seconds)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Sticky Your Rank Bar */}
+                  <div className="sticky bottom-16 md:bottom-4 z-20 rounded-2xl border-2 border-indigo-500 bg-slate-900 text-white px-5 py-3.5 shadow-xl flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-extrabold">
+                        Your AIR #{data.rank}
+                      </span>
+                      <span className="text-sm font-bold">{data.student_name}</span>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs sm:text-sm font-semibold">
+                      <span>Score: {formatScore(a.score)}/{a.max_score}</span>
+                      <span>Percentile: {analytics?.percentile ?? 100}%</span>
+                      <span>Accuracy: {analytics?.accuracy_percent ?? 0}%</span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
       </div>

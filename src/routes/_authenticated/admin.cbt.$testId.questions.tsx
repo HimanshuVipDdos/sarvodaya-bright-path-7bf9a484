@@ -612,10 +612,10 @@ function QuestionsAdmin() {
               </div>
               <h3 className="font-extrabold text-slate-900 text-xs sm:text-sm group-hover:text-amber-700 transition-colors flex items-center gap-1.5">
                 JSON Bulk Importer
-                <span className="text-[9px] font-black uppercase text-amber-800 bg-amber-200/70 px-1 py-0.2 rounded">PYQ</span>
+                <span className="text-[9px] font-black uppercase text-amber-800 bg-amber-200/70 px-1 py-0.2 rounded">MAIN</span>
               </h3>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Upload question bank JSON with PYQ exam/year tags, diagrams, and full solutions in 1 click.
+                Unlimited JSON upload (auto-recovers cut-off JSON, multi-batch paste, built-in AI prompts, hints & solutions).
               </p>
             </div>
             <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 group-hover:translate-x-0.5 transition-transform">

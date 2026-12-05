@@ -1,12 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Plus, ListChecks, Trophy, Users, FolderPlus } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Plus, ListChecks, Trophy, Users, FolderPlus, Percent, Trash2, Save } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { BatchFolderManager } from "@/components/admin/batch-folder-manager";
+import {
+  getBatchTeacherSplits,
+  listAssignableTeachers,
+  saveBatchTeacherSplits,
+} from "@/lib/teacher-earnings.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/batches/$batchId")({
   component: BatchManage,
@@ -14,6 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/batches/$batchId")({
 
 function BatchManage() {
   const { batchId } = useParams({ from: "/_authenticated/admin/batches/$batchId" });
+  const qc = useQueryClient();
   const [foldersOpen, setFoldersOpen] = useState(false);
 
   const { data: batch } = useQuery({
@@ -43,6 +51,39 @@ function BatchManage() {
       return count ?? 0;
     },
   });
+
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["admin", "assignable-teachers"],
+    queryFn: () => listAssignableTeachers(),
+  });
+
+  const { data: savedSplits = [] } = useQuery({
+    queryKey: ["admin", "batch-teacher-splits", batchId],
+    queryFn: () => getBatchTeacherSplits({ data: { batchId } }),
+  });
+
+  const [splits, setSplits] = useState<{ teacher_user_id: string; teacher_name: string; share_percent: number }[]>([]);
+
+  useEffect(() => {
+    setSplits(
+      (savedSplits ?? []).map((s: any) => ({
+        teacher_user_id: s.teacher_user_id,
+        teacher_name: s.teacher_name,
+        share_percent: Number(s.share_percent) || 0,
+      })),
+    );
+  }, [savedSplits]);
+
+  const saveSplitsMut = useMutation({
+    mutationFn: () => saveBatchTeacherSplits({ data: { batchId, splits } }),
+    onSuccess: () => {
+      toast.success("Teacher revenue split saved");
+      qc.invalidateQueries({ queryKey: ["admin", "batch-teacher-splits", batchId] });
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to save splits"),
+  });
+
+  const totalPct = splits.reduce((sum, s) => sum + (Number(s.share_percent) || 0), 0);
 
   return (
     <Section>
@@ -79,6 +120,119 @@ function BatchManage() {
         <div className="glass-strong rounded-2xl p-5">
           <div className="text-sm text-muted-foreground">Fees</div>
           <div className="mt-2 text-2xl font-bold">₹{(batch?.fees_inr ?? 0).toLocaleString("en-IN")}</div>
+        </div>
+      </div>
+
+      {/* MULTI-TEACHER REVENUE SPLIT PANEL */}
+      <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Percent className="h-4 w-4 text-indigo-600" />
+              Teacher Revenue Split
+            </h2>
+            <p className="text-xs text-slate-500">
+              Assign one or more teachers with fixed share %. Automatically logged in Teacher Wallet on every enrollment.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant={totalPct > 100 ? "destructive" : "outline"}>
+              Total Split: {totalPct}%
+            </Badge>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={teachers.length === 0}
+              onClick={() => {
+                const nextTeacher = teachers.find(
+                  (t: any) => !splits.some((s) => s.teacher_user_id === t.user_id),
+                ) ?? teachers[0];
+                if (!nextTeacher) return;
+                setSplits((prev) => [
+                  ...prev,
+                  {
+                    teacher_user_id: nextTeacher.user_id,
+                    teacher_name: nextTeacher.full_name,
+                    share_percent: 25,
+                  },
+                ]);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" /> Add Teacher
+            </Button>
+          </div>
+        </div>
+
+        {splits.length === 0 ? (
+          <div className="py-4 text-xs text-slate-500">
+            No teacher revenue splits configured for this batch (100% platform revenue).
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {splits.map((s, idx) => (
+              <div key={`${s.teacher_user_id}-${idx}`} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
+                <select
+                  className="flex-1 min-w-[200px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                  value={s.teacher_user_id}
+                  onChange={(e) => {
+                    const chosen = teachers.find((t: any) => t.user_id === e.target.value);
+                    setSplits((prev) =>
+                      prev.map((row, i) =>
+                        i === idx
+                          ? {
+                              ...row,
+                              teacher_user_id: e.target.value,
+                              teacher_name: chosen?.full_name || "Teacher",
+                            }
+                          : row,
+                      ),
+                    );
+                  }}
+                >
+                  {teachers.map((t: any) => (
+                    <option key={t.user_id} value={t.user_id}>
+                      {t.full_name} ({t.role})
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="w-24"
+                    value={s.share_percent}
+                    onChange={(e) => {
+                      const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                      setSplits((prev) =>
+                        prev.map((row, i) => (i === idx ? { ...row, share_percent: val } : row)),
+                      );
+                    }}
+                  />
+                  <span className="text-sm font-bold text-slate-600">%</span>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setSplits((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  <Trash2 className="h-4 w-4 text-rose-500" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-4 flex justify-end">
+          <Button
+            size="sm"
+            disabled={saveSplitsMut.isPending || totalPct > 100}
+            onClick={() => saveSplitsMut.mutate()}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white"
+          >
+            <Save className="h-3.5 w-3.5 mr-1.5" />
+            {saveSplitsMut.isPending ? "Saving..." : "Save Revenue Splits"}
+          </Button>
         </div>
       </div>
 

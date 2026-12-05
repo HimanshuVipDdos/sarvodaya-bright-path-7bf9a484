@@ -401,4 +401,29 @@ a:active,
   transform: scale(0.985);
 }
 
+/* Prevent closed portals/overlays or toast wrappers from intercepting first clicks */
+[data-state="closed"][data-radix-portal],
+[data-radix-popper-content-wrapper]:has([data-state="closed"]),
+[data-sonner-toaster] {
+  pointer-events: none;
+}
+
+[data-sonner-toast] {
+  pointer-events: auto;
+}
+
+/* CBT anti-copy / anti-drag lock */
+.cbt-exam-lock {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.cbt-exam-lock img {
+  -webkit-user-drag: none;
+  user-drag: none;
+  pointer-events: none;
+}
+
 

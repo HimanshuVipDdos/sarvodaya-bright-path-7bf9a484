@@ -10,7 +10,7 @@ import {
   LayoutGrid, X, Check, ShieldAlert, Lightbulb
 } from "lucide-react";
 import { toast } from "sonner";
-import { startCbtAttempt, submitCbtAttempt } from "@/lib/cbt.functions";
+import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress } from "@/lib/cbt.functions";
 import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -184,30 +184,139 @@ function useTimer(durationMinutes: number, onTimeUp: () => void) {
   return { secondsLeft, formatted: format(secondsLeft) };
 }
 
-/* ============ TAB SWITCH ANTI-CHEAT (With 3 warnings) ============ */
+/* ============ BILINGUAL & PRELOAD HELPERS ============ */
+function bilingualSplit(raw: string | undefined | null, lang: "both" | "en" | "hi"): string {
+  if (!raw) return "";
+  if (lang === "both") return raw;
+  const sep = raw.includes("||") ? "||" : raw.includes("\n---\n") ? "\n---\n" : null;
+  if (sep) {
+    const parts = raw.split(sep).map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const hasHindi = (s: string) => /[\u0900-\u097F]/.test(s);
+      if (lang === "hi") return parts.find(hasHindi) ?? parts[1];
+      return parts.find((p) => !hasHindi(p)) ?? parts[0];
+    }
+  }
+  return raw;
+}
+
+function preloadQuestionImages(questions: any[]) {
+  if (typeof window === "undefined") return;
+  const urls = new Set<string>();
+  const urlRe = /https?:\/\/[^\s"'<>)]+\.(?:png|jpg|jpeg|webp|gif)/gi;
+  questions.forEach((q) => {
+    [q.question_text, q.option_a, q.option_b, q.option_c, q.option_d].forEach((val) => {
+      if (typeof val !== "string") return;
+      const matches = val.match(urlRe);
+      if (matches) matches.forEach((u) => urls.add(u));
+    });
+  });
+  urls.forEach((u) => {
+    const img = new Image();
+    img.src = u;
+  });
+}
+
+/* ============ MAX SECURITY ANTI-CHEAT (5s Countdown Modal + Copy/DevTools Lock) ============ */
 function useAntiCheat(onDisqualify: () => void, enabled: boolean) {
   const warningsRef = useRef(0);
   const onDisqualifyRef = useRef(onDisqualify);
   useEffect(() => { onDisqualifyRef.current = onDisqualify; }, [onDisqualify]);
 
+  const [violation, setViolation] = useState<{
+    active: boolean;
+    reason: string;
+    warnings: number;
+    countdown: number;
+  }>({ active: false, reason: "", warnings: 0, countdown: 5 });
+
+  const triggerViolation = useCallback((reason: string) => {
+    setViolation((prev) => {
+      if (prev.active) return prev;
+      const nextCount = warningsRef.current + 1;
+      warningsRef.current = nextCount;
+      if (nextCount > 2) {
+        toast.error("Maximum security warnings exceeded! Auto-submitting test...");
+        onDisqualifyRef.current();
+        return { active: false, reason, warnings: nextCount, countdown: 0 };
+      }
+      return { active: true, reason, warnings: nextCount, countdown: 5 };
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!violation.active) return;
+    const t = setInterval(() => {
+      setViolation((prev) => {
+        if (!prev.active) return prev;
+        if (prev.countdown <= 1) {
+          clearInterval(t);
+          toast.error("Failed to return within 5 seconds. Auto-submitting test...");
+          onDisqualifyRef.current();
+          return { ...prev, active: false, countdown: 0 };
+        }
+        return { ...prev, countdown: prev.countdown - 1 };
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [violation.active]);
+
   useEffect(() => {
     if (!enabled) return;
+
     const handleVisibility = () => {
       if (document.visibilityState === "hidden") {
-        warningsRef.current += 1;
-        const count = warningsRef.current;
-        if (count >= 3) {
-          toast.error("Test auto-submitted: multiple tab switches detected!");
-          onDisqualifyRef.current();
-        } else {
-          toast.warning(`Warning ${count}/3: Do not switch tabs during the CBT exam!`);
-        }
+        triggerViolation("Tab switching or minimizing browser detected");
       }
+    };
+    const handleBlur = () => {
+      triggerViolation("Window focus lost during active exam");
+    };
+    const handleFullscreenChange = () => {
+      if (!document.fullscreenElement) {
+        triggerViolation("Exited Fullscreen exam mode");
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase();
+      if (
+        e.key === "F12" ||
+        ((e.ctrlKey || e.metaKey) && ["c", "x", "u", "p", "s"].includes(key)) ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && ["i", "j", "c"].includes(key))
+      ) {
+        e.preventDefault();
+        toast.warning("Copy & Developer shortcuts are disabled during the CBT exam.");
+      }
+    };
+    const handleCopy = (e: ClipboardEvent) => {
+      e.preventDefault();
+    };
+    const handleContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
-    return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [enabled]);
+    window.addEventListener("blur", handleBlur);
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("copy", handleCopy);
+    document.addEventListener("contextmenu", handleContextMenu);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("blur", handleBlur);
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("copy", handleCopy);
+      document.removeEventListener("contextmenu", handleContextMenu);
+    };
+  }, [enabled, triggerViolation]);
+
+  const dismissViolation = useCallback(() => {
+    setViolation((prev) => ({ ...prev, active: false }));
+  }, []);
+
+  return { violation, dismissViolation };
 }
 
 /* ============ MAIN TEST TAKING PAGE ============ */
@@ -270,13 +379,19 @@ function TestTakingPage() {
 function TestRunner({ testId, data }: { testId: string; data: any }) {
   const navigate = useNavigate();
   const submit = useServerFn(submitCbtAttempt);
+  const syncProgress = useServerFn(syncCbtAttemptProgress);
   const { isFullscreen, enter: enterFullscreen, exit: exitFullscreen, toggle: toggleFullscreen } = useFullscreen();
 
   const questions = (data.questions ?? []) as any[];
   const totalQuestions = questions.length;
+  const draftKey = `cbt_draft_${data.attempt_id}`;
+  const tabLockKey = `cbt_tab_lock_${data.attempt_id}`;
 
   // Test state
   const [started, setStarted] = useState(false);
+  const [langMode, setLangMode] = useState<"both" | "en" | "hi">("both");
+  const [multiTabBlocked, setMultiTabBlocked] = useState(false);
+  const timeSpentRef = useRef<Record<string, number>>({});
   const hintPolicy: "optional" | "always" | "disabled" =
     data?.test?.hint_policy === "always" || data?.test?.hint_policy === "disabled"
       ? data.test.hint_policy
@@ -287,8 +402,29 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const questionsWithHintsCount = useMemo(() => questions.filter((q) => Boolean(q.hint)).length, [questions]);
 
   const [currentQIndex, setCurrentQIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, "a" | "b" | "c" | "d">>({});
-  const [reviewed, setReviewed] = useState<Set<string>>(new Set());
+  const [answers, setAnswers] = useState<Record<string, "a" | "b" | "c" | "d">>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.timeSpent) timeSpentRef.current = parsed.timeSpent;
+        return parsed?.answers ?? {};
+      }
+    } catch {}
+    return {};
+  });
+  const [reviewed, setReviewed] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const saved = localStorage.getItem(draftKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return new Set(parsed?.reviewed ?? []);
+      }
+    } catch {}
+    return new Set();
+  });
   const [visited, setVisited] = useState<Set<string>>(() => new Set(questions[0]?.id ? [questions[0].id] : []));
   const [fontSize, setFontSize] = useState<"small" | "normal" | "large">("normal");
 
@@ -297,6 +433,55 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const [paletteFilter, setPaletteFilter] = useState<"section" | "all">("section");
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [paperModalOpen, setPaperModalOpen] = useState(false);
+
+  // Simultaneous multi-tab lock
+  useEffect(() => {
+    if (!started || typeof window === "undefined") return;
+    const myTabId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      localStorage.setItem(tabLockKey, myTabId);
+    } catch {}
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === tabLockKey && e.newValue && e.newValue !== myTabId) {
+        setMultiTabBlocked(true);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      try {
+        if (localStorage.getItem(tabLockKey) === myTabId) {
+          localStorage.removeItem(tabLockKey);
+        }
+      } catch {}
+    };
+  }, [started, tabLockKey]);
+
+  // Instant localStorage auto-save + 2s debounced DB sync
+  useEffect(() => {
+    if (!started || typeof window === "undefined") return;
+    try {
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          answers,
+          reviewed: Array.from(reviewed),
+          timeSpent: timeSpentRef.current,
+        }),
+      );
+    } catch {}
+
+    const t = setTimeout(() => {
+      const payload = Object.entries(answers).map(([question_id, selected_option]) => ({
+        question_id,
+        selected_option,
+      }));
+      if (payload.length > 0) {
+        syncProgress({ data: { attempt_id: data.attempt_id, answers: payload } }).catch(() => {});
+      }
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [answers, reviewed, started, draftKey, data.attempt_id, syncProgress]);
 
   // Dynamically extract sections from questions (supporting ANY exam: SSC, RRB, JEE, NEET, etc.)
   const sections = useMemo(() => {
@@ -375,10 +560,19 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           selected_option: selected,
         };
       });
-      return submit({ data: { attempt_id: data.attempt_id, answers: payload } });
+      return submit({
+        data: {
+          attempt_id: data.attempt_id,
+          answers: payload,
+          time_spent_by_question: timeSpentRef.current,
+        },
+      });
     },
     onSuccess: (res) => {
       if (!res) return;
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {}
       exitFullscreen();
       navigate({ 
         to: "/cbt/$testId/result", 
@@ -407,7 +601,18 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     doSubmit();
   });
 
-  useAntiCheat(doSubmit, started);
+  const { violation, dismissViolation } = useAntiCheat(doSubmit, started);
+
+  // Per-question time tracker (accumulates 1s while actively viewing question)
+  useEffect(() => {
+    if (!started || violation.active || multiTabBlocked) return;
+    const qid = questions[currentQIndex]?.id;
+    if (!qid) return;
+    const t = setInterval(() => {
+      timeSpentRef.current[qid] = (timeSpentRef.current[qid] ?? 0) + 1;
+    }, 1000);
+    return () => clearInterval(t);
+  }, [started, violation.active, multiTabBlocked, currentQIndex, questions]);
 
   // Actions
   const handleAnswerSelect = (option: "a" | "b" | "c" | "d") => {
@@ -684,10 +889,11 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           <Button
             size="lg"
             onClick={() => {
+              preloadQuestionImages(questions);
               enterFullscreen();
               setStarted(true);
             }}
-            className="w-full bg-gradient-to-r from-[#5338D9] via-[#6043ED] to-[#7B61FF] hover:opacity-95 text-white font-extrabold text-base py-6 rounded-2xl shadow-xl shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.99]"
+            className="w-full bg-gradient-to-r from-[#5338D9] via-[#6043ED] to-[#7B61FF] hover:opacity-95 text-white font-extrabold text-base py-6 rounded-2xl shadow-xl shadow-indigo-600/30 flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.98]"
           >
             <Maximize2 className="w-5 h-5" /> Start Examination (परीक्षा शुरू करें)
           </Button>
@@ -702,7 +908,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     : questions;
 
   return (
-    <div className="h-screen flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="cbt-exam-lock h-screen flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
+    >
       
       {/* ================= 1. OFFICIAL TOP HEADER ================= */}
       <header className="h-14 bg-[#0F172A] text-white px-3 sm:px-6 flex items-center justify-between shrink-0 shadow-lg z-30 border-b border-slate-800">
@@ -724,6 +933,23 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
+          {/* Bilingual Switcher (English / हिंदी / Both) */}
+          <div className="hidden sm:inline-flex items-center rounded-xl bg-slate-800 border border-slate-700 p-0.5 text-[11px] font-bold">
+            {(["both", "en", "hi"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setLangMode(m)}
+                className={cn(
+                  "px-2 py-1 rounded-lg transition cursor-pointer",
+                  langMode === m ? "bg-indigo-600 text-white" : "text-slate-300 hover:text-white",
+                )}
+              >
+                {m === "both" ? "EN/हिं" : m === "en" ? "EN" : "हिंदी"}
+              </button>
+            ))}
+          </div>
+
           {/* Question Paper View Button */}
           <button
             type="button"
@@ -900,7 +1126,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             )}>
               <PyqBadge rawText={currentQ.question_text} topic={currentQ.topic} mode="compact" />
               <div className="min-w-0">
-                {renderContent(currentQ.question_text)}
+                {renderContent(bilingualSplit(currentQ.question_text, langMode))}
               </div>
             </div>
 
@@ -936,7 +1162,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                       fontSize === "normal" && "text-sm sm:text-base",
                       fontSize === "large" && "text-base sm:text-lg"
                     )}>
-                      {renderContent(optText)}
+                      {renderContent(bilingualSplit(optText, langMode))}
                     </div>
 
                     <div className="shrink-0 pt-0.5">
@@ -1494,6 +1720,60 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* ================= 8. ANTI-CHEAT 5s COUNTDOWN BLOCKING MODAL ================= */}
+      {violation.active && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-4">
+          <div className="max-w-md w-full rounded-3xl bg-white p-6 sm:p-8 text-center shadow-2xl border-2 border-rose-500">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+              <ShieldAlert className="h-8 w-8" />
+            </div>
+            <h3 className="text-xl font-extrabold text-slate-900">
+              Security Warning ({violation.warnings}/2)
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">{violation.reason}</p>
+            <div className="mt-4 rounded-2xl bg-rose-50 border border-rose-200 py-3 px-4">
+              <div className="text-xs font-bold uppercase tracking-wider text-rose-600">
+                Auto-Submitting In
+              </div>
+              <div className="text-3xl font-black text-rose-700 font-mono">
+                {violation.countdown}s
+              </div>
+            </div>
+            <Button
+              size="lg"
+              onClick={() => {
+                enterFullscreen();
+                dismissViolation();
+              }}
+              className="mt-5 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl"
+            >
+              Return to Fullscreen Exam Now
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* ================= 9. MULTI-TAB ATTEMPT BLOCK OVERLAY ================= */}
+      {multiTabBlocked && (
+        <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-950/95 p-4">
+          <div className="max-w-md w-full rounded-3xl bg-white p-8 text-center shadow-2xl border border-amber-400">
+            <AlertTriangle className="mx-auto h-12 w-12 text-amber-500 mb-3" />
+            <h3 className="text-xl font-extrabold text-slate-900">
+              Test Open in Another Tab
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">
+              Simultaneous exam sessions across multiple tabs or devices are not permitted.
+            </p>
+            <Button
+              onClick={() => window.location.reload()}
+              className="mt-5 w-full bg-slate-900 text-white font-bold rounded-xl"
+            >
+              Resume Here (Close Other Tab)
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

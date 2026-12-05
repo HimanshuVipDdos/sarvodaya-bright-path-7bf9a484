@@ -23,6 +23,7 @@ import {
   User,
   LogOut,
   Radio,
+  BarChart3,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SITE } from "@/lib/site";
@@ -503,11 +504,68 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* PAGE CONTENT */}
-        <main className="flex-1">
+        <main className="flex-1 pb-20 md:pb-0">
           {children}
         </main>
+
+        {/* FIXED MOBILE BOTTOM NAVIGATION BAR */}
+        <nav
+          aria-label="Mobile Navigation"
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-lg md:hidden"
+        >
+          <MobileTab to="/dashboard" icon={BookOpen} label="Dashboard" active={pathname === "/dashboard"} />
+          <MobileTab
+            to="/my-batches"
+            icon={Layers}
+            label="My Batches"
+            active={pathname.startsWith("/my-batches") || pathname.startsWith("/my-batch")}
+          />
+          <MobileTab
+            to="/mock-tests"
+            icon={FileText}
+            label="Tests"
+            active={pathname.startsWith("/mock-tests")}
+          />
+          <MobileTab
+            to="/dashboard"
+            icon={BarChart3}
+            label="Analytics"
+            active={pathname.startsWith("/cbt")}
+          />
+          <MobileTab
+            to="/profile"
+            icon={User}
+            label="Profile"
+            active={pathname.startsWith("/profile")}
+          />
+        </nav>
       </div>
     </div>
+  );
+}
+
+function MobileTab({
+  to,
+  icon: Icon,
+  label,
+  active,
+}: {
+  to: string;
+  icon: any;
+  label: string;
+  active: boolean;
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        "flex flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-semibold transition-colors",
+        active ? "text-indigo-600" : "text-slate-500 hover:text-slate-900",
+      )}
+    >
+      <Icon className={cn("h-5 w-5", active && "text-indigo-600")} strokeWidth={active ? 2.4 : 2} />
+      <span>{label}</span>
+    </Link>
   );
 }
 

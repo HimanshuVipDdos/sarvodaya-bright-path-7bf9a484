@@ -19,16 +19,18 @@ export function SiteFooter() {
                 Mentoring competitive exam aspirants of Kasganj and Uttar Pradesh with
                 disciplined teaching, daily practice, and premium digital learning tools.
               </p>
-              <div className="mt-5 space-y-2 text-sm text-foreground/80">
-                <div className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-4 w-4 text-primary" />
+              <div className="mt-5 space-y-2.5 text-sm text-foreground/80">
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <span>{SITE.address}</span>
                 </div>
-                <a className="flex items-center gap-2 hover:text-primary" href={`tel:${SITE.phoneDigits}`}>
-                  <Phone className="h-4 w-4 text-primary" /> {SITE.phone}
+                <a className="flex items-center gap-2.5 hover:text-primary" href={`tel:${SITE.phoneDigits}`}>
+                  <Phone className="h-4 w-4 shrink-0 text-primary" />
+                  <span>{SITE.phone}</span>
                 </a>
-                <a className="flex items-center gap-2 hover:text-primary" href={`mailto:${SITE.email}`}>
-                  <Mail className="h-4 w-4 text-primary" /> {SITE.email}
+                <a className="flex items-center gap-2.5 hover:text-primary break-all" href={`mailto:${SITE.email}`}>
+                  <Mail className="h-4 w-4 shrink-0 text-primary" />
+                  <span>{SITE.email}</span>
                 </a>
               </div>
             </div>

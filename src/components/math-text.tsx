@@ -19,9 +19,14 @@ const LATEX_SYMBOLS: Record<string, string> = {
   propto: "∝",
   infty: "∞",
   rightarrow: "→",
+  longrightarrow: "⟶",
+  xrightarrow: "→",
   to: "→",
   leftarrow: "←",
+  longleftarrow: "⟵",
+  xleftarrow: "←",
   leftrightarrow: "↔",
+  rightleftharpoons: "⇌",
   Rightarrow: "⇒",
   Leftarrow: "⇐",
   Leftrightarrow: "⇔",
@@ -216,6 +221,18 @@ function renderMathNodes(expr: string, keyPrefix = "m"): React.ReactNode[] {
           continue;
         }
 
+        if (cmd === "ce") {
+          flushBuf();
+          const body = readBracedArg(expr, afterCmd);
+          nodes.push(
+            <span key={`${keyPrefix}-ce-${i}`} className="font-sans tracking-tight">
+              {renderChemicalFormula(body.content, `${keyPrefix}-ceb-${i}`)}
+            </span>,
+          );
+          i = body.nextIndex;
+          continue;
+        }
+
         if (LATEX_SYMBOLS[cmd] !== undefined) {
           flushBuf();
           nodes.push(<React.Fragment key={`${keyPrefix}-sym-${i}`}>{LATEX_SYMBOLS[cmd]}</React.Fragment>);
@@ -268,6 +285,29 @@ function renderMathNodes(expr: string, keyPrefix = "m"): React.ReactNode[] {
 
   flushBuf();
   return nodes;
+}
+
+function renderChemicalFormula(input: string, keyPrefix: string): React.ReactNode[] {
+  const normalized = input
+    .replace(/<=>/g, " ⇌ ")
+    .replace(/->/g, " → ")
+    .replace(/<-/g, " ← ");
+  const tokens = normalized.split(/(\s+|[A-Za-z)\]]\d+)/g).filter(Boolean);
+  return tokens.map((tok, idx) => {
+    const m = tok.match(/^([A-Za-z)\]])(\d+)$/);
+    if (m) {
+      return (
+        <React.Fragment key={`${keyPrefix}-${idx}`}>
+          {m[1]}
+          <sub className="text-[0.75em] leading-none">{m[2]}</sub>
+        </React.Fragment>
+      );
+    }
+    if (tok.includes("^") || tok.includes("_") || tok.includes("\\")) {
+      return <React.Fragment key={`${keyPrefix}-${idx}`}>{renderMathNodes(tok, `${keyPrefix}-m-${idx}`)}</React.Fragment>;
+    }
+    return <React.Fragment key={`${keyPrefix}-${idx}`}>{tok}</React.Fragment>;
+  });
 }
 
 function isPureImageUrl(text: string): boolean {

@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { TheaterModal, type TheaterLecture } from "@/components/theater-modal";
 import { DocumentViewer } from "@/components/document-viewer";
+import { parseCbtTestMeta } from "@/lib/cbt-pyq-utils";
 import { cn, getStorageUrl, isClassLiveNow } from "@/lib/utils";
 
 const batchPortalQuery = (slug: string) =>
@@ -1039,7 +1040,7 @@ function BatchPortal() {
                         </div>
                         <h3 className="text-lg font-bold text-slate-900 mb-1">{t.title}</h3>
                         <p className="text-xs text-slate-500 line-clamp-2 mb-4">
-                          {t.description || "Comprehensive assessment covering syllabus."}
+                          {parseCbtTestMeta(t.description).cleanDescription || "Comprehensive assessment covering syllabus."}
                         </p>
                       </div>
 

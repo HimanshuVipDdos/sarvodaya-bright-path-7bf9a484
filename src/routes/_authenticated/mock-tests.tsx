@@ -3,6 +3,7 @@ import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Award, CheckCircle2, ClipboardList } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { parseCbtTestMeta } from "@/lib/cbt-pyq-utils";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 
@@ -112,7 +113,9 @@ function MockTestsPage() {
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10">
             <div className="grid md:grid-cols-2 gap-6">
-              {data.tests.map((t: any) => (
+              {data.tests.map((t: any) => {
+                const { cleanDescription } = parseCbtTestMeta(t.description);
+                return (
                 <div key={t.id} className="bg-white rounded-[2rem] p-6 sm:p-8 shadow-lg border border-slate-100 flex flex-col">
                    <div className="flex justify-between items-start mb-6">
                       <h2 className="text-lg sm:text-xl font-bold text-slate-800 max-w-[80%]">{t.title}</h2>
@@ -131,15 +134,15 @@ function MockTestsPage() {
                                <div className="text-xs text-slate-500 mt-1">{t.duration_minutes} minutes duration</div>
                             </div>
                          </li>
-                         {t.description && (
-                           <li className="flex items-start gap-3">
-                              <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                              <div>
-                                 <div className="text-sm font-bold text-slate-800">Detailed Analytics</div>
-                                 <div className="text-xs text-slate-500 mt-1">{t.description}</div>
-                              </div>
-                           </li>
-                         )}
+                         <li className="flex items-start gap-3">
+                            <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
+                            <div>
+                               <div className="text-sm font-bold text-slate-800">Detailed Analytics</div>
+                               <div className="text-xs text-slate-500 mt-1">
+                                 {cleanDescription || "Section-wise accuracy, AIR rank, track record & step-by-step solutions"}
+                               </div>
+                            </div>
+                         </li>
                       </ul>
                       <div className="mt-6">
                          <button className="text-sm font-bold text-slate-800 underline underline-offset-4 decoration-slate-300 hover:decoration-slate-800">
@@ -186,7 +189,8 @@ function MockTestsPage() {
                       )}
                    </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
             
             <div className="mt-8 text-center text-sm text-slate-500 font-medium">

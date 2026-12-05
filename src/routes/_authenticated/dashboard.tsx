@@ -43,13 +43,14 @@ const dashboardQuery = queryOptions({
       const userId = userData.user?.id;
       if (!userId) return { profile: null, enrollments: [], roles: [], config: defaultDashboardConfig, streak: { current_streak: 0, longest_streak: 0 }, liveClasses: [] };
 
-      const [profile, enrollments, roles, configRow, streakResult, liveClassesRes] = await Promise.all([
+      const [profile, enrollments, roles, configRow, streakResult, liveClassesRes, attemptsRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", userId).maybeSingle().then(res => res, () => ({ data: null, error: null })),
         supabase.from("enrollments").select("*, batch:batches(*)").eq("user_id", userId).then(res => res, () => ({ data: [], error: null })),
         supabase.from("user_roles").select("role").eq("user_id", userId).then(res => res, () => ({ data: [], error: null })),
         supabase.from("notifications").select("body").eq("category", "dashboard_config").eq("title", "dashboard_settings").maybeSingle().then(res => res, () => ({ data: null, error: null })),
         supabase.rpc("record_daily_activity" as never).then(res => res.data ?? { current_streak: 0, longest_streak: 0 }, () => ({ current_streak: 0, longest_streak: 0 })),
         supabase.from("live_classes").select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url").then(res => res, () => ({ data: [], error: null })),
+        supabase.from("cbt_attempts").select("id, test_id, status, score, max_score, correct_count, wrong_count, submitted_at, started_at, test:cbt_tests(title)").eq("user_id", userId).order("started_at", { ascending: false }).limit(25).then(res => res, () => ({ data: [], error: null })),
       ]);
 
       let config = defaultDashboardConfig;
@@ -68,10 +69,11 @@ const dashboardQuery = queryOptions({
         config,
         streak: (streakResult ?? { current_streak: 0, longest_streak: 0 }) as { current_streak: number; longest_streak: number; is_new_day?: boolean; streak_broken?: boolean },
         liveClasses: liveClassesRes?.data ?? [],
+        attempts: attemptsRes?.data ?? [],
       };
     } catch (e) {
       console.error("Dashboard query error:", e);
-      return { profile: null, enrollments: [], roles: [], config: defaultDashboardConfig, streak: { current_streak: 0, longest_streak: 0 }, liveClasses: [] };
+      return { profile: null, enrollments: [], roles: [], config: defaultDashboardConfig, streak: { current_streak: 0, longest_streak: 0 }, liveClasses: [], attempts: [] };
     }
   },
 });
@@ -286,6 +288,89 @@ function Dashboard() {
            </div>
          </div>
       </div>
+
+      {/* CONTINUE WHERE YOU LEFT OFF + 4 PERFORMANCE KPI CARDS */}
+      {(() => {
+        const attempts = ((data as any)?.attempts ?? []) as any[];
+        const inProgress = attempts.find((a) => a.status === "in_progress");
+        const submitted = attempts.filter((a) => a.status === "submitted");
+        const testsAttempted = submitted.length;
+        const avgScorePct = testsAttempted > 0
+          ? Math.round(
+              (submitted.reduce((s, a) => s + (Number(a.max_score) > 0 ? (Number(a.score) / Number(a.max_score)) * 100 : 0), 0) /
+                testsAttempted) *
+                10,
+            ) / 10
+          : 0;
+        const totalRight = submitted.reduce((s, a) => s + (Number(a.correct_count) || 0), 0);
+        const totalWrong = submitted.reduce((s, a) => s + (Number(a.wrong_count) || 0), 0);
+        const accuracyPct = totalRight + totalWrong > 0
+          ? Math.round((totalRight / (totalRight + totalWrong)) * 1000) / 10
+          : 0;
+        const bestScore = submitted.length > 0
+          ? Math.max(...submitted.map((a) => Number(a.score) || 0))
+          : 0;
+
+        return (
+          <div className="mb-8 space-y-5">
+            {(inProgress || enrolledBatches[0]) && (
+              <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-slate-50 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                    Continue Where You Left Off
+                  </div>
+                  <div className="mt-1 text-base sm:text-lg font-extrabold text-slate-900">
+                    {inProgress
+                      ? `Resume Test: ${inProgress.test?.title || "CBT Mock Test"}`
+                      : `Resume Classroom: ${enrolledBatches[0]?.title}`}
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {inProgress
+                      ? "Your answers are auto-saved. Jump right back into your active exam."
+                      : "Pick up your latest lectures, PDFs, DPPs, and batch tests."}
+                  </p>
+                </div>
+                {inProgress ? (
+                  <Button asChild className="shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+                    <Link to="/cbt/$testId" params={{ testId: inProgress.test_id }}>
+                      <Play className="h-4 w-4 mr-1.5" /> Resume Test
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button asChild className="shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+                    <Link to="/my-batch/$slug" params={{ slug: enrolledBatches[0].slug }}>
+                      <Play className="h-4 w-4 mr-1.5" /> Open Classroom
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tests Attempted</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-slate-900">{testsAttempted}</div>
+                <div className="text-xs text-slate-500 mt-0.5">Completed mocks</div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Average Score</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-indigo-600">{avgScorePct}%</div>
+                <div className="text-xs text-slate-500 mt-0.5">Across all attempts</div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Overall Accuracy</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-emerald-600">{accuracyPct}%</div>
+                <div className="text-xs text-slate-500 mt-0.5">{totalRight} right / {totalRight + totalWrong} attempted</div>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Best Score</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-amber-600">{bestScore}</div>
+                <div className="text-xs text-slate-500 mt-0.5">Highest marks scored</div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* SECTION: Batch-Switchable Today's Classes & Live (Directly Above My Learning) */}
       {hasAnyClassesToday && enrolledBatches.length > 0 && (

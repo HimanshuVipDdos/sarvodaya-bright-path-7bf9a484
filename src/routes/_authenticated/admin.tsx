@@ -7,14 +7,14 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) throw redirect({ to: "/auth" });
 
-    // Verify admin role
+    // Verify admin or teacher role
     const { data: roles, error } = await supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", userData.user.id);
       
-    if (error || !roles?.some(r => r.role === "admin")) {
-      // If not an admin, aggressively kick them back to dashboard
+    if (error || !roles?.some(r => r.role === "admin" || r.role === "teacher")) {
+      // If neither admin nor teacher, kick back to student dashboard
       throw redirect({ to: "/dashboard" });
     }
   },

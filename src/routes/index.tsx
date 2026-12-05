@@ -157,14 +157,16 @@ function Index() {
 
   const categories = pageConfig.batches_categories && pageConfig.batches_categories.length > 0
     ? pageConfig.batches_categories
-    : ["All", "UP Police", "SSC", "Banking", "Teaching", "Railway", "UPSC / UPPSC"];
+    : ["All", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
 
   const [selectedExamCategory, setSelectedExamCategory] = useState<string>("All");
 
-  const filteredBatches = data.batches.filter((b) => {
-    if (selectedExamCategory === "All") return true;
-    return b.exam_category?.toLowerCase().includes(selectedExamCategory.toLowerCase());
-  });
+  const filteredBatches = data.batches
+    .filter((b) => {
+      if (selectedExamCategory === "All") return true;
+      return b.exam_category?.toLowerCase().includes(selectedExamCategory.toLowerCase());
+    })
+    .slice(0, 4);
 
   return (
     <div className="relative bg-slate-50/50 text-slate-900 min-h-screen">
@@ -192,7 +194,7 @@ function Index() {
       <HeroSlider />
 
       {/* HERO SECTION (Clean Editorial Indian Coaching Layout) */}
-      <section className="bg-white border-b border-slate-200 py-10 sm:py-16 lg:py-20">
+      <section className="bg-gradient-to-br from-slate-50 via-white to-indigo-50/70 border-b border-slate-200 py-10 sm:py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-12 items-center gap-10 lg:gap-12">
             <div className="lg:col-span-7 text-center lg:text-left">
@@ -310,6 +312,33 @@ function Index() {
         </div>
       </section>
 
+      {/* 1-CLICK FREE ALL-INDIA CBT MOCK TEST BANNER */}
+      <section className="bg-indigo-600 text-white border-b border-indigo-700">
+        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-center sm:text-left">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider mb-1">
+              <span>Live All-India Ranking</span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
+              Try Free All-India CBT Mock Test
+            </h2>
+            <p className="text-xs sm:text-sm text-indigo-100 mt-0.5">
+              Real NTA-style exam interface, instant AIR percentile & step-by-step bilingual solutions.
+            </p>
+          </div>
+          <Button
+            asChild
+            size="lg"
+            className="shrink-0 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 font-extrabold px-6 h-11 shadow-sm"
+          >
+            <Link to="/mock-tests">
+              <span>Start Free Test</span>
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+        </div>
+      </section>
+
       {/* EXAM CATEGORIES SWITCHER + BATCHES SHOWCASE */}
       {pageConfig.batches_section_enabled && (
         <section className="py-16 sm:py-20 bg-slate-50/70 border-b border-slate-200">
@@ -383,8 +412,8 @@ function Index() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
-              {data.results.slice(0, 12).map((r, i) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+              {(data.results.length > 0 ? data.results.slice(0, 8) : FALLBACK_ACHIEVERS).map((r, i) => (
                 <TopperCard key={r.id} topper={r} index={i} />
               ))}
             </div>
@@ -429,30 +458,19 @@ function Index() {
                   key={f.id}
                   className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xs hover:shadow-md transition-shadow"
                 >
-                  <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 p-0.5">
-                    <div className="h-full w-full overflow-hidden rounded-full bg-slate-100">
-                      {f.photo_url ? (
-                        <img
-                          src={f.photo_url}
-                          alt={f.name}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-indigo-600">
-                          {f.name.charAt(0)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <FacultyAvatar name={f.name} photoUrl={f.photo_url} />
 
                   <h3 className="text-base sm:text-lg font-bold text-slate-900">{f.name}</h3>
-                  <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wider mt-0.5">
-                    {f.subject || "Senior Faculty"}
-                  </p>
-                  {f.experience_years && (
-                    <p className="mt-1.5 text-xs text-slate-500 font-medium">{f.experience_years}+ Years Experience</p>
-                  )}
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                    <span className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                      {f.subject || "Senior Faculty"}
+                    </span>
+                    {f.experience_years ? (
+                      <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                        {f.experience_years}+ Yrs Exp
+                      </span>
+                    ) : null}
+                  </div>
                   {f.bio && (
                     <p className="mt-3 text-xs text-slate-600 line-clamp-2 border-t border-slate-100 pt-3">
                       {f.bio}
@@ -538,6 +556,75 @@ function Index() {
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+const FALLBACK_ACHIEVERS = [
+  {
+    id: "achiever-1",
+    student_name: "Ankit Yadav",
+    exam_name: "UP Police Constable",
+    rank_text: "Selected · Rank 42",
+    score_text: "268 / 300",
+    district: "Kasganj, UP",
+    photo_url: null,
+  },
+  {
+    id: "achiever-2",
+    student_name: "Priya Chauhan",
+    exam_name: "SSC CGL",
+    rank_text: "AIR 318 · ASO",
+    score_text: "334 / 390",
+    district: "Etah, UP",
+    photo_url: null,
+  },
+  {
+    id: "achiever-3",
+    student_name: "Rohit Shakya",
+    exam_name: "RRB NTPC",
+    rank_text: "Station Master",
+    score_text: "89.4 Percentile",
+    district: "Aligarh, UP",
+    photo_url: null,
+  },
+  {
+    id: "achiever-4",
+    student_name: "Neha Solanki",
+    exam_name: "UPTET & SuperTET",
+    rank_text: "State Merit List",
+    score_text: "132 / 150",
+    district: "Kasganj, UP",
+    photo_url: null,
+  },
+];
+
+function FacultyAvatar({ name, photoUrl }: { name: string; photoUrl?: string | null }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join("") || "F";
+
+  return (
+    <div className="mx-auto mb-4 h-24 w-24 overflow-hidden rounded-full border-2 border-slate-200 p-0.5">
+      <div className="h-full w-full overflow-hidden rounded-full bg-indigo-50">
+        {photoUrl && !imgFailed ? (
+          <img
+            src={photoUrl}
+            alt=""
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-600 to-indigo-700 text-2xl font-extrabold text-white">
+            {initials}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

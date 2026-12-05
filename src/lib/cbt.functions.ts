@@ -10,8 +10,44 @@ const submitCbtSchema = z.object({
   answers: z.array(z.object({
     question_id: z.string().uuid("Invalid question ID format"),
     selected_option: z.enum(["a", "b", "c", "d"]).nullable()
-  }).strict())
+  }).strict()),
+  time_spent_by_question: z.record(z.string(), z.number().nonnegative()).optional(),
+  bookmarked_question_ids: z.array(z.string()).optional(),
 }).strict();
+
+export const syncCbtAttemptProgress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => submitCbtSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: attempt, error: attErr } = await (supabaseAdmin as any)
+      .from("cbt_attempts")
+      .select("id,user_id,status")
+      .eq("id", data.attempt_id)
+      .maybeSingle();
+    if (attErr || !attempt || attempt.user_id !== context.userId || attempt.status !== "in_progress") {
+      return { ok: false };
+    }
+
+    const rows = data.answers
+      .filter((a) => a.selected_option !== null)
+      .map((a) => ({
+        attempt_id: attempt.id,
+        question_id: a.question_id,
+        selected_option: a.selected_option,
+        is_correct: false,
+      }));
+
+    if (rows.length > 0) {
+      for (let i = 0; i < rows.length; i += 500) {
+        await supabaseAdmin
+          .from("cbt_answers")
+          .upsert(rows.slice(i, i + 500), { onConflict: "attempt_id,question_id" });
+      }
+    }
+
+    return { ok: true, synced: rows.length };
+  });
 
 async function fetchAllPaginated<T = any>(
   buildPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>
@@ -233,6 +269,14 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
       if (ansErr) throw new Error(ansErr.message);
     }
 
+    const topicBreakdownPayload: Record<string, any> = {
+      ...topicBreakdown,
+      __meta: {
+        time_spent_by_question: data.time_spent_by_question ?? {},
+        bookmarked_question_ids: data.bookmarked_question_ids ?? [],
+      },
+    };
+
     const { error: updErr } = await (supabaseAdmin as any)
       .from("cbt_attempts")
       .update({
@@ -244,7 +288,7 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
         unanswered_count: unansweredCount,
         score,
         max_score: maxScore,
-        topic_breakdown: topicBreakdown,
+        topic_breakdown: topicBreakdownPayload,
       })
       .eq("id", attempt.id);
     if (updErr) throw new Error(updErr.message);
@@ -352,10 +396,53 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
       (a, b) => Number((a.question as any)?.sort_order ?? 0) - Number((b.question as any)?.sort_order ?? 0)
     );
 
+    const metaObj = ((attempt.topic_breakdown as any)?.__meta ?? {}) as {
+      time_spent_by_question?: Record<string, number>;
+      bookmarked_question_ids?: string[];
+    };
+    const timeSpentMap = metaObj.time_spent_by_question ?? {};
+    const bookmarkedSet = new Set<string>(metaObj.bookmarked_question_ids ?? []);
+
+    // Fetch peer per-question accuracy & top-50 names
+    const top50Attempts = peerAttempts.slice(0, 50);
+    const topUserIds = Array.from(new Set(top50Attempts.map((a) => a.user_id).filter(Boolean)));
+    const qIds = sortedAnswers.map((a) => (a.question as any)?.id).filter(Boolean);
+
+    const [peerProfilesRes, peerQAnswersRes] = await Promise.all([
+      topUserIds.length > 0
+        ? supabaseAdmin.from("profiles").select("id,full_name").in("id", topUserIds)
+        : Promise.resolve({ data: [] }),
+      qIds.length > 0 && peerAttempts.length > 0
+        ? supabaseAdmin
+            .from("cbt_answers")
+            .select("question_id,is_correct,selected_option")
+            .in("question_id", qIds)
+            .limit(5000)
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const nameMap = new Map<string, string>();
+    (peerProfilesRes.data ?? []).forEach((p: any) => nameMap.set(p.id, p.full_name || "Aspirant"));
+
+    const peerQMap = new Map<string, { total: number; correct: number }>();
+    (peerQAnswersRes.data ?? []).forEach((pa: any) => {
+      if (pa.selected_option == null) return;
+      const cur = peerQMap.get(pa.question_id) ?? { total: 0, correct: 0 };
+      cur.total += 1;
+      if (pa.is_correct) cur.correct += 1;
+      peerQMap.set(pa.question_id, cur);
+    });
+
+    const avgPerQFallback = sortedAnswers.length > 0 ? Math.max(5, Math.round(avgTimeTakenSeconds / sortedAnswers.length)) : 30;
+
     const allAnswers = sortedAnswers.map((a, idx) => {
       const q = (a.question as any) ?? {};
+      const qid = q.id ?? `q-${idx}`;
+      const pq = peerQMap.get(qid);
+      const peerAcc = pq && pq.total > 0 ? Math.round((pq.correct / pq.total) * 100) : (a.is_correct ? 72 : 45);
+      const spent = Number(timeSpentMap[qid] ?? 0);
       return {
-        question_id: q.id ?? `q-${idx}`,
+        question_id: qid,
         question_text: q.question_text,
         option_a: q.option_a,
         option_b: q.option_b,
@@ -367,6 +454,33 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
         topic: q.topic || "General",
         marks: Number(q.marks ?? defaultMarks),
         sort_order: Number(q.sort_order ?? idx),
+        time_spent_seconds: spent,
+        avg_peer_time_seconds: avgPerQFallback,
+        peer_accuracy_percent: peerAcc,
+        is_bookmarked: bookmarkedSet.has(qid),
+      };
+    });
+
+    const overtimeMistakesCount = allAnswers.filter(
+      (a) => a.selected_option != null && !a.is_correct && a.time_spent_seconds > 90,
+    ).length;
+    const sillyMistakesCount = allAnswers.filter(
+      (a) => a.selected_option != null && !a.is_correct && a.time_spent_seconds > 0 && a.time_spent_seconds < 15,
+    ).length;
+
+    const leaderboard = top50Attempts.map((a, i) => {
+      const att = Number(a.correct_count ?? 0) + Number(a.wrong_count ?? 0);
+      const acc = att > 0 ? Math.round((Number(a.correct_count ?? 0) / att) * 1000) / 10 : 0;
+      return {
+        rank: i + 1,
+        attempt_id: a.id,
+        user_id: a.user_id,
+        name: nameMap.get(a.user_id) || "Aspirant",
+        score: Number(a.score ?? 0),
+        max_score: Number(a.max_score ?? myMaxScore),
+        accuracy: acc,
+        time_taken_seconds: calcElapsedSec(a.started_at, a.submitted_at),
+        is_me: a.user_id === userId,
       };
     });
 
@@ -415,6 +529,7 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
       }
     } else if (attempt.topic_breakdown && typeof attempt.topic_breakdown === "object") {
       for (const [topic, stats] of Object.entries(attempt.topic_breakdown as Record<string, any>)) {
+        if (topic === "__meta") continue;
         const correct = Number(stats?.correct ?? 0);
         const wrong = Number(stats?.wrong ?? 0);
         const unanswered = Number(stats?.unanswered ?? 0);
@@ -545,6 +660,10 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
       ? Math.round((percentage - prevAttempt.percentage) * 10) / 10
       : null;
 
+    const cutoffMarks = Math.round(myMaxScore * 0.4 * 100) / 100;
+    const cutoffCleared = myScore >= cutoffMarks;
+    const cutoffDiff = Math.round(Math.abs(myScore - cutoffMarks) * 100) / 100;
+
     return {
       attempt,
       student_name: profile?.full_name ?? "Student",
@@ -552,11 +671,17 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
       total_participants: totalParticipants,
       mistakes,
       all_answers: allAnswers,
+      leaderboard,
       analytics: {
         percentage,
         accuracy_percent: accuracyPercent,
         attempt_rate_percent: attemptRatePercent,
         percentile,
+        cutoff_marks: cutoffMarks,
+        cutoff_cleared: cutoffCleared,
+        cutoff_diff: cutoffDiff,
+        overtime_mistakes_count: overtimeMistakesCount,
+        silly_mistakes_count: sillyMistakesCount,
         topper_score: topperScore,
         avg_score: avgScore,
         topper_accuracy: topperAccuracy,

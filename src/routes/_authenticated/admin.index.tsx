@@ -22,7 +22,11 @@ const adminQuery = queryOptions({
       : { data: [] };
     const roles = rolesRes.data ?? [];
     const isAdmin = roles.some((r) => r.role === "admin");
-    if (!isAdmin) return { isAdmin: false, isOwner: false, counts: null, revenueStats: null, currentUserId: undefined };
+    const isTeacher = roles.some((r) => r.role === "teacher");
+    if (!isAdmin && !isTeacher) return { isAdmin: false, isTeacher: false, isOwner: false, counts: null, revenueStats: null, currentUserId: undefined };
+    if (!isAdmin && isTeacher) {
+      return { isAdmin: false, isTeacher: true, isOwner: false, counts: null, revenueStats: null, currentUserId: userId };
+    }
 
     // Strict Owner Identification:
     // 1. Check known owner/founder emails (Himanshu / Sarvodaya)
@@ -154,6 +158,77 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 function AdminPage() {
   const { data } = useSuspenseQuery(adminQuery);
 
+  if (!data.isAdmin && (data as any).isTeacher) {
+    return (
+      <Section>
+        <div className="mb-8">
+          <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-600">
+            Teacher Workspace
+          </div>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Faculty Dashboard</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage your lectures, notes, CBT tests, and track your personal revenue share.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Link
+            to="/admin/payouts"
+            className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/60 p-6 hover:border-indigo-400 transition"
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">Wallet</div>
+            <div className="mt-1 text-lg font-extrabold text-slate-900">
+              My Earnings & Payouts →
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              View Total Earned, Pending Payout, Paid Out & UTR history.
+            </p>
+          </Link>
+          <Link
+            to="/admin/live-classes"
+            className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-indigo-300 transition"
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-rose-600">Live</div>
+            <div className="mt-1 text-lg font-bold text-slate-900">Live Classes →</div>
+            <p className="mt-1 text-xs text-slate-600">Schedule and launch live sessions.</p>
+          </Link>
+          <Link
+            to="/admin/lectures"
+            className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-indigo-300 transition"
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Videos</div>
+            <div className="mt-1 text-lg font-bold text-slate-900">Recorded Lectures →</div>
+            <p className="mt-1 text-xs text-slate-600">Upload recorded classes for your batches.</p>
+          </Link>
+          <Link
+            to="/admin/pdfs"
+            className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-indigo-300 transition"
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Material</div>
+            <div className="mt-1 text-lg font-bold text-slate-900">PDFs & Notes →</div>
+            <p className="mt-1 text-xs text-slate-600">Upload chapter PDFs and class notes.</p>
+          </Link>
+          <Link
+            to="/admin/dpps"
+            className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-indigo-300 transition"
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Practice</div>
+            <div className="mt-1 text-lg font-bold text-slate-900">DPPs →</div>
+            <p className="mt-1 text-xs text-slate-600">Manage Daily Practice Problems.</p>
+          </Link>
+          <Link
+            to="/admin/cbt"
+            className="rounded-2xl border border-slate-200 bg-white p-6 hover:border-indigo-300 transition"
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Exams</div>
+            <div className="mt-1 text-lg font-bold text-slate-900">CBT Tests →</div>
+            <p className="mt-1 text-xs text-slate-600">Create tests & upload questions.</p>
+          </Link>
+        </div>
+      </Section>
+    );
+  }
+
   if (!data.isAdmin) {
     return (
       <Section>
@@ -184,6 +259,7 @@ function AdminPage() {
 
   const sections: { icon: typeof BookOpen; label: string; desc: string; to?: string }[] = [
     { icon: BookOpen, label: "Batches", desc: "Create, edit, delete batches (with cover photos)", to: "/admin/batches" },
+    { icon: Users, label: "Teacher Payouts & Splits", desc: "Approve teacher payouts with UTR IDs & view wallets", to: "/admin/payouts" },
     { icon: Users, label: "Students", desc: "View student names, phone, email & batch enrollment", to: "/admin/students" },
     { icon: Video, label: "Recorded Lectures", desc: "Upload and manage lectures", to: "/admin/lectures" },
     { icon: Video, label: "Live Classes", desc: "Schedule live classes for each batch", to: "/admin/live-classes" },

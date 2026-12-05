@@ -388,15 +388,16 @@ Schema per question:
   };
 
   // Execute Bulk Import to Database
-  const handleImport = async () => {
-    if (!parseResult || !parseResult.success || parseResult.questions.length === 0) {
-      toast.error("Please fix JSON errors before importing.");
+  const handleImport = async (keepOpen = false) => {
+    if (!parseResult || parseResult.questions.length === 0) {
+      toast.error("No valid questions detected yet. Paste JSON or check syntax.");
       return;
     }
 
     try {
       setIsImporting(true);
 
+      const baseSort = currentQuestionCount + sessionAddedCount;
       const rowsToInsert = parseResult.questions.map((q, idx) => {
         const finalQuestionText = buildFinalQuestionText(
           q.question_text,
@@ -415,7 +416,7 @@ Schema per question:
           correct_option: q.correct_option,
           topic: q.topic || null,
           marks: q.marks || 1,
-          sort_order: currentQuestionCount + idx,
+          sort_order: baseSort + idx,
         };
       });
 
@@ -431,13 +432,20 @@ Schema per question:
         }
       }
 
+      const newTotal = sessionAddedCount + rowsToInsert.length;
+      setSessionAddedCount(newTotal);
       toast.success(
-        `Successfully imported ${rowsToInsert.length} questions (${parseResult.summary.pyqCount} PYQs, ${parseResult.summary.diagramCount} diagrams)!`
+        keepOpen
+          ? `Saved ${rowsToInsert.length} questions! Paste your next JSON batch below.`
+          : `Successfully imported ${rowsToInsert.length} questions!`
       );
       setJsonText("");
       setUploadedImages([]);
-      onOpenChange(false);
       onSuccess();
+      if (!keepOpen) {
+        setSessionAddedCount(0);
+        onOpenChange(false);
+      }
     } catch (err: any) {
       toast.error(`Import failed: ${err.message}`);
     } finally {
@@ -620,12 +628,65 @@ Schema per question:
               </div>
             )}
 
+            {/* Built-in AI Prompt Helper (Paper / Notes / Fresh Test) */}
+            <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-900">
+                    Need JSON? Copy Anti-Cutoff AI Prompt (ChatGPT / Gemini)
+                  </span>
+                </div>
+                {sessionAddedCount > 0 && (
+                  <span className="rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                    ✓ {sessionAddedCount} Qs saved in this session
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.entries(AI_PROMPTS) as Array<["paper" | "doc" | "fresh", { label: string; desc: string; prompt: string }]>).map(([key, item]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setActivePromptKey(key)}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer",
+                      activePromptKey === key
+                        ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs"
+                        : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white rounded-xl border border-indigo-100 p-2.5">
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  {AI_PROMPTS[activePromptKey].desc} — asks AI for <strong>40Q batches</strong> so JSON never cuts off mid-way.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(AI_PROMPTS[activePromptKey].prompt);
+                    toast.success("Prompt copied! Paste it into ChatGPT or Gemini.");
+                  }}
+                  className="h-7 text-[11px] font-bold gap-1.5 rounded-lg border-indigo-200 text-indigo-700 hover:bg-indigo-50 shrink-0"
+                >
+                  <Copy className="w-3 h-3" /> Copy Prompt
+                </Button>
+              </div>
+            </div>
+
             {/* Textarea */}
             <div className="relative">
               <Textarea
                 value={jsonText}
                 onChange={(e) => setJsonText(e.target.value)}
-                placeholder={`Paste your question bank JSON here...\n\nExample:\n[\n  {\n    "question": "In the circuit below, find equivalent resistance:\\n\\n![Diagram](https://example.com/circuit.png)",\n    "options": { "A": "4 Ω", "B": "8 Ω", "C": "12 Ω", "D": "16 Ω" },\n    "correct_answer": "A",\n    "explanation": "Formula: R_eq = (R1*R2)/(R1+R2)",\n    "is_pyq": true,\n    "pyq_exam": "UP Police Constable",\n    "pyq_year": "2024",\n    "pyq_shift": "17 Feb Shift 1"\n  }\n]`}
+                placeholder={`Paste your question bank JSON here (even multiple [...] arrays or partial batches)...\n\nExample:\n[\n  {\n    "question_text": "Find equivalent resistance:",\n    "option_a": "4 Ω", "option_b": "8 Ω", "option_c": "12 Ω", "option_d": "16 Ω",\n    "correct_option": "a",\n    "topic": "Physics",\n    "hint": "Use parallel resistance formula",\n    "explanation": "Formula: R_eq = (R1*R2)/(R1+R2)"\n  }\n]`}
                 className="font-mono text-xs min-h-[190px] max-h-[320px] rounded-2xl resize-y border-slate-200 focus:border-amber-400 bg-slate-50/50"
                 spellCheck={false}
               />
@@ -683,6 +744,17 @@ Schema per question:
                       >
                         {sec}: {count}
                       </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Salvage / Truncation Warnings */}
+                {parseResult.warnings && parseResult.warnings.length > 0 && (
+                  <div className="mt-3 space-y-1 text-xs text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-200 max-h-36 overflow-y-auto">
+                    {parseResult.warnings.map((w, i) => (
+                      <div key={i} className="text-[11px] leading-snug font-medium">
+                        ⚠️ {w}
+                      </div>
                     ))}
                   </div>
                 )}
@@ -797,39 +869,58 @@ Schema per question:
           </div>
 
           {/* Footer */}
-          <DialogFooter className="p-4 border-t border-slate-100 bg-slate-50 flex flex-row items-center justify-between gap-2">
+          <DialogFooter className="p-4 border-t border-slate-100 bg-slate-50 flex flex-wrap flex-row items-center justify-between gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => {
+                setSessionAddedCount(0);
+                onOpenChange(false);
+              }}
               className="rounded-xl text-xs h-9"
             >
               Cancel
             </Button>
 
-            <Button
-              type="button"
-              onClick={handleImport}
-              disabled={
-                !parseResult ||
-                !parseResult.success ||
-                parseResult.questions.length === 0 ||
-                isImporting
-              }
-              className="bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-700 hover:to-orange-600 text-white rounded-xl text-xs font-bold gap-1.5 shadow-md shadow-orange-500/20 h-9 px-5"
-            >
-              {isImporting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Importing Questions...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Import {parseResult?.questions.length || 0} Questions
-                </>
-              )}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleImport(true)}
+                disabled={
+                  !parseResult ||
+                  parseResult.questions.length === 0 ||
+                  isImporting
+                }
+                className="rounded-xl text-xs font-bold border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 h-9 px-4 gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Save {parseResult?.questions.length || 0} & Add Next Batch
+              </Button>
+
+              <Button
+                type="button"
+                onClick={() => handleImport(false)}
+                disabled={
+                  !parseResult ||
+                  parseResult.questions.length === 0 ||
+                  isImporting
+                }
+                className="bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-700 hover:to-orange-600 text-white rounded-xl text-xs font-bold gap-1.5 shadow-md shadow-orange-500/20 h-9 px-5"
+              >
+                {isImporting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Importing Questions...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Import {parseResult?.questions.length || 0} & Finish
+                  </>
+                )}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
