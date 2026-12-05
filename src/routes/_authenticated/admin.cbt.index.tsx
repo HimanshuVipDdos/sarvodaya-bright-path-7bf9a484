@@ -76,6 +76,7 @@ function CbtAdmin() {
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
   const [batchFilter, setBatchFilter] = useState<string>("ALL");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "test_series" | "practice">("ALL");
 
   const { data: batches = [] } = useQuery({
     queryKey: ["admin", "batch-options-cbt"],
@@ -145,12 +146,16 @@ function CbtAdmin() {
       if (q && !t.title.toLowerCase().includes(q) && !(t.batch?.title ?? "").toLowerCase().includes(q)) {
         return false;
       }
+      if (typeFilter !== "ALL") {
+        const { testType } = parseCbtTestMeta(t.description);
+        if (testType !== typeFilter) return false;
+      }
       if (batchFilter === "FREE") return t.access_mode === "free";
       if (batchFilter === "PAID") return t.access_mode === "paid";
       if (batchFilter !== "ALL") return t.batch_id === batchFilter;
       return true;
     });
-  }, [tests, search, batchFilter]);
+  }, [tests, search, batchFilter, typeFilter]);
 
   const totalQuestionsAll = useMemo(
     () => Object.values(questionCounts).reduce((sum, n) => sum + n, 0),
@@ -276,6 +281,30 @@ function CbtAdmin() {
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-amber-500" /> Drafts</div>
           <div className="mt-1 text-2xl font-bold">{tests.length - publishedCount}</div>
         </div>
+      </div>
+
+      {/* Section Tabs: All | Test Series | Practice Sets */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {(
+          [
+            { id: "ALL", label: "All Items" },
+            { id: "test_series", label: "Test Series (Official)" },
+            { id: "practice", label: "Practice Sets / Question Bank" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setTypeFilter(tab.id)}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
+              typeFilter === tab.id
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "border border-border bg-card text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Search & Batch Filter */}

@@ -613,6 +613,8 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   } | null>(null);
   const gradePractice = useServerFn(gradePracticeReattempt);
 
+  const [showPracticeReview, setShowPracticeReview] = useState(false);
+
   const submitMutation = useMutation({
     mutationFn: async () => {
       const payload = questions.map((q: any) => {
@@ -695,7 +697,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     doSubmit();
   });
 
-  const { violation, dismissViolation } = useAntiCheat(doSubmit, started);
+  const { violation, dismissViolation } = useAntiCheat(doSubmit, started && !isPracticeSet);
 
   // Per-question time tracker (accumulates 1s while actively viewing question)
   useEffect(() => {
@@ -710,7 +712,19 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   // Actions
   const handleAnswerSelect = (option: "a" | "b" | "c" | "d") => {
-    setAnswers((prev) => ({ ...prev, [currentQ.id]: option }));
+    if (isPracticeSet && answers[currentQ.id]) return; // Lock attempt once evaluated in Practice Mode
+    setAnswers((prev) => {
+      const next = { ...prev, [currentQ.id]: option };
+      if (isPracticeSet && typeof window !== "undefined") {
+        try {
+          const solved = Object.keys(next).length;
+          const correct = questions.filter((q: any) => next[q.id] && next[q.id] === q.correct_option).length;
+          const accuracy = solved > 0 ? Math.round((correct / solved) * 100) : 0;
+          localStorage.setItem(`practice_progress_${testId}`, JSON.stringify({ solved, correct, accuracy }));
+        } catch {}
+      }
+      return next;
+    });
   };
 
   const handleClearResponse = () => {
@@ -791,6 +805,34 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   // Helper to determine exact official 5-state palette status of any question
   const getQuestionState = (qId: string) => {
+    if (isPracticeSet) {
+      const ans = answers[qId];
+      const qObj = questions.find((item: any) => item.id === qId);
+      const isBkm = bookmarked.has(qId);
+      if (ans && qObj?.correct_option) {
+        const isCorrect = ans === qObj.correct_option;
+        return {
+          label: isCorrect ? "Solved Correct" : "Solved Incorrect",
+          className: isCorrect
+            ? "bg-emerald-600 text-white font-bold shadow-xs"
+            : "bg-rose-500 text-white font-bold shadow-xs",
+          dot: isBkm,
+        };
+      }
+      if (isBkm) {
+        return {
+          label: "Bookmarked",
+          className: "bg-purple-600 text-white font-bold",
+          dot: false,
+        };
+      }
+      return {
+        label: "Unattempted",
+        className: "bg-slate-200 text-slate-700 hover:bg-slate-300 font-semibold border border-slate-300",
+        dot: false,
+      };
+    }
+
     const isAns = Boolean(answers[qId]);
     const isRev = reviewed.has(qId);
     const isVis = visited.has(qId);
@@ -836,60 +878,122 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       practiceResult.max_score > 0
         ? Math.round((practiceResult.score / practiceResult.max_score) * 1000) / 10
         : 0;
+    const attemptedQuestions = questions.filter((q: any) => Boolean(answers[q.id]));
     const attempted = practiceResult.correct_count + practiceResult.wrong_count;
     const accuracy = attempted > 0 ? Math.round((practiceResult.correct_count / attempted) * 100) : 0;
+    const totalAttemptedSecs = attemptedQuestions.reduce((acc: number, q: any) => acc + (timeSpentRef.current[q.id] ?? 0), 0);
+    const avgTimeSec = attempted > 0 ? Math.round(totalAttemptedSecs / attempted) : 0;
+    const slowQuestions = attemptedQuestions.filter((q: any) => (timeSpentRef.current[q.id] ?? 0) > 60);
+    const wrongQuestions = questions.filter((q: any) => answers[q.id] && q.correct_option && answers[q.id] !== q.correct_option);
+    const firstUnattemptedIdx = questions.findIndex((q: any) => !answers[q.id]);
+
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 font-sans">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-200 space-y-5">
-          <div className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-bold text-sky-700">
-            {isPracticeSet
-              ? `Practice Analysis · ${attempted}/${questions.length} Attempted`
-              : "Practice Re-attempt · Official Rank Unchanged"}
+      <div className="min-h-screen flex items-center justify-center p-4 py-8 bg-slate-50 font-sans">
+        <div className="max-w-2xl w-full bg-white rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-200 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-bold text-indigo-700">
+              {isPracticeSet
+                ? `Practice Session Analysis · ${attempted}/${questions.length} Attempted`
+                : "Practice Re-attempt · Official Rank Unchanged"}
+            </div>
+            <h2 className="text-2xl font-black text-slate-900">{data.test?.title}</h2>
           </div>
-          <h2 className="text-2xl font-black text-slate-900">{data.test?.title}</h2>
-          <div className="rounded-2xl bg-slate-900 text-white p-5">
-            <div className="text-xs uppercase tracking-wider text-slate-300">Practice Score</div>
-            <div className="mt-1 text-4xl font-black">
-              {practiceResult.score} <span className="text-base font-normal text-slate-400">/ {practiceResult.max_score}</span>
+
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div className="rounded-2xl bg-indigo-50 border border-indigo-200 p-3.5">
+              <div className="text-[11px] font-bold uppercase text-indigo-600">Accuracy</div>
+              <div className="mt-1 text-2xl font-black text-indigo-900">{accuracy}%</div>
+              <div className="text-[10px] text-indigo-700">{attempted}/{questions.length} Solved</div>
             </div>
-            <div className="mt-1 flex items-center justify-center gap-3 text-xs font-semibold">
-              <span className="text-emerald-300">Overall: {pct}%</span>
-              <span className="text-slate-500">•</span>
-              <span className="text-sky-300">Accuracy: {accuracy}%</span>
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
+              <div className="text-[11px] font-bold uppercase text-emerald-600">Correct</div>
+              <div className="mt-1 text-2xl font-black text-emerald-700">{practiceResult.correct_count}</div>
+              <div className="text-[10px] text-emerald-600">Score: {practiceResult.score}/{practiceResult.max_score}</div>
             </div>
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-xs">
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
-              <div className="font-bold text-emerald-700">{practiceResult.correct_count}</div>
-              <div className="text-emerald-600">Correct</div>
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5">
+              <div className="text-[11px] font-bold uppercase text-rose-600">Incorrect</div>
+              <div className="mt-1 text-2xl font-black text-rose-700">{practiceResult.wrong_count}</div>
+              <div className="text-[10px] text-rose-600">Overall: {pct}%</div>
             </div>
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-2.5">
-              <div className="font-bold text-rose-700">{practiceResult.wrong_count}</div>
-              <div className="text-rose-600">Wrong</div>
-            </div>
-            <div className="rounded-xl bg-slate-100 border border-slate-200 p-2.5">
-              <div className="font-bold text-slate-700">{practiceResult.unanswered_count}</div>
-              <div className="text-slate-500">Skipped</div>
+            <div className="rounded-2xl bg-slate-100 border border-slate-200 p-3.5">
+              <div className="text-[11px] font-bold uppercase text-slate-600">Avg Time / Q</div>
+              <div className="mt-1 text-2xl font-black text-slate-800">{avgTimeSec}s</div>
+              <div className="text-[10px] text-slate-500">{slowQuestions.length} Slow (&gt;60s)</div>
             </div>
           </div>
-          <div className="space-y-2 pt-1">
+
+          {/* Actionable Revision Buttons */}
+          <div className="space-y-2.5">
             {isPracticeSet ? (
               <>
-                <Button
-                  size="lg"
-                  onClick={() => {
-                    setPracticeResult(null);
-                    setAnswers({});
-                    setCurrentIndex(0);
-                    hasSubmittedRef.current = false;
-                  }}
-                  className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold rounded-xl"
-                >
-                  Practice Again
-                </Button>
-                <Button variant="outline" asChild className="w-full rounded-xl">
-                  <Link to="/mock-tests" search={{ mode: "practice" } as any}>Back to Practice Sets</Link>
-                </Button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {wrongQuestions.length > 0 && (
+                    <Button
+                      size="lg"
+                      onClick={() => {
+                        const firstWrongIdx = questions.findIndex((q: any) => q.id === wrongQuestions[0].id);
+                        setAnswers((prev) => {
+                          const next = { ...prev };
+                          for (const wq of wrongQuestions) delete next[wq.id];
+                          return next;
+                        });
+                        setPracticeResult(null);
+                        setShowPracticeReview(false);
+                        setCurrentQIndex(firstWrongIdx >= 0 ? firstWrongIdx : 0);
+                        hasSubmittedRef.current = false;
+                      }}
+                      className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl cursor-pointer"
+                    >
+                      Re-Practice Wrong ({wrongQuestions.length})
+                    </Button>
+                  )}
+
+                  {firstUnattemptedIdx >= 0 && (
+                    <Button
+                      size="lg"
+                      onClick={() => {
+                        setPracticeResult(null);
+                        setShowPracticeReview(false);
+                        setCurrentQIndex(firstUnattemptedIdx);
+                        hasSubmittedRef.current = false;
+                      }}
+                      className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold rounded-xl cursor-pointer"
+                    >
+                      Practice Remaining ({questions.length - attempted})
+                    </Button>
+                  )}
+                </div>
+
+                {attemptedQuestions.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={() => setShowPracticeReview((v) => !v)}
+                    className="w-full rounded-xl font-bold border-indigo-200 text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                  >
+                    {showPracticeReview ? "Hide Attempted Solutions" : `Review All Attempted Solutions (${attemptedQuestions.length})`}
+                  </Button>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setPracticeResult(null);
+                      setShowPracticeReview(false);
+                      setAnswers({});
+                      setCurrentQIndex(0);
+                      hasSubmittedRef.current = false;
+                    }}
+                    className="w-full rounded-xl font-semibold cursor-pointer"
+                  >
+                    Restart Full Set
+                  </Button>
+                  <Button variant="outline" asChild className="w-full rounded-xl font-semibold">
+                    <Link to="/mock-tests" search={{ mode: "practice" } as any}>Back to Practice Hub</Link>
+                  </Button>
+                </div>
               </>
             ) : (
               <>
@@ -904,6 +1008,42 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               </>
             )}
           </div>
+
+          {/* Inline Expandable Solution Review */}
+          {isPracticeSet && showPracticeReview && attemptedQuestions.length > 0 && (
+            <div className="space-y-3 border-t border-slate-200 pt-5 max-h-[55vh] overflow-y-auto text-left">
+              <h3 className="text-sm font-extrabold text-slate-900">Attempted Questions &amp; Solutions</h3>
+              {attemptedQuestions.map((q: any, idx: number) => {
+                const picked = answers[q.id];
+                const isRight = picked === q.correct_option;
+                return (
+                  <div
+                    key={q.id}
+                    className={cn(
+                      "rounded-2xl border p-4 space-y-2 text-xs sm:text-sm",
+                      isRight ? "border-emerald-200 bg-emerald-50/40" : "border-rose-200 bg-rose-50/40"
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800">Q{idx + 1}</span>
+                      <span className={cn("font-bold text-xs", isRight ? "text-emerald-700" : "text-rose-700")}>
+                        {isRight ? "✓ Correct" : `✗ Your Ans: ${String(picked).toUpperCase()} · Correct: ${String(q.correct_option).toUpperCase()}`}
+                      </span>
+                    </div>
+                    <div className="text-slate-900 font-medium">
+                      {renderContent(bilingualSplit(q.question_text, langMode))}
+                    </div>
+                    {q.solution && (
+                      <div className="rounded-xl bg-white border border-slate-200 p-3 text-xs text-slate-700">
+                        <span className="font-bold text-slate-900 block mb-1">Solution:</span>
+                        {renderContent(bilingualSplit(q.solution, langMode))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1131,7 +1271,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               disabled={!agreedInstructions}
               onClick={() => {
                 preloadQuestionImages(questions);
-                enterFullscreen();
+                if (!isPracticeSet) enterFullscreen();
                 setStarted(true);
               }}
               className="w-full sm:w-auto shrink-0 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm px-6 py-5 rounded-xl shadow-md flex items-center justify-center gap-2 cursor-pointer"
@@ -1779,7 +1919,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold py-5 rounded-xl shadow-md gap-2 cursor-pointer transition active:scale-[0.99]"
             >
               {submitMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              Submit Examination
+              {isPracticeSet ? "End Practice & View Analysis" : "Submit Examination"}
             </Button>
           </div>
 
@@ -1873,7 +2013,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               }}
               className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-5 rounded-xl shadow-md cursor-pointer"
             >
-              Submit Examination
+              {isPracticeSet ? "End Practice & View Analysis" : "Submit Examination"}
             </Button>
           </div>
         </SheetContent>

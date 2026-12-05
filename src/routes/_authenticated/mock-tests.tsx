@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Award, CheckCircle2, ClipboardList } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, ClipboardList, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { parseCbtTestMeta } from "@/lib/cbt-pyq-utils";
 import { Section } from "@/components/section";
@@ -113,20 +114,168 @@ function MockTestsPage() {
   const isPracticeMode =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("mode") === "practice";
+  const [examFilter, setExamFilter] = useState("All");
+  const [subjectFilter, setSubjectFilter] = useState("All");
 
   const visibleTests = (data.tests ?? []).filter((t: any) => {
     const { testType } = parseCbtTestMeta(t.description);
     return isPracticeMode ? testType === "practice" : testType !== "practice";
   });
 
+  if (isPracticeMode) {
+    const EXAMS = ["All", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
+    const SUBJECTS = ["All", "Reasoning", "Quantitative Aptitude", "General Awareness", "Hindi / English"];
+
+    const filteredPractice = visibleTests.filter((t: any) => {
+      const text = `${t.title || ""} ${t.description || ""}`.toLowerCase();
+      if (examFilter !== "All" && !text.includes(examFilter.toLowerCase())) return false;
+      if (subjectFilter !== "All") {
+        const subKey = subjectFilter === "Hindi / English" ? ["hindi", "english"] : [subjectFilter.toLowerCase()];
+        if (!subKey.some((k) => text.includes(k))) return false;
+      }
+      return true;
+    });
+
+    return (
+      <div className="min-h-[calc(100vh-72px)] bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl space-y-6">
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-700 to-blue-700 p-6 sm:p-8 text-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
+                  <Sparkles className="h-3.5 w-3.5" /> Chapter-Wise Practice Hub
+                </span>
+                <h1 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight">
+                  Practice Sets &amp; PYQ Question Bank
+                </h1>
+                <p className="mt-1 text-xs sm:text-sm text-indigo-100">
+                  Instant green/red feedback, per-question stopwatch, and step-by-step solutions after every question.
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/10 border border-white/20 px-4 py-2.5 text-center">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-100">Available Sets</div>
+                <div className="text-xl font-black">{visibleTests.length}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Exam & Subject Filter Bar */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Exam:</span>
+              {EXAMS.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => setExamFilter(ex)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    examFilter === ex
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Subject:</span>
+              {SUBJECTS.map((sub) => (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => setSubjectFilter(sub)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                    subjectFilter === sub
+                      ? "bg-slate-900 text-white shadow-xs"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {sub}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredPractice.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
+              <BookOpen className="mx-auto h-10 w-10 text-indigo-500 mb-3" />
+              <h2 className="text-lg font-bold text-slate-900">No Practice Sets Found</h2>
+              <p className="mt-1 text-sm text-slate-500 max-w-md mx-auto">
+                Practice sets uploaded by Admin will appear here. Try selecting &quot;All&quot; filters or check back soon.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredPractice.map((t: any) => {
+                const { cleanDescription } = parseCbtTestMeta(t.description);
+                const totalQ = t.question_limit && t.question_limit > 0 ? Math.min(t.question_limit, t.question_count || t.question_limit) : (t.question_count || 0);
+                let solvedCount = 0;
+                let accuracyPct = 0;
+                if (typeof window !== "undefined") {
+                  try {
+                    const saved = localStorage.getItem(`practice_progress_${t.id}`);
+                    if (saved) {
+                      const p = JSON.parse(saved);
+                      solvedCount = Number(p.solved ?? 0);
+                      accuracyPct = Number(p.accuracy ?? 0);
+                    }
+                  } catch {}
+                }
+                const progressPct = totalQ > 0 ? Math.min(100, Math.round((solvedCount / totalQ) * 100)) : 0;
+
+                return (
+                  <div
+                    key={t.id}
+                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center rounded-md bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
+                          Concept &amp; PYQ Bank
+                        </span>
+                        <span className="inline-flex items-center rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                          Free
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900 leading-snug">{t.title}</h3>
+                        {cleanDescription && (
+                          <p className="mt-1 text-xs text-slate-500 line-clamp-2">{cleanDescription}</p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs font-semibold text-slate-600 pt-1">
+                        <span>{totalQ} Qs</span>
+                        <span>{solvedCount > 0 ? `${solvedCount}/${totalQ} Solved (${accuracyPct}% Acc)` : "Not Started"}</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progressPct}%` }} />
+                      </div>
+                    </div>
+
+                    <Link to="/cbt/$testId" params={{ testId: t.id }} search={{ instant: "1" } as any}>
+                      <Button className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-10 text-sm cursor-pointer">
+                        {solvedCount > 0 ? "Resume Practice" : "Practice Now"}
+                      </Button>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col min-h-[calc(100vh-72px)] bg-[#F8FAFC]">
       {visibleTests.length === 0 ? (
-        // IMAGE 2: EMPTY STATE ("My Tests" / "Practice Sets")
+        // IMAGE 2: EMPTY STATE ("My Tests")
         <div className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
-           <h1 className="text-2xl font-bold text-slate-800 mb-6">
-             {isPracticeMode ? "Practice Sets" : "My Tests"}
-           </h1>
+           <h1 className="text-2xl font-bold text-slate-800 mb-6">My Tests</h1>
            <div className="bg-gradient-to-b from-[#E6F8ED] to-white rounded-3xl p-10 flex flex-col items-center justify-center min-h-[60vh] border border-slate-100 shadow-sm text-center">
               <div className="relative w-24 h-24 mb-6">
                  {/* Mocking the icon from Image 2 */}
