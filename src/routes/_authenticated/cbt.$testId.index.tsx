@@ -10,7 +10,7 @@ import {
   LayoutGrid, X, Check, ShieldAlert, Lightbulb
 } from "lucide-react";
 import { toast } from "sonner";
-import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress } from "@/lib/cbt.functions";
+import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress, gradePracticeReattempt } from "@/lib/cbt.functions";
 import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -548,6 +548,16 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const hasSubmittedRef = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const isPracticeReattempt = Boolean(data?.is_practice_reattempt);
+  const [practiceResult, setPracticeResult] = useState<{
+    score: number;
+    max_score: number;
+    correct_count: number;
+    wrong_count: number;
+    unanswered_count: number;
+  } | null>(null);
+  const gradePractice = useServerFn(gradePracticeReattempt);
+
   const submitMutation = useMutation({
     mutationFn: async () => {
       const payload = questions.map((q: any) => {
@@ -558,6 +568,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           selected_option: selected,
         };
       });
+      if (isPracticeReattempt) {
+        const graded = await gradePractice({ data: { test_id: testId, answers: payload } });
+        return { practice: true, graded };
+      }
       return submit({
         data: {
           attempt_id: data.attempt_id,
@@ -566,12 +580,16 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
         },
       });
     },
-    onSuccess: (res) => {
+    onSuccess: (res: any) => {
       if (!res) return;
       try {
         localStorage.removeItem(draftKey);
       } catch {}
       exitFullscreen();
+      if (res.practice && res.graded) {
+        setPracticeResult(res.graded);
+        return;
+      }
       navigate({ 
         to: "/cbt/$testId/result", 
         params: { testId }, 
@@ -735,6 +753,54 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   };
 
   // Pre-test instructions & Fullscreen launch modal
+  if (practiceResult) {
+    const pct =
+      practiceResult.max_score > 0
+        ? Math.round((practiceResult.score / practiceResult.max_score) * 1000) / 10
+        : 0;
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 font-sans">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-200 space-y-5">
+          <div className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-3 py-1 text-xs font-bold text-sky-700">
+            Practice Re-attempt · Official Rank Unchanged
+          </div>
+          <h2 className="text-2xl font-black text-slate-900">{data.test?.title}</h2>
+          <div className="rounded-2xl bg-slate-900 text-white p-5">
+            <div className="text-xs uppercase tracking-wider text-slate-300">Practice Score</div>
+            <div className="mt-1 text-4xl font-black">
+              {practiceResult.score} <span className="text-base font-normal text-slate-400">/ {practiceResult.max_score}</span>
+            </div>
+            <div className="mt-1 text-xs text-emerald-300 font-semibold">{pct}%</div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+              <div className="font-bold text-emerald-700">{practiceResult.correct_count}</div>
+              <div className="text-emerald-600">Correct</div>
+            </div>
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-2.5">
+              <div className="font-bold text-rose-700">{practiceResult.wrong_count}</div>
+              <div className="text-rose-600">Wrong</div>
+            </div>
+            <div className="rounded-xl bg-slate-100 border border-slate-200 p-2.5">
+              <div className="font-bold text-slate-700">{practiceResult.unanswered_count}</div>
+              <div className="text-slate-500">Skipped</div>
+            </div>
+          </div>
+          <div className="space-y-2 pt-1">
+            <Button asChild size="lg" className="w-full bg-[#6043ED] hover:bg-[#4E36C2] text-white font-bold rounded-xl">
+              <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: data.attempt_id, tab: "solutions" } as any}>
+                View Official Solutions &amp; Scorecard →
+              </Link>
+            </Button>
+            <Button variant="outline" asChild className="w-full rounded-xl">
+              <Link to="/mock-tests">Back to Mock Tests</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!started) {
     return (
       <div className="min-h-screen bg-[#0F172A] text-white flex items-center justify-center p-4 font-sans selection:bg-indigo-600 selection:text-white">

@@ -106,10 +106,13 @@ function AuthPage() {
           },
         });
         if (error) {
-          if (error.message.toLowerCase().includes("signups not allowed")) {
+          const rawMsg = (error?.message ?? "").trim();
+          if (rawMsg.toLowerCase().includes("signups not allowed")) {
             toast.error("No account found with this email. Please Sign Up first.");
+          } else if (!rawMsg || rawMsg === "{}") {
+            toast.error("Could not send OTP right now (email rate limit or service busy). Please wait 60s or use Password / Google Login.");
           } else {
-            toast.error(error.message);
+            toast.error(rawMsg);
           }
         } else {
           setOtpStep({ kind: "login", email });

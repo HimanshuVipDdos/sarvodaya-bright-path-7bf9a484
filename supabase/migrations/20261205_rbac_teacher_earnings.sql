@@ -13,6 +13,9 @@ EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
 
+ALTER TABLE public.cbt_attempts
+  DROP CONSTRAINT IF EXISTS cbt_attempts_test_id_user_id_key;
+
 CREATE TABLE IF NOT EXISTS public.batch_teacher_splits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   batch_id uuid NOT NULL REFERENCES public.batches(id) ON DELETE CASCADE,

@@ -118,7 +118,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
 
     let attemptId = inProgress?.id as string | undefined;
     let questionIds = inProgress?.question_ids as string[] | null | undefined;
-    const isReattempt = Boolean(firstSubmitted);
+    let isPracticeReattempt = false;
 
     if (!attemptId) {
       const { data: created, error: insErr } = await (supabaseAdmin as any)
@@ -126,8 +126,21 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         .insert({ test_id: data.test_id, user_id: userId, status: "in_progress" })
         .select("id")
         .single();
-      if (insErr) throw new Error(insErr.message);
-      attemptId = created.id;
+      if (insErr) {
+        if (
+          data.reattempt &&
+          firstSubmitted &&
+          (insErr.code === "23505" || String(insErr.message).includes("cbt_attempts_test_id_user_id_key"))
+        ) {
+          attemptId = firstSubmitted.id;
+          questionIds = firstSubmitted.question_ids;
+          isPracticeReattempt = true;
+        } else {
+          throw new Error(insErr.message);
+        }
+      } else {
+        attemptId = created.id;
+      }
     }
 
     const allQuestions = await fetchAllPaginated((from, to) =>
@@ -169,6 +182,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
 
     return {
       attempt_id: attemptId,
+      is_practice_reattempt: isPracticeReattempt,
       test: {
         id: test.id,
         title: test.title,
@@ -179,6 +193,72 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         hint_policy: hintPolicy,
       },
       questions: safeQuestions,
+    };
+  });
+
+export const gradePracticeReattempt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z
+      .object({
+        test_id: z.string().uuid(),
+        answers: z.array(
+          z.object({
+            question_id: z.string().uuid(),
+            selected_option: z.enum(["a", "b", "c", "d"]).nullable(),
+          }),
+        ),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: test } = await (supabaseAdmin as any)
+      .from("cbt_tests")
+      .select("negative_marking,negative_marks")
+      .eq("id", data.test_id)
+      .maybeSingle();
+
+    const allQuestions = await fetchAllPaginated((from, to) =>
+      supabaseAdmin
+        .from("cbt_questions")
+        .select("id,correct_option,marks")
+        .eq("test_id", data.test_id)
+        .range(from, to),
+    );
+
+    const negOn = !!test?.negative_marking;
+    const negMarks = Number(test?.negative_marks ?? 0);
+    const ansMap = new Map(data.answers.map((a) => [a.question_id, a.selected_option]));
+
+    let correctCount = 0;
+    let wrongCount = 0;
+    let unansweredCount = 0;
+    let score = 0;
+    let maxScore = 0;
+
+    for (const q of allQuestions) {
+      const m = Number(q.marks ?? 1);
+      maxScore += m;
+      const sel = ansMap.get(q.id) ?? null;
+      if (sel == null) {
+        unansweredCount += 1;
+      } else if (sel === q.correct_option) {
+        correctCount += 1;
+        score += m;
+      } else {
+        wrongCount += 1;
+        if (negOn) score -= negMarks;
+      }
+    }
+
+    score = Math.max(0, Math.round(score * 100) / 100);
+    return {
+      score,
+      max_score: maxScore,
+      correct_count: correctCount,
+      wrong_count: wrongCount,
+      unanswered_count: unansweredCount,
     };
   });
 
