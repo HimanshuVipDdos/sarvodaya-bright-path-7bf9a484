@@ -745,7 +745,7 @@ function ClassForm({
           <Clock3 className="h-3.5 w-3.5 text-primary" /> Step 2: Live Timing & Schedule (समय चुनें)
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
           <button
             type="button"
             onClick={() => {
@@ -754,6 +754,7 @@ function ClassForm({
                 ...form,
                 is_live: true,
                 auto_start: true,
+                auto_end: true,
                 date: t.date,
                 startTime: t.startTime,
                 endTime: t.endTime,
@@ -784,11 +785,13 @@ function ClassForm({
               setForm({
                 ...form,
                 is_live: false,
+                auto_start: true,
+                auto_end: true,
               });
             }}
             className={cn(
               "flex flex-col items-start p-3.5 rounded-xl border-2 transition text-left cursor-pointer",
-              !form.is_live
+              !form.is_live && !form.auto_end
                 ? "border-primary bg-primary/10 shadow-sm"
                 : "border-border/60 hover:border-border hover:bg-muted/40"
             )}
@@ -799,6 +802,36 @@ function ClassForm({
             </div>
             <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
               Schedule for today evening or future date/time.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const t = getNowLocalParts();
+              setForm({
+                ...form,
+                is_live: false,
+                auto_start: true,
+                auto_end: true,
+                date: form.date || t.date,
+                startTime: form.startTime || t.startTime,
+                endTime: form.endTime || t.endTime,
+              });
+            }}
+            className={cn(
+              "flex flex-col items-start p-3.5 rounded-xl border-2 transition text-left cursor-pointer",
+              !form.is_live && form.auto_start && form.auto_end
+                ? "border-indigo-500 bg-indigo-500/10 shadow-sm"
+                : "border-border/60 hover:border-border hover:bg-muted/40"
+            )}
+          >
+            <div className="flex items-center gap-2 font-bold text-sm text-foreground">
+              <Video className="h-4 w-4 text-indigo-500" />
+              🎬 Recorded as Live
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1 leading-snug">
+              Bunny (.m3u8) ya YouTube recorded video fix start time par Live chalegi &amp; end time par auto-complete hogi (rewind only, no forward skip).
             </p>
           </button>
         </div>

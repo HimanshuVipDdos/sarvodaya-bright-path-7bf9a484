@@ -2838,17 +2838,39 @@ function PlyrYouTubePlayer({
   videoId,
   title,
   isLive = false,
+  scheduledAt = null,
   canShowChat = false,
   onChatToggle,
 }: {
   videoId: string;
   title?: string;
   isLive?: boolean;
+  scheduledAt?: string | null;
   canShowChat?: boolean;
   onChatToggle?: () => void;
 }) {
   const [PlyrComp, setPlyrComp] = useState<any>(null);
   const [watermark, setWatermark] = useState<string>("");
+  const plyrRef = useRef<any>(null);
+  const initialSyncedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isLive || !scheduledAt) return;
+    const startMs = Date.parse(scheduledAt);
+    if (Number.isNaN(startMs)) return;
+    const iv = window.setInterval(() => {
+      const inst = plyrRef.current?.plyr;
+      if (!inst || typeof inst.currentTime !== "number") return;
+      const liveEdge = Math.max(0, (Date.now() - startMs) / 1000);
+      if (!initialSyncedRef.current && inst.duration > 0) {
+        initialSyncedRef.current = true;
+        inst.currentTime = Math.min(inst.duration, liveEdge);
+      } else if (inst.currentTime > liveEdge + 2) {
+        inst.currentTime = liveEdge;
+      }
+    }, 1000);
+    return () => window.clearInterval(iv);
+  }, [isLive, scheduledAt]);
 
   useEffect(() => {
     let active = true;
@@ -2915,7 +2937,7 @@ function PlyrYouTubePlayer({
       onContextMenu={(e) => e.preventDefault()}
     >
       {PlyrComp ? (
-        <PlyrComp source={plyrSource} options={plyrOptions} />
+        <PlyrComp ref={plyrRef} source={plyrSource} options={plyrOptions} />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-black text-xs text-white/70">
           Loading {title || "Lecture"}…
@@ -3096,6 +3118,7 @@ export function VideoPlayer({
               videoId={embedInfo.videoId}
               title={displayTitle}
               isLive={isLive}
+              scheduledAt={scheduledAt}
               canShowChat={canShowChat}
               onChatToggle={handleChatToggle}
             />
@@ -3106,6 +3129,7 @@ export function VideoPlayer({
             videoId={embedInfo.videoId || extractYouTubeId(src) || ""}
             title={displayTitle}
             isLive={isLive}
+            scheduledAt={scheduledAt}
             canShowChat={canShowChat}
             onChatToggle={handleChatToggle}
           />
