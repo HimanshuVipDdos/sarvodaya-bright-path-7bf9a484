@@ -21,9 +21,12 @@ import { Route as FacultyRouteImport } from './routes/faculty'
 import { Route as FreeStudyMaterialRouteImport } from './routes/free-study-material'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as NotificationsRouteImport } from './routes/notifications'
+import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ResultsRouteImport } from './routes/results'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedMockTestsRouteImport } from './routes/_authenticated/mock-tests'
@@ -33,6 +36,7 @@ import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticate
 import { Route as BatchesSlugRouteImport } from './routes/batches.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminBatchesRouteImport } from './routes/_authenticated/admin.batches'
+import { Route as AuthenticatedAdminBroadcastRouteImport } from './routes/_authenticated/admin.broadcast'
 import { Route as AuthenticatedAdminCbtRouteImport } from './routes/_authenticated/admin.cbt'
 import { Route as AuthenticatedAdminCurrentAffairsRouteImport } from './routes/_authenticated/admin.current-affairs'
 import { Route as AuthenticatedAdminDashboardSettingsRouteImport } from './routes/_authenticated/admin.dashboard-settings'
@@ -47,6 +51,7 @@ import { Route as AuthenticatedAdminLecturesRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminLiveChatRouteImport } from './routes/_authenticated/admin.live-chat'
 import { Route as AuthenticatedAdminLiveClassesRouteImport } from './routes/_authenticated/admin.live-classes'
 import { Route as AuthenticatedAdminNotificationsRouteImport } from './routes/_authenticated/admin.notifications'
+import { Route as AuthenticatedAdminPayoutsRouteImport } from './routes/_authenticated/admin.payouts'
 import { Route as AuthenticatedAdminPdfsRouteImport } from './routes/_authenticated/admin.pdfs'
 import { Route as AuthenticatedAdminResultsRouteImport } from './routes/_authenticated/admin.results'
 import { Route as AuthenticatedAdminStudentsRouteImport } from './routes/_authenticated/admin.students'
@@ -121,6 +126,16 @@ const NotificationsRoute = NotificationsRouteImport.update({
   path: '/notifications',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
+  id: '/privacy-policy',
+  path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RefundPolicyRoute = RefundPolicyRouteImport.update({
+  id: '/refund-policy',
+  path: '/refund-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -134,6 +149,11 @@ const ResultsRoute = ResultsRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsAndConditionsRoute = TermsAndConditionsRouteImport.update({
+  id: '/terms-and-conditions',
+  path: '/terms-and-conditions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -180,6 +200,12 @@ const AuthenticatedAdminBatchesRoute =
   AuthenticatedAdminBatchesRouteImport.update({
     id: '/batches',
     path: '/batches',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminBroadcastRoute =
+  AuthenticatedAdminBroadcastRouteImport.update({
+    id: '/broadcast',
+    path: '/broadcast',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminCbtRoute = AuthenticatedAdminCbtRouteImport.update({
@@ -262,6 +288,12 @@ const AuthenticatedAdminNotificationsRoute =
   AuthenticatedAdminNotificationsRouteImport.update({
     id: '/notifications',
     path: '/notifications',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
+const AuthenticatedAdminPayoutsRoute =
+  AuthenticatedAdminPayoutsRouteImport.update({
+    id: '/payouts',
+    path: '/payouts',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminPdfsRoute = AuthenticatedAdminPdfsRouteImport.update({
@@ -359,9 +391,12 @@ export interface FileRoutesByFullPath {
   '/free-study-material': typeof FreeStudyMaterialRoute
   '/gallery': typeof GalleryRoute
   '/notifications': typeof NotificationsRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/results': typeof ResultsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/mock-tests': typeof AuthenticatedMockTestsRoute
@@ -370,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthenticatedProfileRoute
   '/batches/$slug': typeof BatchesSlugRoute
   '/admin/batches': typeof AuthenticatedAdminBatchesRouteWithChildren
+  '/admin/broadcast': typeof AuthenticatedAdminBroadcastRoute
   '/admin/cbt': typeof AuthenticatedAdminCbtRouteWithChildren
   '/admin/current-affairs': typeof AuthenticatedAdminCurrentAffairsRoute
   '/admin/dashboard-settings': typeof AuthenticatedAdminDashboardSettingsRoute
@@ -384,6 +420,7 @@ export interface FileRoutesByFullPath {
   '/admin/live-chat': typeof AuthenticatedAdminLiveChatRoute
   '/admin/live-classes': typeof AuthenticatedAdminLiveClassesRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
+  '/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
   '/admin/pdfs': typeof AuthenticatedAdminPdfsRoute
   '/admin/results': typeof AuthenticatedAdminResultsRoute
   '/admin/students': typeof AuthenticatedAdminStudentsRoute
@@ -412,15 +449,19 @@ export interface FileRoutesByTo {
   '/free-study-material': typeof FreeStudyMaterialRoute
   '/gallery': typeof GalleryRoute
   '/notifications': typeof NotificationsRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/results': typeof ResultsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/mock-tests': typeof AuthenticatedMockTestsRoute
   '/my-batches': typeof AuthenticatedMyBatchesRoute
   '/my-doubts': typeof AuthenticatedMyDoubtsRoute
   '/profile': typeof AuthenticatedProfileRoute
   '/batches/$slug': typeof BatchesSlugRoute
+  '/admin/broadcast': typeof AuthenticatedAdminBroadcastRoute
   '/admin/current-affairs': typeof AuthenticatedAdminCurrentAffairsRoute
   '/admin/dashboard-settings': typeof AuthenticatedAdminDashboardSettingsRoute
   '/admin/dpps': typeof AuthenticatedAdminDppsRoute
@@ -434,6 +475,7 @@ export interface FileRoutesByTo {
   '/admin/live-chat': typeof AuthenticatedAdminLiveChatRoute
   '/admin/live-classes': typeof AuthenticatedAdminLiveClassesRoute
   '/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
+  '/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
   '/admin/pdfs': typeof AuthenticatedAdminPdfsRoute
   '/admin/results': typeof AuthenticatedAdminResultsRoute
   '/admin/students': typeof AuthenticatedAdminStudentsRoute
@@ -463,9 +505,12 @@ export interface FileRoutesById {
   '/free-study-material': typeof FreeStudyMaterialRoute
   '/gallery': typeof GalleryRoute
   '/notifications': typeof NotificationsRoute
+  '/privacy-policy': typeof PrivacyPolicyRoute
+  '/refund-policy': typeof RefundPolicyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/results': typeof ResultsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/mock-tests': typeof AuthenticatedMockTestsRoute
@@ -474,6 +519,7 @@ export interface FileRoutesById {
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
   '/batches/$slug': typeof BatchesSlugRoute
   '/_authenticated/admin/batches': typeof AuthenticatedAdminBatchesRouteWithChildren
+  '/_authenticated/admin/broadcast': typeof AuthenticatedAdminBroadcastRoute
   '/_authenticated/admin/cbt': typeof AuthenticatedAdminCbtRouteWithChildren
   '/_authenticated/admin/current-affairs': typeof AuthenticatedAdminCurrentAffairsRoute
   '/_authenticated/admin/dashboard-settings': typeof AuthenticatedAdminDashboardSettingsRoute
@@ -488,6 +534,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/live-chat': typeof AuthenticatedAdminLiveChatRoute
   '/_authenticated/admin/live-classes': typeof AuthenticatedAdminLiveClassesRoute
   '/_authenticated/admin/notifications': typeof AuthenticatedAdminNotificationsRoute
+  '/_authenticated/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
   '/_authenticated/admin/pdfs': typeof AuthenticatedAdminPdfsRoute
   '/_authenticated/admin/results': typeof AuthenticatedAdminResultsRoute
   '/_authenticated/admin/students': typeof AuthenticatedAdminStudentsRoute
@@ -518,9 +565,12 @@ export interface FileRouteTypes {
     | '/free-study-material'
     | '/gallery'
     | '/notifications'
+    | '/privacy-policy'
+    | '/refund-policy'
     | '/reset-password'
     | '/results'
     | '/sitemap.xml'
+    | '/terms-and-conditions'
     | '/admin'
     | '/dashboard'
     | '/mock-tests'
@@ -529,6 +579,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/batches/$slug'
     | '/admin/batches'
+    | '/admin/broadcast'
     | '/admin/cbt'
     | '/admin/current-affairs'
     | '/admin/dashboard-settings'
@@ -543,6 +594,7 @@ export interface FileRouteTypes {
     | '/admin/live-chat'
     | '/admin/live-classes'
     | '/admin/notifications'
+    | '/admin/payouts'
     | '/admin/pdfs'
     | '/admin/results'
     | '/admin/students'
@@ -571,15 +623,19 @@ export interface FileRouteTypes {
     | '/free-study-material'
     | '/gallery'
     | '/notifications'
+    | '/privacy-policy'
+    | '/refund-policy'
     | '/reset-password'
     | '/results'
     | '/sitemap.xml'
+    | '/terms-and-conditions'
     | '/dashboard'
     | '/mock-tests'
     | '/my-batches'
     | '/my-doubts'
     | '/profile'
     | '/batches/$slug'
+    | '/admin/broadcast'
     | '/admin/current-affairs'
     | '/admin/dashboard-settings'
     | '/admin/dpps'
@@ -593,6 +649,7 @@ export interface FileRouteTypes {
     | '/admin/live-chat'
     | '/admin/live-classes'
     | '/admin/notifications'
+    | '/admin/payouts'
     | '/admin/pdfs'
     | '/admin/results'
     | '/admin/students'
@@ -621,9 +678,12 @@ export interface FileRouteTypes {
     | '/free-study-material'
     | '/gallery'
     | '/notifications'
+    | '/privacy-policy'
+    | '/refund-policy'
     | '/reset-password'
     | '/results'
     | '/sitemap.xml'
+    | '/terms-and-conditions'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/mock-tests'
@@ -632,6 +692,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile'
     | '/batches/$slug'
     | '/_authenticated/admin/batches'
+    | '/_authenticated/admin/broadcast'
     | '/_authenticated/admin/cbt'
     | '/_authenticated/admin/current-affairs'
     | '/_authenticated/admin/dashboard-settings'
@@ -646,6 +707,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/live-chat'
     | '/_authenticated/admin/live-classes'
     | '/_authenticated/admin/notifications'
+    | '/_authenticated/admin/payouts'
     | '/_authenticated/admin/pdfs'
     | '/_authenticated/admin/results'
     | '/_authenticated/admin/students'
@@ -676,9 +738,12 @@ export interface RootRouteChildren {
   FreeStudyMaterialRoute: typeof FreeStudyMaterialRoute
   GalleryRoute: typeof GalleryRoute
   NotificationsRoute: typeof NotificationsRoute
+  PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  RefundPolicyRoute: typeof RefundPolicyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ResultsRoute: typeof ResultsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermsAndConditionsRoute: typeof TermsAndConditionsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -767,6 +832,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NotificationsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy-policy': {
+      id: '/privacy-policy'
+      path: '/privacy-policy'
+      fullPath: '/privacy-policy'
+      preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/refund-policy': {
+      id: '/refund-policy'
+      path: '/refund-policy'
+      fullPath: '/refund-policy'
+      preLoaderRoute: typeof RefundPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -786,6 +865,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms-and-conditions': {
+      id: '/terms-and-conditions'
+      path: '/terms-and-conditions'
+      fullPath: '/terms-and-conditions'
+      preLoaderRoute: typeof TermsAndConditionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -849,6 +935,13 @@ declare module '@tanstack/react-router' {
       path: '/batches'
       fullPath: '/admin/batches'
       preLoaderRoute: typeof AuthenticatedAdminBatchesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/broadcast': {
+      id: '/_authenticated/admin/broadcast'
+      path: '/broadcast'
+      fullPath: '/admin/broadcast'
+      preLoaderRoute: typeof AuthenticatedAdminBroadcastRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/cbt': {
@@ -947,6 +1040,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/admin/notifications'
       preLoaderRoute: typeof AuthenticatedAdminNotificationsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/payouts': {
+      id: '/_authenticated/admin/payouts'
+      path: '/payouts'
+      fullPath: '/admin/payouts'
+      preLoaderRoute: typeof AuthenticatedAdminPayoutsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/pdfs': {
@@ -1088,6 +1188,7 @@ const AuthenticatedAdminCbtRouteWithChildren =
 
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminBatchesRoute: typeof AuthenticatedAdminBatchesRouteWithChildren
+  AuthenticatedAdminBroadcastRoute: typeof AuthenticatedAdminBroadcastRoute
   AuthenticatedAdminCbtRoute: typeof AuthenticatedAdminCbtRouteWithChildren
   AuthenticatedAdminCurrentAffairsRoute: typeof AuthenticatedAdminCurrentAffairsRoute
   AuthenticatedAdminDashboardSettingsRoute: typeof AuthenticatedAdminDashboardSettingsRoute
@@ -1102,6 +1203,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminLiveChatRoute: typeof AuthenticatedAdminLiveChatRoute
   AuthenticatedAdminLiveClassesRoute: typeof AuthenticatedAdminLiveClassesRoute
   AuthenticatedAdminNotificationsRoute: typeof AuthenticatedAdminNotificationsRoute
+  AuthenticatedAdminPayoutsRoute: typeof AuthenticatedAdminPayoutsRoute
   AuthenticatedAdminPdfsRoute: typeof AuthenticatedAdminPdfsRoute
   AuthenticatedAdminResultsRoute: typeof AuthenticatedAdminResultsRoute
   AuthenticatedAdminStudentsRoute: typeof AuthenticatedAdminStudentsRoute
@@ -1110,6 +1212,7 @@ interface AuthenticatedAdminRouteChildren {
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminBatchesRoute: AuthenticatedAdminBatchesRouteWithChildren,
+  AuthenticatedAdminBroadcastRoute: AuthenticatedAdminBroadcastRoute,
   AuthenticatedAdminCbtRoute: AuthenticatedAdminCbtRouteWithChildren,
   AuthenticatedAdminCurrentAffairsRoute: AuthenticatedAdminCurrentAffairsRoute,
   AuthenticatedAdminDashboardSettingsRoute:
@@ -1126,6 +1229,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminLiveChatRoute: AuthenticatedAdminLiveChatRoute,
   AuthenticatedAdminLiveClassesRoute: AuthenticatedAdminLiveClassesRoute,
   AuthenticatedAdminNotificationsRoute: AuthenticatedAdminNotificationsRoute,
+  AuthenticatedAdminPayoutsRoute: AuthenticatedAdminPayoutsRoute,
   AuthenticatedAdminPdfsRoute: AuthenticatedAdminPdfsRoute,
   AuthenticatedAdminResultsRoute: AuthenticatedAdminResultsRoute,
   AuthenticatedAdminStudentsRoute: AuthenticatedAdminStudentsRoute,
@@ -1205,9 +1309,12 @@ const rootRouteChildren: RootRouteChildren = {
   FreeStudyMaterialRoute: FreeStudyMaterialRoute,
   GalleryRoute: GalleryRoute,
   NotificationsRoute: NotificationsRoute,
+  PrivacyPolicyRoute: PrivacyPolicyRoute,
+  RefundPolicyRoute: RefundPolicyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ResultsRoute: ResultsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermsAndConditionsRoute: TermsAndConditionsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
