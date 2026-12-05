@@ -101,16 +101,16 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithOtp({
           email,
           options: {
-            shouldCreateUser: false,
-            emailRedirectTo: window.location.origin + "/dashboard",
+            shouldCreateUser: true,
           },
         });
         if (error) {
           const rawMsg = (error?.message ?? "").trim();
+          const code = (error as any)?.code || (error as any)?.status || "";
           if (rawMsg.toLowerCase().includes("signups not allowed")) {
             toast.error("No account found with this email. Please Sign Up first.");
           } else if (!rawMsg || rawMsg === "{}") {
-            toast.error("Could not send OTP right now (email rate limit or service busy). Please wait 60s or use Password / Google Login.");
+            toast.error(`OTP failed${code ? ` (${code})` : ""}. Check Supabase SMTP / Resend domain verification, or use Password / Google Login.`);
           } else {
             toast.error(rawMsg);
           }
