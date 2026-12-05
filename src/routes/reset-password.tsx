@@ -30,93 +30,126 @@ function ResetPasswordPage() {
 
   useEffect(() => {
     let active = true;
+    let settled = false;
+    const markSettled = () => {
+      settled = true;
+    };
+
+    // Safety failsafe: never keep mobile users stuck on an infinite spinner
+    const safetyTimer = window.setTimeout(() => {
+      if (active && !settled) {
+        setErrorMsg(
+          "Reset link verification took too long or opened in another app browser. Reset instantly below using your Email OTP.",
+        );
+      }
+    }, 3500);
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && session)) {
+        markSettled();
+        window.clearTimeout(safetyTimer);
         setReady(true);
         setErrorMsg(null);
       }
     });
 
     async function resolveRecoverySession() {
-      const searchParams = new URLSearchParams(window.location.search);
-      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      try {
+        const searchParams = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 
-      const urlError =
-        searchParams.get("error_description") ||
-        hashParams.get("error_description") ||
-        searchParams.get("error") ||
-        hashParams.get("error");
+        const urlError =
+          searchParams.get("error_description") ||
+          hashParams.get("error_description") ||
+          searchParams.get("error") ||
+          hashParams.get("error");
 
-      if (urlError) {
-        if (active) setErrorMsg(decodeURIComponent(urlError.replace(/\+/g, " ")));
-        return;
-      }
-
-      // 1. If a session already exists (auto-processed by detectSessionInUrl), we're ready!
-      const existing = await supabase.auth.getSession();
-      if (existing.data.session) {
-        if (active) setReady(true);
-        return;
-      }
-
-      // 2. Handle token_hash recovery links (?token_hash=...&type=recovery)
-      const tokenHash = searchParams.get("token_hash");
-      const type = searchParams.get("type");
-      if (tokenHash && (type === "recovery" || type === "email")) {
-        const { data, error } = await supabase.auth.verifyOtp({
-          token_hash: tokenHash,
-          type: type === "recovery" ? "recovery" : "email",
-        });
-        if (!active) return;
-        if (error) {
-          setErrorMsg(error.message);
-        } else if (data.session) {
-          setReady(true);
-        }
-        return;
-      }
-
-      // 3. Handle PKCE ?code=... links
-      const code = searchParams.get("code");
-      if (code) {
-        // Give Supabase client's automatic URL exchange a short moment first
-        await new Promise((r) => setTimeout(r, 900));
-        if (!active) return;
-        const afterWait = await supabase.auth.getSession();
-        if (afterWait.data.session) {
-          setReady(true);
+        if (urlError) {
+          markSettled();
+          if (active) setErrorMsg(decodeURIComponent(urlError.replace(/\+/g, " ")));
           return;
         }
-        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-        if (!active) return;
-        if (error) {
-          setErrorMsg(
-            "Reset link could not be verified in this browser (links opened in a different app/browser or expired links cannot use PKCE). Use Email OTP below to reset immediately!"
-          );
-        } else if (data.session) {
-          setReady(true);
+
+        // 1. Existing session (auto-processed by detectSessionInUrl)
+        const existing = await supabase.auth.getSession();
+        if (existing.data.session) {
+          markSettled();
+          if (active) setReady(true);
+          return;
         }
-        return;
-      }
 
-      // 4. Handle implicit hash tokens (#access_token=...&refresh_token=...)
-      const accessToken = hashParams.get("access_token");
-      const refreshToken = hashParams.get("refresh_token");
-      if (accessToken && refreshToken) {
-        const { data, error } = await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-        if (!active) return;
-        if (error) setErrorMsg(error.message);
-        else if (data.session) setReady(true);
-        return;
-      }
+        // 2. token_hash recovery links (?token_hash=...&type=recovery)
+        const tokenHash = searchParams.get("token_hash") || hashParams.get("token_hash");
+        const type = searchParams.get("type") || hashParams.get("type");
+        if (tokenHash && (type === "recovery" || type === "email" || type === "magiclink")) {
+          const { data, error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: type === "recovery" ? "recovery" : "email",
+          });
+          if (!active) return;
+          markSettled();
+          if (error) {
+            setErrorMsg(error.message);
+          } else if (data.session) {
+            setReady(true);
+          } else {
+            setErrorMsg("Reset link expired. Use Email OTP below to reset your password.");
+          }
+          return;
+        }
 
-      if (active) {
-        setErrorMsg("No active reset link found. Enter your email below to reset via OTP.");
+        // 3. PKCE ?code=... links (fails across mobile Gmail/in-app browsers because code_verifier is missing)
+        const code = searchParams.get("code");
+        if (code) {
+          await new Promise((r) => setTimeout(r, 800));
+          if (!active) return;
+          const afterWait = await supabase.auth.getSession();
+          if (afterWait.data.session) {
+            markSettled();
+            setReady(true);
+            return;
+          }
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+          if (!active) return;
+          markSettled();
+          if (error) {
+            setErrorMsg(
+              "Mobile app browsers block reset links opened from another app. Enter your email below to verify via 6-digit OTP instead!",
+            );
+          } else if (data.session) {
+            setReady(true);
+          } else {
+            setErrorMsg("Could not verify reset link. Use Email OTP below to reset immediately.");
+          }
+          return;
+        }
+
+        // 4. Implicit hash tokens (#access_token=...&refresh_token=...)
+        const accessToken = hashParams.get("access_token");
+        const refreshToken = hashParams.get("refresh_token");
+        if (accessToken && refreshToken) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (!active) return;
+          markSettled();
+          if (error) setErrorMsg(error.message);
+          else if (data.session) setReady(true);
+          else setErrorMsg("Reset link expired. Use Email OTP below.");
+          return;
+        }
+
+        markSettled();
+        if (active) {
+          setErrorMsg("No active reset link found. Enter your email below to reset via 6-digit OTP.");
+        }
+      } catch (err: any) {
+        markSettled();
+        if (active) {
+          setErrorMsg(err?.message || "Could not verify reset link. Use Email OTP below.");
+        }
       }
     }
 
@@ -124,6 +157,7 @@ function ResetPasswordPage() {
 
     return () => {
       active = false;
+      window.clearTimeout(safetyTimer);
       listener.subscription.unsubscribe();
     };
   }, []);
@@ -220,11 +254,22 @@ function ResetPasswordPage() {
         </div>
 
         {!ready && !done && !errorMsg && (
-          <div className="text-center py-6">
-            <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary mb-3" />
+          <div className="text-center py-6 space-y-4">
+            <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">
               Verifying your reset link...
             </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setErrorMsg("Enter your email below to verify with a 6-digit OTP and set a new password.")
+              }
+              className="rounded-xl text-xs"
+            >
+              Reset with Email OTP Instead →
+            </Button>
           </div>
         )}
 

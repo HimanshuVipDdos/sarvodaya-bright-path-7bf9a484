@@ -41,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 import { StudentDiagramViewer } from "@/components/cbt/student-diagram-viewer";
 import { PyqBadge } from "@/components/cbt/pyq-badge";
+import { MathText } from "@/components/math-text";
 
 // -- Intelligent Section Icon & Badge Helper for Any Exam --
 function getSectionMeta(name: string) {
@@ -72,7 +73,7 @@ function getSectionMeta(name: string) {
   return { icon: "📝", badge: "Section", color: "from-slate-600 to-slate-800" };
 }
 
-// -- Markdown / Mathongo Image Renderer --
+// -- Markdown / LaTeX / Diagram Image Renderer --
 function renderContent(text: string) {
   if (!text) return null;
   // Clean any embedded solution or PYQ tags so test-takers see pristine text
@@ -108,7 +109,7 @@ function renderContent(text: string) {
             />
           );
         }
-        return <span key={i}>{part}</span>;
+        return <MathText key={i} text={part} inline />;
       })}
     </div>
   );
@@ -824,7 +825,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                 +{currentQ.marks || 1}
               </span>
               <span className="text-rose-600 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-md text-[11px] font-bold">
-                -0.25
+                {data?.test?.negative_marking ? `-${data.test.negative_marks ?? 0}` : "No Neg"}
               </span>
             </div>
           </div>
@@ -834,20 +835,20 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             
             {/* Question Text / Image */}
             <div className={cn(
-              "font-medium text-slate-900 leading-relaxed transition-all space-y-3",
+              "font-medium text-slate-900 leading-relaxed transition-all space-y-3 min-w-0",
               fontSize === "small" && "text-sm sm:text-base",
               fontSize === "normal" && "text-base sm:text-lg",
               fontSize === "large" && "text-lg sm:text-xl"
             )}>
               <PyqBadge rawText={currentQ.question_text} topic={currentQ.topic} mode="compact" />
-              <div>
+              <div className="min-w-0">
                 {renderContent(currentQ.question_text)}
               </div>
             </div>
 
             {/* Interactive Options Cards */}
-            <div className="space-y-3 pt-2">
-              {(["a", "b", "c", "d"] as const).map((opt, optIdx) => {
+            <div className="space-y-3 pt-2 min-w-0">
+              {(["a", "b", "c", "d"] as const).map((opt) => {
                 const optText = currentQ[`option_${opt}`];
                 if (!optText) return null;
                 const isSelected = answers[currentQ.id] === opt;
@@ -858,7 +859,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                     type="button"
                     onClick={() => handleAnswerSelect(opt)}
                     className={cn(
-                      "w-full text-left flex items-start gap-3.5 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition-all duration-150",
+                      "w-full min-w-0 text-left flex items-start gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition-all duration-150",
                       isSelected
                         ? "border-[#6043ED] bg-indigo-50/50 shadow-sm ring-2 ring-indigo-200/50"
                         : "border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 bg-white"
@@ -872,7 +873,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                     </span>
 
                     <div className={cn(
-                      "flex-1 text-slate-800 pt-0.5 transition-all leading-snug",
+                      "flex-1 min-w-0 text-slate-800 pt-0.5 transition-all leading-snug",
                       fontSize === "small" && "text-xs sm:text-sm",
                       fontSize === "normal" && "text-sm sm:text-base",
                       fontSize === "large" && "text-base sm:text-lg"

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { toggleUserAdminRole } from "@/lib/admin-team.functions";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -164,13 +165,7 @@ function StudentsAdmin() {
 
   const toggleAdminMutation = useMutation({
     mutationFn: async ({ userId, makeAdmin }: { userId: string; makeAdmin: boolean }) => {
-      if (makeAdmin) {
-        const { error } = await supabase.from("user_roles").insert({ user_id: userId, role: "admin" });
-        if (error) throw new Error(error.message);
-      } else {
-        const { error } = await supabase.from("user_roles").delete().eq("user_id", userId).eq("role", "admin");
-        if (error) throw new Error(error.message);
-      }
+      await toggleUserAdminRole({ data: { user_id: userId, make_admin: makeAdmin } });
     },
     onSuccess: () => {
       toast.success("Role updated successfully!");

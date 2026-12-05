@@ -33,8 +33,13 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import {
+  appointAdmin,
+  listAdminTeam,
+  revokeAdmin,
+  searchUsersForAdmin,
+} from "@/lib/admin-team.functions";
 
 export type DailyRevenuePoint = {
   date: string;
@@ -59,14 +64,34 @@ interface OwnerRevenueCardProps {
   currentUserId?: string;
 }
 
+type AdminMember = {
+  id: string;
+  user_id: string;
+  email?: string;
+  name?: string;
+  phone?: string;
+  display_label?: string;
+  created_at: string;
+};
+
+type UserCandidate = {
+  id: string;
+  email: string;
+  full_name: string;
+  phone: string;
+  is_admin: boolean;
+};
+
 export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps) {
   const [timeframe, setTimeframe] = useState<"30d" | "7d">("30d");
   const [showNumbers, setShowNumbers] = useState(true);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [adminActionLoading, setAdminActionLoading] = useState(false);
-  const [adminsList, setAdminsList] = useState<{ id: string; user_id: string; email?: string; created_at: string }[]>([]);
+  const [adminsList, setAdminsList] = useState<AdminMember[]>([]);
   const [loadingAdmins, setLoadingAdmins] = useState(false);
+  const [userSuggestions, setUserSuggestions] = useState<UserCandidate[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
 
   const activeChartData = timeframe === "30d" ? stats.chartData30Days : stats.chartData7Days;
 
@@ -75,34 +100,23 @@ export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps
     return `₹${val.toLocaleString("en-IN")}`;
   };
 
+  const loadUserSuggestions = async (query: string) => {
+    setSearchingUsers(true);
+    try {
+      const list = await searchUsersForAdmin({ data: { query } });
+      setUserSuggestions(list ?? []);
+    } catch {
+      setUserSuggestions([]);
+    } finally {
+      setSearchingUsers(false);
+    }
+  };
+
   const loadAdminTeam = async () => {
     setLoadingAdmins(true);
     try {
-      const { data: roles, error } = await supabase
-        .from("user_roles")
-        .select("id, user_id, created_at")
-        .eq("role", "admin")
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-
-      // Fetch profiles or emails for these admin user IDs
-      const userIds = (roles || []).map((r) => r.user_id);
-      if (userIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from("profiles")
-          .select("id, full_name, phone")
-          .in("id", userIds);
-
-        const map = new Map(profiles?.map((p) => [p.id, p]) ?? []);
-        const enriched = (roles || []).map((r) => ({
-          ...r,
-          email: map.get(r.user_id)?.full_name || map.get(r.user_id)?.phone || `Admin (${r.user_id.slice(0, 8)}...)`,
-        }));
-        setAdminsList(enriched);
-      } else {
-        setAdminsList([]);
-      }
+      const enriched = await listAdminTeam();
+      setAdminsList(enriched ?? []);
     } catch (err: any) {
       toast.error(err.message || "Failed to load admins");
     } finally {
@@ -113,60 +127,36 @@ export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps
   const handleOpenAdminModal = () => {
     setAdminModalOpen(true);
     loadAdminTeam();
+    loadUserSuggestions("");
   };
 
-  const handlePromoteAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAdminEmail.trim()) {
-      toast.error("Please enter a student/user email or ID");
+  const appointByIdentifier = async (identifier: string) => {
+    const clean = identifier.trim();
+    if (!clean) {
+      toast.error("Please enter an Email, Phone, Name, or User ID");
       return;
     }
 
     setAdminActionLoading(true);
     try {
-      // Find profile by email, phone, or direct ID
-      const queryVal = newAdminEmail.trim();
-      let targetUserId: string | null = null;
-
-      // Check if it's a UUID
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(queryVal);
-      if (isUUID) {
-        targetUserId = queryVal;
+      const res = await appointAdmin({ data: { identifier: clean } });
+      if ((res as any)?.already_admin) {
+        toast.info(`${(res as any)?.label || clean} is already an admin.`);
       } else {
-        // Query profiles
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("id")
-          .or(`phone.eq.${queryVal}`)
-          .limit(1)
-          .maybeSingle();
-
-        if (profile) {
-          targetUserId = profile.id;
-        } else {
-          // Attempt finding by auth email via rpc or notify
-          throw new Error(`Could not find a registered user matching "${queryVal}". Please check phone number or User ID.`);
-        }
+        toast.success(`${(res as any)?.label || "User"} appointed as admin!`);
       }
-
-      if (!targetUserId) throw new Error("User ID not resolved");
-
-      // Insert role
-      const { error: insertErr } = await supabase.from("user_roles").insert({
-        user_id: targetUserId,
-        role: "admin",
-      });
-
-      if (insertErr) throw insertErr;
-
-      toast.success("New admin successfully appointed!");
       setNewAdminEmail("");
-      loadAdminTeam();
+      await Promise.all([loadAdminTeam(), loadUserSuggestions("")]);
     } catch (err: any) {
       toast.error(err.message || "Failed to appoint admin");
     } finally {
       setAdminActionLoading(false);
     }
+  };
+
+  const handlePromoteAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await appointByIdentifier(newAdminEmail);
   };
 
   const handleRevokeAdmin = async (roleId: string, adminUserId: string) => {
@@ -177,10 +167,9 @@ export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps
     if (!confirm("Are you sure you want to revoke admin privileges from this user?")) return;
 
     try {
-      const { error } = await supabase.from("user_roles").delete().eq("id", roleId);
-      if (error) throw error;
+      await revokeAdmin({ data: { role_id: roleId, user_id: adminUserId } });
       toast.success("Admin role removed");
-      loadAdminTeam();
+      await Promise.all([loadAdminTeam(), loadUserSuggestions(newAdminEmail)]);
     } catch (err: any) {
       toast.error(err.message || "Failed to revoke admin role");
     }
@@ -422,22 +411,68 @@ export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps
 
           <form onSubmit={handlePromoteAdmin} className="mt-4 space-y-3 bg-white/5 p-4 rounded-2xl border border-white/10">
             <Label className="text-xs font-semibold text-slate-200">
-              Appoint New Admin (User ID or Student Phone)
+              Appoint New Admin (Email, Phone, Name, or User ID)
             </Label>
             <div className="flex gap-2">
               <Input
-                placeholder="Enter Student Phone or User ID"
+                placeholder="Type email, phone, name, or UUID..."
                 value={newAdminEmail}
-                onChange={(e) => setNewAdminEmail(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNewAdminEmail(val);
+                  loadUserSuggestions(val);
+                }}
                 className="bg-slate-800 border-slate-700 text-white placeholder:text-slate-500 text-xs rounded-xl"
               />
               <Button
                 type="submit"
-                disabled={adminActionLoading}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs px-4"
+                disabled={adminActionLoading || !newAdminEmail.trim()}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs px-4 shrink-0"
               >
                 {adminActionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Appoint"}
               </Button>
+            </div>
+
+            {/* Quick-pick Registered Users */}
+            <div className="pt-1">
+              <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">
+                <span>Quick Pick Registered Users</span>
+                {searchingUsers && <Loader2 className="w-3 h-3 animate-spin text-emerald-400" />}
+              </div>
+              <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
+                {userSuggestions.filter((u) => !u.is_admin).length === 0 ? (
+                  <p className="text-[11px] text-slate-500 py-1">
+                    {searchingUsers ? "Searching..." : "No matching non-admin accounts found."}
+                  </p>
+                ) : (
+                  userSuggestions
+                    .filter((u) => !u.is_admin)
+                    .slice(0, 8)
+                    .map((u) => (
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-slate-800/60 border border-slate-700/70 px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-200 truncate">{u.full_name}</div>
+                          <div className="text-[10px] text-slate-400 truncate">
+                            {u.email || u.phone || u.id}
+                            {u.email && u.phone ? ` · ${u.phone}` : ""}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={adminActionLoading}
+                          onClick={() => appointByIdentifier(u.id)}
+                          className="h-6 px-2.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-[10px] shrink-0"
+                        >
+                          Appoint
+                        </Button>
+                      </div>
+                    ))
+                )}
+              </div>
             </div>
           </form>
 
@@ -451,23 +486,23 @@ export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps
                 <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
               </div>
             ) : (
-              <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
                 {adminsList.map((adm, idx) => (
                   <div
                     key={adm.id}
                     className="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-xs"
                   >
-                    <div>
-                      <div className="font-semibold text-slate-200 flex items-center gap-1.5">
-                        {adm.email}
+                    <div className="min-w-0 pr-2">
+                      <div className="font-semibold text-slate-200 flex items-center gap-1.5 truncate">
+                        <span className="truncate">{adm.display_label || adm.email || adm.name}</span>
                         {idx === 0 && (
-                          <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.2 rounded-full border border-amber-500/30">
+                          <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.2 rounded-full border border-amber-500/30 shrink-0">
                             Founder
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        User ID: {adm.user_id}
+                      <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                        {adm.phone ? `Phone: ${adm.phone} · ` : ""}ID: {adm.user_id}
                       </div>
                     </div>
 
@@ -477,7 +512,7 @@ export function OwnerRevenueCard({ stats, currentUserId }: OwnerRevenueCardProps
                         variant="ghost"
                         size="sm"
                         onClick={() => handleRevokeAdmin(adm.id, adm.user_id)}
-                        className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/20 h-7 w-7 p-0 rounded-lg"
+                        className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/20 h-7 w-7 p-0 rounded-lg shrink-0"
                         title="Revoke Admin Access"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

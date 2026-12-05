@@ -284,7 +284,15 @@ function isPureImageUrl(text: string): boolean {
   );
 }
 
-export function MathText({ text, className }: { text?: string | null; className?: string }) {
+export function MathText({
+  text,
+  className,
+  inline = false,
+}: {
+  text?: string | null;
+  className?: string;
+  inline?: boolean;
+}) {
   if (!text) return null;
 
   if (isPureImageUrl(text)) {
@@ -299,9 +307,10 @@ export function MathText({ text, className }: { text?: string | null; className?
 
   // Split markdown images ![alt](url) first, then split math blocks ($$...$$, \[...\], \(...\), $...$)
   const imgSegments = text.split(/(!\[[^\]]*\]\([^)]+\))/g);
+  const Wrapper = inline ? "span" : "div";
 
   return (
-    <div className={cn("whitespace-pre-wrap break-words leading-relaxed", className)}>
+    <Wrapper className={cn("whitespace-pre-wrap break-words leading-relaxed", className)}>
       {imgSegments.map((seg, segIdx) => {
         const imgMatch = seg.match(/^!\[(.*?)\]\((.*?)\)$/);
         if (imgMatch) {
@@ -369,6 +378,6 @@ export function MathText({ text, className }: { text?: string | null; className?
           </React.Fragment>
         );
       })}
-    </div>
+    </Wrapper>
   );
 }
