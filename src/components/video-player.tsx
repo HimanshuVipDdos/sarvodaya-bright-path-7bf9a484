@@ -744,15 +744,13 @@ function CustomYouTubePlayer({
   // If user starts playback but YouTube iframe never becomes ready (e.g. 404/deleted video),
   // show clean fallback UI instead of YouTube's 404 retro-TV page.
   useEffect(() => {
-    if (!hasStarted || embeddingDisabled || ytReadyRef.current) return;
+    if (!hasStarted || embeddingDisabled || ready) return;
     const timer = window.setTimeout(() => {
-      if (!ytReadyRef.current) {
-        setEmbeddingDisabled(true);
-        onEmbedRestrictedRef.current?.();
-      }
+      setEmbeddingDisabled(true);
+      onEmbedRestrictedRef.current?.();
     }, 6000);
     return () => window.clearTimeout(timer);
-  }, [hasStarted, embeddingDisabled, videoId]);
+  }, [hasStarted, embeddingDisabled, ready, videoId]);
 
   useEffect(() => {
     let unmounted = false;
@@ -1374,7 +1372,7 @@ function CustomYouTubePlayer({
       </AnimatePresence>
 
       {/* Branded Pause & End-Screen Curtain — covers YouTube paused recommendations & end-screen distractions */}
-      {hasStarted && (!playing || isEnded) && ytReadyRef.current && (
+      {hasStarted && (!playing || isEnded) && ready && (
         <div
           onClick={() => {
             if (isEnded) {
