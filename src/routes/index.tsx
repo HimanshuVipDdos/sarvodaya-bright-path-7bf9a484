@@ -425,10 +425,12 @@ function Index() {
               ))}
             </div>
 
-            {/* Batch Cards Grid */}
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {/* Batch Cards: PW-style 85% width horizontal peeking carousel on mobile, responsive grid on desktop */}
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredBatches.map((b, i) => (
-                <BatchCard key={b.id} batch={b} index={i} featured={b.is_featured} />
+                <div key={b.id} className="w-[84vw] max-w-[330px] shrink-0 snap-start sm:w-auto sm:max-w-none">
+                  <BatchCard batch={b} index={i} featured={b.is_featured} />
+                </div>
               ))}
             </div>
           </div>

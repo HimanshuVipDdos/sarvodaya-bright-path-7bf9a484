@@ -167,6 +167,31 @@ function BatchDetail() {
           </div>
         </motion.aside>
       </div>
+
+      {/* PW-Style Sticky Bottom Checkout Bar on Mobile */}
+      <div className="lg:hidden fixed bottom-16 inset-x-0 z-[85] bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] flex items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-xl font-black text-slate-900">
+              ₹{b.fees_inr.toLocaleString("en-IN")}
+            </span>
+            {b.original_fees_inr && b.original_fees_inr > b.fees_inr && (
+              <>
+                <span className="text-xs text-slate-400 line-through">
+                  ₹{b.original_fees_inr.toLocaleString("en-IN")}
+                </span>
+                <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                  {Math.round(((b.original_fees_inr - b.fees_inr) / b.original_fees_inr) * 100)}% OFF
+                </span>
+              </>
+            )}
+          </div>
+          <div className="text-[10px] font-semibold text-slate-500">Full Batch Access</div>
+        </div>
+        <Button asChild className="rounded-xl bg-[#5A4BDA] hover:bg-[#493BC4] text-white font-bold px-6 h-11 text-sm shadow-sm shrink-0">
+          <Link to="/contact">Enroll Now →</Link>
+        </Button>
+      </div>
     </div>
   );
 }

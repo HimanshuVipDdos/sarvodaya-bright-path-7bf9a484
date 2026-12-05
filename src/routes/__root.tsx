@@ -19,6 +19,7 @@ import { AppLayout } from "@/components/layout/app-layout";
 import { SITE } from "@/lib/site";
 import { supabase } from "@/integrations/supabase/client";
 import { GuestTestSync } from "@/components/guest-test-sync";
+import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 
 function NotFoundComponent() {
   return (
@@ -317,7 +318,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex min-h-screen flex-col">
+      <div className={isTakingTest ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-16 md:pb-0"}>
         {isTakingTest ? (
           <main className="flex-1">
             <Outlet />
@@ -330,10 +331,12 @@ function RootComponent() {
             </main>
             <SiteFooter />
             <FloatingActions />
+            <MobileBottomNav />
           </>
         ) : (
           <AppLayout>
             <Outlet />
+            <MobileBottomNav />
           </AppLayout>
         )}
         <GuestTestSync />
