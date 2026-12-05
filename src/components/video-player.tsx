@@ -2912,7 +2912,7 @@ export function VideoPlayer({
             title={displayTitle || "Video Lecture"}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
+            referrerPolicy="origin"
             className="w-full h-full border-0"
           />
         ) : embedInfo.type === "youtube" && embedInfo.videoId ? (
@@ -2924,7 +2924,7 @@ export function VideoPlayer({
                 title={title || "Video Lecture"}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
+                referrerPolicy="origin"
                 className="w-full h-full border-0"
               />
               <button
