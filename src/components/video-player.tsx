@@ -1458,9 +1458,9 @@ function CustomYouTubePlayer({
         </div>
       </div>
 
-      {/* Center Red Circular Play/Pause Button during active playback */}
+      {/* Center Red Circular Pause Button during active playback (hidden when Pause/End Curtain is active) */}
       <AnimatePresence>
-        {hasStarted && (!playing || controlsVisible) && (
+        {hasStarted && playing && controlsVisible && !isEnded && (
           <motion.button
             key="center-play-btn"
             type="button"
