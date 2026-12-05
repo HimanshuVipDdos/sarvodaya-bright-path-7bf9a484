@@ -12,12 +12,16 @@ import { Button } from "@/components/ui/button";
 // the "Mock Test" destination students without a batch land on — previously
 // free tests only ever showed up inside a paid batch's own Test tab, so
 // students with no batch had nowhere to actually take them.
+import { getGuestFreeTests } from "@/lib/cbt.functions";
+
 const mockTestsQuery = queryOptions({
   queryKey: ["mock-tests"],
   queryFn: async () => {
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData.user?.id;
-    if (!userId) return { tests: [] as any[] };
+    if (!userId) {
+      return await getGuestFreeTests();
+    }
 
     const [{ data: tests }, { data: attempts }] = await Promise.all([
       supabase

@@ -18,6 +18,7 @@ import { FloatingActions } from "@/components/floating-actions";
 import { AppLayout } from "@/components/layout/app-layout";
 import { SITE } from "@/lib/site";
 import { supabase } from "@/integrations/supabase/client";
+import { GuestTestSync } from "@/components/guest-test-sync";
 
 function NotFoundComponent() {
   return (
@@ -335,6 +336,7 @@ function RootComponent() {
             <Outlet />
           </AppLayout>
         )}
+        <GuestTestSync />
         <Toaster position="top-center" richColors />
       </div>
     </QueryClientProvider>

@@ -9,6 +9,9 @@ import {
   Star,
   ShieldCheck,
   Award,
+  CheckCircle2,
+  Monitor,
+  Sparkles,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
@@ -264,11 +267,49 @@ function Index() {
               </div>
             </div>
 
-            {pageConfig.hero_show_3d_model && (
-              <div className="lg:col-span-5 flex justify-center lg:justify-end">
-                <Hero3DModel />
+            <div className="lg:col-span-5 flex justify-center lg:justify-end">
+              <div className="w-full max-w-md rounded-2xl border border-indigo-100 bg-white p-6 shadow-xl shadow-indigo-900/5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-700">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    LIVE FREE MOCK
+                  </span>
+                  <span className="text-[11px] font-semibold text-slate-500">NTA-Pattern Portal</span>
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900 leading-snug">
+                    Live Free All-India CBT Mock
+                  </h3>
+                  <p className="text-xs font-semibold text-indigo-600 mt-1">
+                    UP Police • SSC • Railway
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600" /> Bilingual EN/हिंदी
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
+                    <Trophy className="h-3.5 w-3.5 text-amber-500" /> Instant AIR Rank
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
+                    <Sparkles className="h-3.5 w-3.5 text-emerald-600" /> Detailed Solutions
+                  </span>
+                </div>
+
+                <Button
+                  asChild
+                  size="lg"
+                  className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-11 text-sm shadow-sm cursor-pointer"
+                >
+                  <Link to="/mock-tests">
+                    <span>Attempt Free Now</span>
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
               </div>
-            )}
+            </div>
           </div>
 
           {/* ADMIN-MANAGED TRUST COUNTERS */}
@@ -494,10 +535,61 @@ function Index() {
         </section>
       )}
 
-      {/* OFFLINE CENTRES */}
+      {/* WHAT OUR ASPIRANTS SAY */}
+      <section className="py-12 md:py-16 bg-slate-50/70 border-b border-slate-200">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              What Our Aspirants Say
+            </h2>
+            <p className="text-sm text-slate-600 mt-1.5">
+              Verified feedback from students preparing across Uttar Pradesh.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {[
+              {
+                name: "Rohit Yadav",
+                exam: "UP Police Constable · Kasganj",
+                quote: "Daily CBT lab aur Ravindra sir ki Hindi/GS classes se mera score 240+ pahunch gya h. Offline + online dono ka combo best h.",
+              },
+              {
+                name: "Priya Sharma",
+                exam: "SSC CGL Tier-2 · Aligarh",
+                quote: "Yahan ke bilingual mock tests bilkul real NTA interface jaise hain. Step-by-step solutions se maths ki speed kaafi fast hui.",
+              },
+              {
+                name: "Ankit Solanki",
+                exam: "UPSSSC PET 99.1%ile · Etah",
+                quote: "Teachers har doubt personally clear karte hain. Regular weekly tests ne exam ka darr bilkul khatam kar diya h.",
+              },
+            ].map((item) => (
+              <div
+                key={item.name}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex gap-0.5">
+                    {[...Array(5)].map((_, idx) => (
+                      <Star key={idx} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                    ))}
+                  </div>
+                  <p className="text-sm text-slate-700 leading-relaxed">&ldquo;{item.quote}&rdquo;</p>
+                </div>
+                <div className="border-t border-slate-100 pt-3">
+                  <div className="text-sm font-bold text-slate-900">{item.name}</div>
+                  <div className="text-xs font-medium text-indigo-600">{item.exam}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* OFFLINE CENTRES / KASGANJ FLAGSHIP CAMPUS SPOTLIGHT */}
       {pageConfig.centres_section_enabled && (
-        <section className="py-16 sm:py-20 bg-white border-b border-slate-200">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 text-center">
+        <section className="py-12 md:py-16 bg-white border-b border-slate-200">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 text-center">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
               {pageConfig.centres_title}
             </h2>
@@ -505,10 +597,31 @@ function Index() {
               {pageConfig.centres_subtitle}
             </p>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8 shadow-2xs">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8 shadow-sm">
               <div className="text-center mb-6">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-[11px] font-bold text-indigo-700 mb-2">
+                  Flagship Campus · Amanpur Road, Kasganj
+                </span>
                 <h3 className="font-bold text-base sm:text-lg text-slate-900">{pageConfig.centres_card_title}</h3>
                 <p className="text-xs text-slate-500 mt-1">{pageConfig.centres_card_subtitle}</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 text-left">
+                {[
+                  { title: "Smart Digital Classrooms", desc: "Interactive 4K boards & AC lecture halls" },
+                  { title: "Offline CBT Computer Lab", desc: "Real NTA-pattern mock practice on PCs" },
+                  { title: "Daily Doubt Counter", desc: "1-on-1 faculty mentorship after class" },
+                ].map((fac) => (
+                  <div key={fac.title} className="rounded-xl border border-slate-200 bg-white p-4 flex items-start gap-3">
+                    <div className="h-9 w-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                      <Monitor className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs sm:text-sm font-bold text-slate-900">{fac.title}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">{fac.desc}</div>
+                    </div>
+                  </div>
+                ))}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-7">
@@ -542,7 +655,7 @@ function Index() {
                 asChild
                 className="bg-slate-900 hover:bg-indigo-600 text-white font-bold px-8 h-11 rounded-xl text-sm cursor-pointer"
               >
-                <Link to={pageConfig.centres_btn_link as any}>{pageConfig.centres_btn_text}</Link>
+                <Link to={pageConfig.centres_btn_link as any}>Book Free Offline Counseling</Link>
               </Button>
             </div>
           </div>

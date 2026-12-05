@@ -10,7 +10,7 @@ import {
   LayoutGrid, X, Check, ShieldAlert, Lightbulb, Flag
 } from "lucide-react";
 import { toast } from "sonner";
-import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress, gradePracticeReattempt } from "@/lib/cbt.functions";
+import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress, gradePracticeReattempt, getGuestFreeTestForAttempt } from "@/lib/cbt.functions";
 import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -324,11 +324,26 @@ function TestTakingPage() {
   const { testId } = Route.useParams();
   const navigate = useNavigate();
   const start = useServerFn(startCbtAttempt);
+  const startGuest = useServerFn(getGuestFreeTestForAttempt);
   const [reattemptMode, setReattemptMode] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["cbt-start", testId, reattemptMode],
-    queryFn: () => start({ data: { test_id: testId, reattempt: reattemptMode } }),
+    queryFn: async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      if (userData?.user) {
+        return start({ data: { test_id: testId, reattempt: reattemptMode } });
+      }
+      try {
+        return await startGuest({ data: { test_id: testId } });
+      } catch (err: any) {
+        if (String(err?.message).includes("AUTH_REQUIRED_PAID_TEST")) {
+          navigate({ to: "/auth" });
+          throw err;
+        }
+        throw err;
+      }
+    },
     staleTime: Infinity,
     retry: false,
   });
@@ -455,7 +470,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     };
   }, [started, tabLockKey]);
 
-  // Instant localStorage auto-save + 2s debounced DB sync
+  const isGuest = Boolean(data?.is_guest);
+  const [guestLoginGateOpen, setGuestLoginGateOpen] = useState(false);
+
+  // Instant localStorage auto-save + 2s debounced DB sync (skip DB sync for guests)
   useEffect(() => {
     if (!started || typeof window === "undefined") return;
     try {
@@ -467,7 +485,27 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           timeSpent: timeSpentRef.current,
         }),
       );
+      if (isGuest) {
+        localStorage.setItem(
+          "pending_guest_test_submission",
+          JSON.stringify({
+            test_id: testId,
+            question_ids: questions.map((q: any) => q.id),
+            answers: questions.map((q: any) => ({
+              question_id: q.id,
+              selected_option: (answers[q.id] === "a" || answers[q.id] === "b" || answers[q.id] === "c" || answers[q.id] === "d") ? answers[q.id] : null,
+            })),
+            marked_for_review: Array.from(reviewed),
+            time_spent_by_question: timeSpentRef.current,
+            bookmarked_question_ids: Array.from(bookmarked),
+            status: guestLoginGateOpen ? "awaiting_login" : "in_progress",
+            updated_at: Date.now(),
+          }),
+        );
+      }
     } catch {}
+
+    if (isGuest) return;
 
     const t = setTimeout(() => {
       const payload = Object.entries(answers).map(([question_id, selected_option]) => ({
@@ -479,7 +517,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       }
     }, 2000);
     return () => clearTimeout(t);
-  }, [answers, reviewed, started, draftKey, data.attempt_id, syncProgress]);
+  }, [answers, reviewed, bookmarked, started, draftKey, data.attempt_id, syncProgress, isGuest, testId, questions, guestLoginGateOpen]);
 
   // Dynamically extract sections from questions (supporting ANY exam: SSC, RRB, JEE, NEET, etc.)
   const sections = useMemo(() => {
@@ -620,10 +658,33 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   });
 
   const doSubmit = useCallback(() => {
+    if (isGuest) {
+      try {
+        localStorage.setItem(
+          "pending_guest_test_submission",
+          JSON.stringify({
+            test_id: testId,
+            question_ids: questions.map((q: any) => q.id),
+            answers: questions.map((q: any) => ({
+              question_id: q.id,
+              selected_option: (answers[q.id] === "a" || answers[q.id] === "b" || answers[q.id] === "c" || answers[q.id] === "d") ? answers[q.id] : null,
+            })),
+            marked_for_review: Array.from(reviewed),
+            time_spent_by_question: timeSpentRef.current,
+            bookmarked_question_ids: Array.from(bookmarked),
+            status: "awaiting_login",
+            updated_at: Date.now(),
+          }),
+        );
+      } catch {}
+      setConfirmOpen(false);
+      setGuestLoginGateOpen(true);
+      return;
+    }
     if (hasSubmittedRef.current) return;
     hasSubmittedRef.current = true;
     submitMutation.mutate();
-  }, [submitMutation]);
+  }, [isGuest, testId, questions, answers, reviewed, bookmarked, submitMutation]);
 
   const handleSubmitPrompt = useCallback(() => {
     setConfirmOpen(true);
@@ -1980,6 +2041,59 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* ================= 7B. GUEST LOGIN GATE MODAL ================= */}
+      <Dialog open={guestLoginGateOpen} onOpenChange={() => {}}>
+        <DialogContent className="rounded-3xl max-w-md p-6 sm:p-8 bg-white text-center space-y-5 [&>button]:hidden">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 border border-indigo-100">
+            <Sparkles className="h-7 w-7 text-indigo-600" />
+          </div>
+          <DialogHeader className="space-y-2 text-center sm:text-center">
+            <DialogTitle className="text-xl font-black text-slate-900 leading-snug">
+              Your Test is Ready! Unlock Your Score &amp; All-India Rank
+            </DialogTitle>
+            <DialogDescription className="text-sm text-slate-600 leading-relaxed">
+              Sign in with 1 click to view your detailed scorecard, percentile, AIR leaderboard, and step-by-step solutions.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-1">
+            <Button
+              size="lg"
+              onClick={async () => {
+                try {
+                  await supabase.auth.signInWithOAuth({
+                    provider: "google",
+                    options: {
+                      redirectTo: `${window.location.origin}/dashboard`,
+                    },
+                  });
+                } catch (err: any) {
+                  toast.error(err?.message || "Google sign-in failed. Please try again.");
+                }
+              }}
+              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold py-6 rounded-xl shadow-lg flex items-center justify-center gap-2.5 cursor-pointer"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24">
+                <path fill="#fff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
+                <path fill="#fff" fillOpacity=".85" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                <path fill="#fff" fillOpacity=".7" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                <path fill="#fff" fillOpacity=".9" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+              </svg>
+              <span>Continue with Google</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => navigate({ to: "/auth" })}
+              className="w-full rounded-xl font-semibold text-slate-700 cursor-pointer"
+            >
+              Sign in with Email / Password
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ================= 8. ANTI-CHEAT 5s COUNTDOWN BLOCKING MODAL ================= */}
       {violation.active && (

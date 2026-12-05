@@ -395,6 +395,254 @@ export const submitCbtAttempt = createServerFn({ method: "POST" })
     return { attempt_id: attempt.id };
   });
 
+// ---------- Guest Free Mock Test Flow (no login until submission) ----------
+export const getGuestFreeTests = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: tests, error } = await (supabaseAdmin as any)
+      .from("cbt_tests")
+      .select("id,title,description,duration_minutes,question_limit")
+      .eq("access_mode", "free")
+      .eq("is_published", true)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+
+    const testIds = (tests ?? []).map((t: any) => t.id);
+    const qCountsMap = new Map<string, number>();
+    if (testIds.length > 0) {
+      const qRows = await fetchAllPaginated((from, to) =>
+        supabaseAdmin
+          .from("cbt_questions")
+          .select("test_id")
+          .in("test_id", testIds)
+          .range(from, to)
+      );
+      for (const q of qRows) {
+        qCountsMap.set(q.test_id, (qCountsMap.get(q.test_id) ?? 0) + 1);
+      }
+    }
+
+    return {
+      tests: (tests ?? []).map((t: any) => ({
+        ...t,
+        question_count: qCountsMap.get(t.id) ?? 0,
+        attempt: null,
+        total_attempts: 0,
+        rank: null,
+        percentile: null,
+        topper_score: null,
+      })),
+    };
+  });
+
+export const getGuestFreeTestForAttempt = createServerFn({ method: "POST" })
+  .validator((input: unknown) => z.object({ test_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: test, error: testErr } = await (supabaseAdmin as any)
+      .from("cbt_tests")
+      .select("id,title,description,duration_minutes,marks_per_question,negative_marking,negative_marks,is_published,access_mode,question_limit")
+      .eq("id", data.test_id)
+      .maybeSingle();
+
+    if (testErr) throw new Error(testErr.message);
+    if (!test || !test.is_published) throw new Error("This test is not available.");
+    if (test.access_mode !== "free") {
+      throw new Error("AUTH_REQUIRED_PAID_TEST");
+    }
+
+    const { hintPolicy, testType, cleanDescription } = parseCbtTestMeta(test.description);
+
+    const allQuestions = await fetchAllPaginated((from, to) =>
+      supabaseAdmin
+        .from("cbt_questions")
+        .select("id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic")
+        .eq("test_id", data.test_id)
+        .order("sort_order", { ascending: true })
+        .range(from, to)
+    );
+
+    let questions = allQuestions;
+    if (test.question_limit && test.question_limit > 0 && questions.length > test.question_limit) {
+      const shuffled = [...questions].sort(() => Math.random() - 0.5);
+      questions = shuffled.slice(0, test.question_limit);
+    }
+
+    // Never leak <!-- SOLUTION --> or correct_option to guest client during active exam
+    const safeQuestions = questions.map((q: any) => {
+      const parsed = parseQuestionRichContent(q.question_text, q.topic);
+      const safeText = parsed.pyq
+        ? buildFinalQuestionText(parsed.cleanText, undefined, parsed.pyq, undefined)
+        : parsed.cleanText;
+      return {
+        ...q,
+        question_text: safeText,
+        hint: hintPolicy === "disabled" ? null : (parsed.hint || null),
+      };
+    });
+
+    return {
+      attempt_id: "guest",
+      is_guest: true,
+      is_practice_reattempt: false,
+      test: {
+        id: test.id,
+        title: test.title,
+        description: cleanDescription || null,
+        duration_minutes: test.duration_minutes,
+        negative_marking: !!test.negative_marking,
+        negative_marks: Number(test.negative_marks ?? 0),
+        hint_policy: hintPolicy,
+        test_type: testType,
+        is_free: true,
+      },
+      questions: safeQuestions,
+    };
+  });
+
+const submitGuestSchema = z.object({
+  test_id: z.string().uuid(),
+  question_ids: z.array(z.string().uuid()).optional(),
+  answers: z.array(
+    z.object({
+      question_id: z.string().uuid(),
+      selected_option: z.enum(["a", "b", "c", "d"]).nullable(),
+    })
+  ),
+  time_spent_by_question: z.record(z.string(), z.number().int().min(0)).optional(),
+  bookmarked_question_ids: z.array(z.string().uuid()).optional(),
+});
+
+export const submitGuestTestAttempt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => submitGuestSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = context.userId;
+
+    const { data: test, error: testErr } = await (supabaseAdmin as any)
+      .from("cbt_tests")
+      .select("id,is_published,access_mode,negative_marking,negative_marks")
+      .eq("id", data.test_id)
+      .maybeSingle();
+    if (testErr) throw new Error(testErr.message);
+    if (!test || !test.is_published) throw new Error("Test not found.");
+    if (test.access_mode !== "free") throw new Error("Paid tests require enrollment.");
+
+    // Idempotency: if user already submitted this free test, return existing official attempt
+    const { data: existingList } = await (supabaseAdmin as any)
+      .from("cbt_attempts")
+      .select("id,status")
+      .eq("test_id", data.test_id)
+      .eq("user_id", userId)
+      .order("started_at", { ascending: true });
+
+    const submitted = (existingList ?? []).find((a: any) => a.status === "submitted");
+    if (submitted) {
+      return { attempt_id: submitted.id, test_id: data.test_id };
+    }
+
+    let attemptId = (existingList ?? []).find((a: any) => a.status === "in_progress")?.id as string | undefined;
+    if (!attemptId) {
+      const { data: created, error: insErr } = await (supabaseAdmin as any)
+        .from("cbt_attempts")
+        .insert({
+          test_id: data.test_id,
+          user_id: userId,
+          status: "in_progress",
+          question_ids: data.question_ids ?? null,
+        })
+        .select("id")
+        .single();
+      if (insErr) throw new Error(insErr.message);
+      attemptId = created.id;
+    }
+
+    const allQuestions = await fetchAllPaginated((from, to) =>
+      supabaseAdmin
+        .from("cbt_questions")
+        .select("id,correct_option,marks,topic")
+        .eq("test_id", data.test_id)
+        .range(from, to)
+    );
+
+    const qIdSet = data.question_ids && data.question_ids.length > 0 ? new Set(data.question_ids) : null;
+    const questions = qIdSet ? allQuestions.filter((q) => qIdSet.has(q.id)) : allQuestions;
+
+    const negativeMarkingOn = !!test?.negative_marking;
+    const negativeMarks = Number(test?.negative_marks ?? 0);
+    const answerMap = new Map(data.answers.map((a) => [a.question_id, a.selected_option]));
+    const topicBreakdown: Record<string, { correct: number; wrong: number; unanswered: number }> = {};
+
+    let correctCount = 0, wrongCount = 0, unansweredCount = 0, score = 0, maxScore = 0;
+    const answerRows: { attempt_id: string; question_id: string; selected_option: string | null; is_correct: boolean }[] = [];
+
+    for (const q of questions) {
+      const topic = q.topic || "General";
+      topicBreakdown[topic] ??= { correct: 0, wrong: 0, unanswered: 0 };
+      maxScore += Number(q.marks ?? 1);
+
+      const selected = answerMap.get(q.id) ?? null;
+      const isCorrect = selected != null && selected === q.correct_option;
+
+      if (selected == null) {
+        unansweredCount += 1;
+        topicBreakdown[topic].unanswered += 1;
+      } else if (isCorrect) {
+        correctCount += 1;
+        score += Number(q.marks ?? 1);
+        topicBreakdown[topic].correct += 1;
+      } else {
+        wrongCount += 1;
+        if (negativeMarkingOn) score -= negativeMarks;
+        topicBreakdown[topic].wrong += 1;
+      }
+
+      answerRows.push({
+        attempt_id: attemptId!,
+        question_id: q.id,
+        selected_option: selected,
+        is_correct: isCorrect,
+      });
+    }
+
+    score = Math.max(0, Math.round(score * 100) / 100);
+
+    for (let i = 0; i < answerRows.length; i += 500) {
+      const chunk = answerRows.slice(i, i + 500);
+      const { error: ansErr } = await supabaseAdmin
+        .from("cbt_answers")
+        .upsert(chunk, { onConflict: "attempt_id,question_id" });
+      if (ansErr) throw new Error(ansErr.message);
+    }
+
+    const topicBreakdownPayload: Record<string, any> = {
+      ...topicBreakdown,
+      __meta: {
+        time_spent_by_question: data.time_spent_by_question ?? {},
+        bookmarked_question_ids: data.bookmarked_question_ids ?? [],
+      },
+    };
+
+    const { error: updErr } = await (supabaseAdmin as any)
+      .from("cbt_attempts")
+      .update({
+        status: "submitted",
+        submitted_at: new Date().toISOString(),
+        total_questions: questions.length,
+        correct_count: correctCount,
+        wrong_count: wrongCount,
+        unanswered_count: unansweredCount,
+        score,
+        max_score: maxScore,
+        topic_breakdown: topicBreakdownPayload,
+      })
+      .eq("id", attemptId);
+    if (updErr) throw new Error(updErr.message);
+
+    return { attempt_id: attemptId, test_id: data.test_id };
+  });
+
 // ---------- Fetch a full result (report card + rank + mistakes) ----------
 export const getCbtAttemptResult = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

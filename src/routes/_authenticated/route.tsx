@@ -4,8 +4,17 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
+    const isGuestAllowedPath =
+      location.pathname === "/mock-tests" ||
+      /^\/cbt\/[^/]+\/?$/.test(location.pathname);
+
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: "/auth" });
+    if (error || !data.user) {
+      if (isGuestAllowedPath) {
+        return { user: null as any };
+      }
+      throw redirect({ to: "/auth" });
+    }
 
     // Force any user (new signup OR an old user who never filled these in)
     // to complete their profile before reaching anything else. The /profile
