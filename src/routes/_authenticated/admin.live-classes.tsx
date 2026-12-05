@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, Clock3, FolderOpen, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, XCircle, Sparkles, Zap, Check } from "lucide-react";
+import { BookOpen, CalendarDays, Clock3, FolderOpen, Hash, Loader2, MessageSquare, Pencil, Plus, Radio, Save, TimerReset, Trash2, User, Video, XCircle, Sparkles, Zap, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
