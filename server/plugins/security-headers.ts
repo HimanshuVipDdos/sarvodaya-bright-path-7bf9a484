@@ -30,7 +30,7 @@ export default defineNitroPlugin((nitroApp) => {
       "font-src 'self' data: https://fonts.gstatic.com",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.youtube.com https://*.youtube.com https://*.googlevideo.com https://*.google.com",
       "media-src 'self' https: blob: data:",
-      "frame-src 'self' https://www.google.com/maps/ https://www.youtube.com https://youtube.com https://*.youtube.com https://www.youtube-nocookie.com https://*.youtube-nocookie.com https://drive.google.com https://docs.google.com https://player.vimeo.com blob:",
+      "frame-src 'self' https://www.google.com/maps/ https://www.youtube.com https://youtube.com https://*.youtube.com https://www.youtube-nocookie.com https://*.youtube-nocookie.com https://drive.google.com https://docs.google.com https://player.vimeo.com https://iframe.mediadelivery.net https://player.mediadelivery.net https://*.mediadelivery.net blob:",
       "worker-src 'self' blob:",
       "object-src 'self' https: blob:",
       "base-uri 'self'",
