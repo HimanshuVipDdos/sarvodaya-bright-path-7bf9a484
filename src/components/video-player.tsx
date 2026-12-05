@@ -229,9 +229,11 @@ export function getEmbedableSource(url: string): {
     return null;
   }
 
-  // Bunny.net Stream embed (iframe.mediadelivery.net/embed/... or /play/...)
-  if (target.includes("iframe.mediadelivery.net/")) {
-    const normalizedBunny = target.replace(/\/play\//i, "/embed/");
+  // Bunny.net Stream embed (iframe.mediadelivery.net or player.mediadelivery.net)
+  if (target.includes("mediadelivery.net/")) {
+    const normalizedBunny = target
+      .replace(/https?:\/\/player\.mediadelivery\.net/i, "https://iframe.mediadelivery.net")
+      .replace(/\/play\//i, "/embed/");
     return {
       type: "bunny" as any,
       embedUrl: normalizedBunny,
