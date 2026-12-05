@@ -547,6 +547,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   const hasSubmittedRef = useRef(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [agreedInstructions, setAgreedInstructions] = useState(false);
 
   const isPracticeReattempt = Boolean(data?.is_practice_reattempt);
   const isInstantPractice =
