@@ -444,34 +444,6 @@ function AuthPage() {
           </>
         )}
 
-        {/* Password / OTP Login Switcher */}
-        {mode === "login" && !otpStep && (
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1 mb-4">
-            <button
-              type="button"
-              onClick={() => setLoginMethod("password")}
-              className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                loginMethod === "password"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Password Login
-            </button>
-            <button
-              type="button"
-              onClick={() => setLoginMethod("otp")}
-              className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                loginMethod === "otp"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Email OTP Login
-            </button>
-          </div>
-        )}
-
         {/* Step 3 (Recovery): Set New Password after OTP */}
         {recoveryVerified ? (
           <form onSubmit={handleUpdatePasswordAfterOtp} className="space-y-4">

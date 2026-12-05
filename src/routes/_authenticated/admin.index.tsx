@@ -260,6 +260,7 @@ function AdminPage() {
   const sections: { icon: typeof BookOpen; label: string; desc: string; to?: string }[] = [
     { icon: BookOpen, label: "Batches", desc: "Create, edit, delete batches (with cover photos)", to: "/admin/batches" },
     { icon: Users, label: "Teacher Payouts & Splits", desc: "Approve teacher payouts with UTR IDs & view wallets", to: "/admin/payouts" },
+    { icon: Bell, label: "Broadcast Emails", desc: "Send bulk announcement emails to all or batch students", to: "/admin/broadcast" },
     { icon: Users, label: "Students", desc: "View student names, phone, email & batch enrollment", to: "/admin/students" },
     { icon: Video, label: "Recorded Lectures", desc: "Upload and manage lectures", to: "/admin/lectures" },
     { icon: Video, label: "Live Classes", desc: "Schedule live classes for each batch", to: "/admin/live-classes" },
