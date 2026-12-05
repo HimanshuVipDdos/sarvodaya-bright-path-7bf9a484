@@ -160,17 +160,15 @@ function AuthPage() {
         }
       } else if (mode === "forgot") {
         if (email.includes("@")) {
-          const { error } = await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + "/reset-password",
+          const { sendGuaranteedPasswordResetEmail } = await import("@/lib/broadcast-email.functions");
+          await sendGuaranteedPasswordResetEmail({
+            data: {
+              email,
+              redirectTo: `${window.location.origin}/reset-password`,
+            },
           });
-          if (error) {
-            toast.error(error.message);
-          } else {
-            setOtpStep({ kind: "recovery", email, displayTarget: email });
-            setOtpCode("");
-            setResendCooldown(30);
-            toast.success("Password reset link & code sent! Check your email.");
-          }
+          toast.success("Password reset link sent to your email! Check inbox or spam.");
+          setMode("login");
         } else {
           const res = await sendRecoveryFn({
             data: {
@@ -178,10 +176,8 @@ function AuthPage() {
               redirectTo: window.location.origin + "/reset-password",
             },
           });
-          setOtpStep({ kind: "recovery", email, displayTarget: res.maskedEmail });
-          setOtpCode("");
-          setResendCooldown(30);
-          toast.success(`Reset link & code sent to ${res.maskedEmail}!`);
+          toast.success(`Password reset link sent to ${res.maskedEmail}! Check inbox or spam.`);
+          setMode("login");
         }
       }
     } catch (err: any) {
