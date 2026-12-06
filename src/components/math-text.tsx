@@ -331,7 +331,10 @@ function fixLegacyLatexEscapes(tex: string): string {
   return tex
     .replace(/\u000c/g, "\\f")
     .replace(/\u0008/g, "\\b")
-    .replace(/\t(?=(?:ext|heta|imes|an|au|o|riangle|herefore))/g, "\\t");
+    .replace(/\t(?=(?:ext|heta|imes|an|au|o|riangle|herefore))/g, "\\t")
+    .replace(/(^|[^a-zA-Z\\])rac\{/g, "$1\\frac{")
+    .replace(/(^|[^a-zA-Z\\])ext\{/g, "$1\\text{")
+    .replace(/\\°/g, "°");
 }
 
 function renderKatexToSpan(tex: string, displayMode: boolean, key: string) {
