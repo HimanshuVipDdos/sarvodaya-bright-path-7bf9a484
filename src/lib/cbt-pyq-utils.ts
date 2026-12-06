@@ -493,6 +493,13 @@ export function robustExtractJsonItems(rawInput: string): {
  * Supports unlimited questions, multi-batch pasted arrays, and recovers valid items
  * even if AI output was truncated at the end.
  */
+function restoreCorruptedLatexEscapes(text: string): string {
+  return text
+    .replace(/\u000c/g, "\\f") // \frac, \forall
+    .replace(/\u0008/g, "\\b") // \beta, \bar, \binom
+    .replace(/\t(?=(?:ext|heta|imes|an|au|o|riangle|herefore))/g, "\\t"); // \text, \theta, \times, etc.
+}
+
 export function parseTeacherJsonQuestions(rawInput: string): {
   success: boolean;
   questions: NormalizedQuestionPayload[];
@@ -571,7 +578,7 @@ export function parseTeacherJsonQuestions(rawInput: string): {
     }
 
     // Normalize any Markdown Google Drive links inside question text
-    qText = normalizeMarkdownImages(qText);
+    qText = restoreCorruptedLatexEscapes(normalizeMarkdownImages(qText));
 
     // Options Normalization
     let optA = "";
