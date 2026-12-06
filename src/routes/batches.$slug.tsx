@@ -106,7 +106,7 @@ function BatchDetail() {
   });
 
   const merchantUpiId =
-    (import.meta.env.VITE_MERCHANT_UPI_ID as string | undefined)?.trim() || "sarvodaya@upi";
+    (import.meta.env.VITE_MERCHANT_UPI_ID as string | undefined)?.trim() || "9286094427@fam";
   const merchantName =
     (import.meta.env.VITE_MERCHANT_NAME as string | undefined)?.trim() || SITE.name;
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(merchantUpiId)}&pn=${encodeURIComponent(
@@ -391,17 +391,11 @@ function BatchDetail() {
                 )}
 
                 <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-4">
-                  {qrDataUrl ? (
-                    <img
-                      src={qrDataUrl}
-                      alt="UPI Payment QR Code"
-                      className="h-48 w-48 rounded-lg border border-slate-100"
-                    />
-                  ) : (
-                    <div className="flex h-48 w-48 items-center justify-center rounded-lg bg-slate-50 text-xs text-slate-400">
-                      Generating QR...
-                    </div>
-                  )}
+                  <img
+                    src="/upi-qr.jpg"
+                    alt="UPI Payment QR Code"
+                    className="h-52 w-52 rounded-xl border border-slate-100 object-contain"
+                  />
 
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                     <button
