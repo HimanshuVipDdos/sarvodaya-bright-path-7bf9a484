@@ -34,6 +34,7 @@ import { Route as AuthenticatedMockTestsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedMyBatchesRouteImport } from './routes/_authenticated/my-batches'
 import { Route as AuthenticatedMyDoubtsRouteImport } from './routes/_authenticated/my-doubts'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
+import { Route as AuthenticatedTeacherRouteImport } from './routes/_authenticated/teacher'
 import { Route as BatchesSlugRouteImport } from './routes/batches.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminBatchesRouteImport } from './routes/_authenticated/admin.batches'
@@ -190,6 +191,11 @@ const AuthenticatedMyDoubtsRoute = AuthenticatedMyDoubtsRouteImport.update({
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTeacherRoute = AuthenticatedTeacherRouteImport.update({
+  id: '/teacher',
+  path: '/teacher',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const BatchesSlugRoute = BatchesSlugRouteImport.update({
@@ -410,6 +416,7 @@ export interface FileRoutesByFullPath {
   '/my-batches': typeof AuthenticatedMyBatchesRoute
   '/my-doubts': typeof AuthenticatedMyDoubtsRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/teacher': typeof AuthenticatedTeacherRoute
   '/batches/$slug': typeof BatchesSlugRoute
   '/admin/batches': typeof AuthenticatedAdminBatchesRouteWithChildren
   '/admin/broadcast': typeof AuthenticatedAdminBroadcastRoute
@@ -468,6 +475,7 @@ export interface FileRoutesByTo {
   '/my-batches': typeof AuthenticatedMyBatchesRoute
   '/my-doubts': typeof AuthenticatedMyDoubtsRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/teacher': typeof AuthenticatedTeacherRoute
   '/batches/$slug': typeof BatchesSlugRoute
   '/admin/broadcast': typeof AuthenticatedAdminBroadcastRoute
   '/admin/current-affairs': typeof AuthenticatedAdminCurrentAffairsRoute
@@ -526,6 +534,7 @@ export interface FileRoutesById {
   '/_authenticated/my-batches': typeof AuthenticatedMyBatchesRoute
   '/_authenticated/my-doubts': typeof AuthenticatedMyDoubtsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/teacher': typeof AuthenticatedTeacherRoute
   '/batches/$slug': typeof BatchesSlugRoute
   '/_authenticated/admin/batches': typeof AuthenticatedAdminBatchesRouteWithChildren
   '/_authenticated/admin/broadcast': typeof AuthenticatedAdminBroadcastRoute
@@ -587,6 +596,7 @@ export interface FileRouteTypes {
     | '/my-batches'
     | '/my-doubts'
     | '/profile'
+    | '/teacher'
     | '/batches/$slug'
     | '/admin/batches'
     | '/admin/broadcast'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/my-batches'
     | '/my-doubts'
     | '/profile'
+    | '/teacher'
     | '/batches/$slug'
     | '/admin/broadcast'
     | '/admin/current-affairs'
@@ -702,6 +713,7 @@ export interface FileRouteTypes {
     | '/_authenticated/my-batches'
     | '/_authenticated/my-doubts'
     | '/_authenticated/profile'
+    | '/_authenticated/teacher'
     | '/batches/$slug'
     | '/_authenticated/admin/batches'
     | '/_authenticated/admin/broadcast'
@@ -933,6 +945,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof AuthenticatedProfileRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/teacher': {
+      id: '/_authenticated/teacher'
+      path: '/teacher'
+      fullPath: '/teacher'
+      preLoaderRoute: typeof AuthenticatedTeacherRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/batches/$slug': {
@@ -1287,6 +1306,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMyBatchesRoute: typeof AuthenticatedMyBatchesRoute
   AuthenticatedMyDoubtsRoute: typeof AuthenticatedMyDoubtsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedTeacherRoute: typeof AuthenticatedTeacherRoute
   AuthenticatedCbtTestIdRoute: typeof AuthenticatedCbtTestIdRouteWithChildren
   AuthenticatedMyBatchSlugRoute: typeof AuthenticatedMyBatchSlugRoute
 }
@@ -1299,6 +1319,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMyBatchesRoute: AuthenticatedMyBatchesRoute,
   AuthenticatedMyDoubtsRoute: AuthenticatedMyDoubtsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedTeacherRoute: AuthenticatedTeacherRoute,
   AuthenticatedCbtTestIdRoute: AuthenticatedCbtTestIdRouteWithChildren,
   AuthenticatedMyBatchSlugRoute: AuthenticatedMyBatchSlugRoute,
 }
