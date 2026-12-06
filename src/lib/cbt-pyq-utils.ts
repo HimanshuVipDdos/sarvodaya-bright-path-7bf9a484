@@ -371,10 +371,54 @@ export function sanitizeJsonText(rawInput: string): string {
   cleaned = cleaned.replace(/(?<!\\)\\(frac|tfrac|dfrac|sqrt|text|textrm|textbf|mathrm|mathbf|theta|times|to|tau|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|lambda|mu|rho|div|pm|mp|neq|leq|geq|approx|equiv|propto|infty|circ|degree|angle|triangle|cdot|sum|prod|int|sin|cos|tan|sec|csc|cot|log|ln|lim|left|right|vec|hat|bar|underline|overline|boxed|ce|Rightarrow)/g, "\\\\$1");
   cleaned = cleaned.replace(/(?<!\\)\\([^"\\/bfnrtu\\])/g, "\\\\$1");
 
-  // Fix unescaped newlines/tabs inside double quotes
-  cleaned = cleaned.replace(/"([^"\\]*(?:\\.[^"\\]*)*)"/g, (match) =>
-    match.replace(/\r?\n/g, "\\n").replace(/\t/g, "\\t")
-  );
+  // Fast O(n) string-aware pass: escape raw newlines/tabs inside JSON string literals
+  // (avoids regex backtracking on huge 150-500 question payloads)
+  let out = "";
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (esc) {
+      out += ch;
+      esc = false;
+      continue;
+    }
+    if (ch === "\\" && inStr) {
+      // If a backslash is immediately followed by a raw newline (e.g. $\\n), drop the stray backslash
+      const next = cleaned[i + 1];
+      if (next === "\n" || next === "\r") {
+        out += "\\n";
+        if (next === "\r" && cleaned[i + 2] === "\n") i += 2;
+        else i += 1;
+        continue;
+      }
+      out += ch;
+      esc = true;
+      continue;
+    }
+    if (ch === '"') {
+      inStr = !inStr;
+      out += ch;
+      continue;
+    }
+    if (inStr) {
+      if (ch === "\n") {
+        out += "\\n";
+        continue;
+      }
+      if (ch === "\r") {
+        if (cleaned[i + 1] === "\n") i++;
+        out += "\\n";
+        continue;
+      }
+      if (ch === "\t") {
+        out += "\\t";
+        continue;
+      }
+    }
+    out += ch;
+  }
+  cleaned = out;
 
   // Remove trailing commas before closing ] or }
   cleaned = cleaned.replace(/,\s*([\]}])/g, "$1");
