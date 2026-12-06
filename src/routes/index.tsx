@@ -40,9 +40,7 @@ import {
 const landingQuery = queryOptions({
   queryKey: ["landing-data"],
   queryFn: async () => {
-    try {
-      await supabase.rpc("tick_live_classes" as never);
-    } catch {}
+    void Promise.resolve(supabase.rpc("tick_live_classes" as never)).catch(() => {});
 
     const [
       batches,

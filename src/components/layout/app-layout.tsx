@@ -467,18 +467,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
 
                     <div className="py-1.5 space-y-1">
-                      {/* ONLY SHOWN IF THE LOGGED IN USER IS AN ADMIN */}
-                      {isAdmin && (
-                        <Link
-                          to="/admin"
-                          onClick={() => setProfileOpen(false)}
-                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold bg-purple-50 hover:bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:hover:bg-purple-900/60 dark:text-purple-200 border border-purple-200/80 transition-colors shadow-2xs"
-                        >
-                          <Shield className="h-4 w-4 text-purple-600 shrink-0" />
-                          <span>Admin Dashboard</span>
-                        </Link>
-                      )}
-
                       <Link
                         to="/profile"
                         onClick={() => setProfileOpen(false)}

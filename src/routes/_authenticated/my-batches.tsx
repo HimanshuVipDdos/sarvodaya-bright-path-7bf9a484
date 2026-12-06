@@ -13,10 +13,8 @@ const myBatchesQuery = queryOptions({
       const userId = userData.user?.id;
       if (!userId) return { enrollments: [], liveClasses: [] };
 
-      // Optional RPC tick to ensure live statuses stay synced
-      try {
-        await supabase.rpc("tick_live_classes" as never);
-      } catch {}
+      // Run tick_live_classes in background so My Batches opens immediately
+      void Promise.resolve(supabase.rpc("tick_live_classes" as never)).catch(() => {});
 
       const [enrollmentsRes, liveClassesRes] = await Promise.all([
         supabase

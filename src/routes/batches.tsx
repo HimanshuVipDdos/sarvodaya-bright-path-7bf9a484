@@ -13,9 +13,7 @@ import { cn, getStorageUrl, isClassLiveNow } from "@/lib/utils";
 const batchesQuery = queryOptions({
   queryKey: ["batches", "all"],
   queryFn: async () => {
-    try {
-      await supabase.rpc("tick_live_classes" as never);
-    } catch {}
+    void Promise.resolve(supabase.rpc("tick_live_classes" as never)).catch(() => {});
 
     const [batchesRes, liveRes] = await Promise.all([
       supabase.from("batches").select("*").eq("is_active", true).order("is_featured", { ascending: false }).order("title"),

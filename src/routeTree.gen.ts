@@ -28,6 +28,7 @@ import { Route as ResultsRouteImport } from './routes/results'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAdmin1231RouteImport } from './routes/_authenticated/admin1231'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedMockTestsRouteImport } from './routes/_authenticated/mock-tests'
 import { Route as AuthenticatedMyBatchesRouteImport } from './routes/_authenticated/my-batches'
@@ -159,6 +160,11 @@ const TermsAndConditionsRoute = TermsAndConditionsRouteImport.update({
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdmin1231Route = AuthenticatedAdmin1231RouteImport.update({
+  id: '/admin1231',
+  path: '/admin1231',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -398,6 +404,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/admin1231': typeof AuthenticatedAdmin1231Route
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/mock-tests': typeof AuthenticatedMockTestsRoute
   '/my-batches': typeof AuthenticatedMyBatchesRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByTo {
   '/results': typeof ResultsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/admin1231': typeof AuthenticatedAdmin1231Route
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/mock-tests': typeof AuthenticatedMockTestsRoute
   '/my-batches': typeof AuthenticatedMyBatchesRoute
@@ -512,6 +520,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/admin1231': typeof AuthenticatedAdmin1231Route
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/mock-tests': typeof AuthenticatedMockTestsRoute
   '/_authenticated/my-batches': typeof AuthenticatedMyBatchesRoute
@@ -572,6 +581,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms-and-conditions'
     | '/admin'
+    | '/admin1231'
     | '/dashboard'
     | '/mock-tests'
     | '/my-batches'
@@ -629,6 +639,7 @@ export interface FileRouteTypes {
     | '/results'
     | '/sitemap.xml'
     | '/terms-and-conditions'
+    | '/admin1231'
     | '/dashboard'
     | '/mock-tests'
     | '/my-batches'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terms-and-conditions'
     | '/_authenticated/admin'
+    | '/_authenticated/admin1231'
     | '/_authenticated/dashboard'
     | '/_authenticated/mock-tests'
     | '/_authenticated/my-batches'
@@ -879,6 +891,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin1231': {
+      id: '/_authenticated/admin1231'
+      path: '/admin1231'
+      fullPath: '/admin1231'
+      preLoaderRoute: typeof AuthenticatedAdmin1231RouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -1262,6 +1281,7 @@ const AuthenticatedCbtTestIdRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedAdmin1231Route: typeof AuthenticatedAdmin1231Route
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedMockTestsRoute: typeof AuthenticatedMockTestsRoute
   AuthenticatedMyBatchesRoute: typeof AuthenticatedMyBatchesRoute
@@ -1273,6 +1293,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
+  AuthenticatedAdmin1231Route: AuthenticatedAdmin1231Route,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedMockTestsRoute: AuthenticatedMockTestsRoute,
   AuthenticatedMyBatchesRoute: AuthenticatedMyBatchesRoute,

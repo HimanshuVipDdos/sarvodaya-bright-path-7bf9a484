@@ -69,11 +69,8 @@ const batchPortalQuery = (slug: string) =>
         };
       }
 
-      try {
-        await supabase.rpc("tick_live_classes" as never);
-      } catch {
-        // ignore if rpc does not exist
-      }
+      // Run tick_live_classes in background so page load never blocks on RPC round-trip
+      void Promise.resolve(supabase.rpc("tick_live_classes" as never)).catch(() => {});
 
       const [lectures, liveClasses, materials, notifications, batchTests, freeTests, myAttempts, facultyList] =
         await Promise.all([

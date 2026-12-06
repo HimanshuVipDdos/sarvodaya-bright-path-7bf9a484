@@ -318,8 +318,8 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className={isTakingTest ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-16 md:pb-0"}>
-        {isTakingTest ? (
+      <div className={isTakingTest || pathname.startsWith("/admin") ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-16 md:pb-0"}>
+        {isTakingTest || pathname.startsWith("/admin") ? (
           <main className="flex-1">
             <Outlet />
           </main>
