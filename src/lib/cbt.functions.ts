@@ -661,7 +661,7 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
 
     const { data: attempt, error } = await supabaseAdmin
       .from("cbt_attempts")
-      .select("*, test:cbt_tests(id,title,marks_per_question,duration_minutes,negative_marking,negative_marks)")
+      .select("*, test:cbt_tests(id,title,marks_per_question,duration_minutes,negative_marking,negative_marks,results_published,result_declaration_note,results_published_at)")
       .eq("id", data.attempt_id)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -670,6 +670,33 @@ export const getCbtAttemptResult = createServerFn({ method: "GET" })
 
     const testMeta = (attempt.test as any) ?? {};
     const durationMinutes = Number(testMeta.duration_minutes ?? 0);
+
+    // Delayed / Admin-Published Result Mode: do not leak score, rank, or answers until admin publishes results.
+    if (testMeta.results_published === false) {
+      const { data: profile } = await supabaseAdmin.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+      const attemptedCount = (Number(attempt.correct_count ?? 0) + Number(attempt.wrong_count ?? 0));
+      return {
+        results_pending: true as const,
+        student_name: profile?.full_name ?? "Student",
+        attempt: {
+          id: attempt.id,
+          test_id: attempt.test_id,
+          submitted_at: attempt.submitted_at,
+          started_at: attempt.started_at,
+          total_questions: attempt.total_questions,
+          attempted_count: attemptedCount,
+          unanswered_count: attempt.unanswered_count ?? 0,
+        },
+        test: {
+          id: testMeta.id,
+          title: testMeta.title,
+          duration_minutes: durationMinutes,
+          results_published: false,
+          result_declaration_note: testMeta.result_declaration_note ?? null,
+        },
+      };
+    }
+
     const negativeMarkingOn = !!testMeta.negative_marking;
     const negativeMarksPerWrong = Number(testMeta.negative_marks ?? 0);
     const defaultMarks = Number(testMeta.marks_per_question ?? 1);
@@ -1094,11 +1121,14 @@ export const getCbtPublicLeaderboard = createServerFn({ method: "GET" })
     // RLS-scoped read confirms the student is eligible to view this test.
     const { data: test, error: testErr } = await context.supabase
       .from("cbt_tests")
-      .select("id,title,duration_minutes")
+      .select("id,title,duration_minutes,results_published,result_declaration_note")
       .eq("id", data.test_id)
       .maybeSingle();
     if (testErr) throw new Error(testErr.message);
     if (!test) throw new Error("Test not found.");
+    if ((test as any).results_published === false) {
+      throw new Error((test as any).result_declaration_note || "Results for this test have not been declared by the admin yet.");
+    }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: attempts, error } = await supabaseAdmin

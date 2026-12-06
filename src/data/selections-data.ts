@@ -165,19 +165,48 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
   },
 ];
 
+const INDIAN_FEMALE_PHOTOS = [
+  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1614283233556-f35b0c801ef1?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1607746882042-944635dfe10e?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1589156280159-27698a70f29e?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1619895862022-09114b41f16f?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=256&q=80",
+];
+
+const INDIAN_MALE_PHOTOS = [
+  "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1542909168-82c3e7fdca5c?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1534030347209-467a5b0ad3e6?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1504257432389-52343af06ae3?auto=format&fit=crop&w=256&q=80",
+];
+
 function buildSelections(): SelectionEntry[] {
   const list: SelectionEntry[] = [];
   const total = 780;
+  let femalePhotoIdx = 0;
+  let malePhotoIdx = 0;
 
   for (let i = 0; i < total; i++) {
     const first = FIRST_NAMES[(i * 7 + 3) % FIRST_NAMES.length];
     const last = LAST_NAMES[(i * 11 + 5) % LAST_NAMES.length];
     const template = EXAM_TEMPLATES[i % EXAM_TEMPLATES.length];
-    const isFeaturedPhoto = i < 28;
+    const isFeaturedPhoto = i < 20;
     const isFemale = FEMALE_NAMES.has(first);
-    const portraitNum = ((i * 3 + 7) % 85) + 1;
     const photo_url = isFeaturedPhoto
-      ? `https://randomuser.me/api/portraits/${isFemale ? "women" : "men"}/${portraitNum}.jpg`
+      ? isFemale
+        ? INDIAN_FEMALE_PHOTOS[femalePhotoIdx++ % INDIAN_FEMALE_PHOTOS.length]
+        : INDIAN_MALE_PHOTOS[malePhotoIdx++ % INDIAN_MALE_PHOTOS.length]
       : null;
 
     const testimonial = isFeaturedPhoto

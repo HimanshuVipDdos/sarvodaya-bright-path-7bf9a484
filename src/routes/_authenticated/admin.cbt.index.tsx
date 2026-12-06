@@ -29,6 +29,7 @@ type TestRow = {
   access_mode: "free" | "paid" | "batch"; duration_minutes: number; marks_per_question: number;
   is_published: boolean; batch?: { title: string } | null;
   negative_marking: boolean; negative_marks: number; question_limit: number | null;
+  results_published?: boolean; result_declaration_note?: string | null; results_published_at?: string | null;
 };
 
 const emptyForm = {
@@ -40,6 +41,8 @@ const emptyForm = {
   show_syllabus: false,
   syllabus: "",
   scheduled_at: "",
+  results_published: true,
+  result_declaration_note: "",
 };
 
 const EXAM_PRESETS = [
@@ -229,6 +232,9 @@ function CbtAdmin() {
         duration_minutes: Number(form.duration_minutes) || 30,
         marks_per_question: Number(form.marks_per_question) || 1,
         is_published: form.is_published,
+        results_published: form.results_published,
+        result_declaration_note: form.results_published ? null : (form.result_declaration_note.trim() || null),
+        results_published_at: form.results_published ? new Date().toISOString() : null,
         negative_marking: form.negative_marking,
         negative_marks: form.negative_marking ? (Number(form.negative_marks) || 0) : 0,
         question_limit: form.question_limit === "" ? null : Number(form.question_limit) || null,
@@ -254,6 +260,20 @@ function CbtAdmin() {
     },
     onSuccess: (_, { next }) => {
       toast.success(next ? "Test published — visible to students!" : "Test moved to Draft");
+      qc.invalidateQueries({ queryKey: ["admin", "cbt_tests"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const toggleResultsPublishMutation = useMutation({
+    mutationFn: async ({ id, next }: { id: string; next: boolean }) => {
+      await saveCbtTestRecord({
+        results_published: next,
+        results_published_at: next ? new Date().toISOString() : null,
+      }, id);
+    },
+    onSuccess: (_, { next }) => {
+      toast.success(next ? "Results Declared! Students can now view their scores & solutions." : "Results held — students will see 'Result Awaited' until you publish.");
       qc.invalidateQueries({ queryKey: ["admin", "cbt_tests"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -435,15 +455,38 @@ function CbtAdmin() {
                       <div className="text-[11px]">+{t.marks_per_question}{t.negative_marking ? ` / -${t.negative_marks}` : " / no neg"}</div>
                     </td>
                     <td className="py-3 pr-3 align-middle">
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={t.is_published}
-                          onCheckedChange={(v) => togglePublishMutation.mutate({ id: t.id, next: v })}
-                          aria-label={`Toggle publish for ${t.title}`}
-                        />
-                        <span className={`text-xs font-medium ${t.is_published ? "text-emerald-600" : "text-muted-foreground"}`}>
-                          {t.is_published ? "Live" : "Draft"}
-                        </span>
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={t.is_published}
+                            onCheckedChange={(v) => togglePublishMutation.mutate({ id: t.id, next: v })}
+                            aria-label={`Toggle publish for ${t.title}`}
+                          />
+                          <span className={`text-xs font-medium ${t.is_published ? "text-emerald-600" : "text-muted-foreground"}`}>
+                            {t.is_published ? "Live" : "Draft"}
+                          </span>
+                        </div>
+                        {t.results_published === false ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleResultsPublishMutation.mutate({ id: t.id, next: true })}
+                            disabled={toggleResultsPublishMutation.isPending}
+                            className="inline-flex w-fit items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-100"
+                            title="Click to declare results for all students"
+                          >
+                            Result Pending • Publish Now
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleResultsPublishMutation.mutate({ id: t.id, next: false })}
+                            disabled={toggleResultsPublishMutation.isPending}
+                            className="inline-flex w-fit items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-100"
+                            title="Click to hold results (Scholarship Mode)"
+                          >
+                            Result Declared
+                          </button>
+                        )}
                       </div>
                     </td>
                     <td className="py-3 pl-3 align-middle">
@@ -651,6 +694,31 @@ function CbtAdmin() {
                     type="number" step="0.05" min={0}
                     value={form.negative_marks}
                     onChange={(e) => setForm((f) => ({ ...f, negative_marks: Number(e.target.value) }))}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="space-y-3 rounded-xl border border-border/60 p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="text-xs">Instant Result Declaration</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Turn OFF for Scholarship / All-India tests where students see &ldquo;Result Awaited&rdquo; until you click Publish Results.
+                  </p>
+                </div>
+                <Switch
+                  checked={form.results_published}
+                  onCheckedChange={(v) => setForm((f) => ({ ...f, results_published: v }))}
+                />
+              </div>
+              {!form.results_published && (
+                <div>
+                  <Label className="text-xs">Result Declaration Note (optional)</Label>
+                  <Input
+                    value={form.result_declaration_note}
+                    onChange={(e) => setForm((f) => ({ ...f, result_declaration_note: e.target.value }))}
+                    placeholder="e.g. Scholarship Test Result will be declared on Sunday at 6:00 PM"
+                    className="mt-1 text-xs"
                   />
                 </div>
               )}

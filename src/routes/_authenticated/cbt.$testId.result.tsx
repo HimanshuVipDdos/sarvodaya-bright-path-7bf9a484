@@ -258,6 +258,69 @@ function ResultPage() {
     );
   }
 
+  if ((data as any).results_pending) {
+    const pending = data as any;
+    const submittedDate = pending.attempt?.submitted_at
+      ? new Date(pending.attempt.submitted_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+      : null;
+    return (
+      <Section>
+        <div className="mx-auto max-w-2xl rounded-3xl border border-amber-200/80 bg-gradient-to-br from-amber-50/80 via-background to-indigo-50/50 p-8 text-center shadow-lg dark:border-amber-900/40 dark:from-amber-950/30 dark:via-background dark:to-indigo-950/20">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300">
+            <Clock className="h-8 w-8" />
+          </div>
+          <Badge className="mb-3 border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+            Result Awaited • To Be Declared by Admin
+          </Badge>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Test Submitted Successfully!
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {pending.test?.title || "Scholarship / Mock Test"}
+          </p>
+          <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-foreground/80">
+            {pending.test?.result_declaration_note ||
+              "Your responses have been safely recorded. Marks, All-India Rank, and detailed solutions will be visible here as soon as the admin declares the official result."}
+          </p>
+
+          <div className="mx-auto mt-6 grid max-w-md grid-cols-3 gap-3 rounded-2xl border border-border/60 bg-background/80 p-4 text-left">
+            <div>
+              <div className="text-[11px] text-muted-foreground">Total Questions</div>
+              <div className="mt-0.5 text-lg font-bold">{pending.attempt?.total_questions ?? "—"}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-muted-foreground">Attempted</div>
+              <div className="mt-0.5 text-lg font-bold text-emerald-600">{pending.attempt?.attempted_count ?? 0}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-muted-foreground">Unanswered</div>
+              <div className="mt-0.5 text-lg font-bold text-muted-foreground">{pending.attempt?.unanswered_count ?? 0}</div>
+            </div>
+          </div>
+
+          {submittedDate && (
+            <p className="mt-3 text-xs text-muted-foreground">Submitted on {submittedDate}</p>
+          )}
+
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => window.location.reload()}
+              className="gap-2"
+            >
+              <RotateCcw className="h-4 w-4" /> Check Result Status
+            </Button>
+            <Link to="/dashboard">
+              <Button className="gap-2">
+                <ArrowLeft className="h-4 w-4" /> Back to Dashboard
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </Section>
+    );
+  }
+
   const a = data.attempt;
   const analytics = data.analytics;
   const track = data.track_record;
