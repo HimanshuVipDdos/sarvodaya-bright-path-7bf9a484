@@ -68,20 +68,24 @@ export function JsonQuestionImporter({
   const [isImporting, setIsImporting] = useState(false);
   const [showPreview, setShowPreview] = useState(true);
   const [sessionAddedCount, setSessionAddedCount] = useState(0);
-  const [activePromptKey, setActivePromptKey] = useState<"paper" | "doc" | "fresh">("paper");
+  const [activePromptKey, setActivePromptKey] = useState<"paper" | "doc" | "fresh" | "hindi_ssc">("paper");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  const AI_PROMPTS: Record<"paper" | "doc" | "fresh", { label: string; desc: string; prompt: string }> = {
+  const AI_PROMPTS: Record<
+    "paper" | "doc" | "fresh" | "hindi_ssc",
+    { label: string; desc: string; prompt: string }
+  > = {
     paper: {
       label: "📄 Paper / PDF -> JSON",
       desc: "Extract all MCQs from an existing exam paper, PDF, or photo (with Hints, Solutions & optional Diagrams)",
       prompt: `Extract ALL MCQ questions from the provided paper/text in valid JSON array format.
-IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
-1. Output 40 questions at a time (Batch 1: Q1–Q40), then STOP and ask me "Send Batch 2 for Q41–Q80".
-2. Return ONLY a raw JSON array [...] with NO extra text. Escape LaTeX backslashes as \\\\frac, \\\\sqrt, etc.
-3. Always include "hint" and "explanation" (detailed solution) for every question.
-4. Diagrams are OPTIONAL: ONLY add "image_url":"q5.png" if that question actually has a figure/diagram; omit "image_url" for text-only questions (SSC, GK, word problems).
+IMPORTANT RULES FOR EXACT COUNT & NO CUTOFF:
+1. EXACT COUNT: Extract EVERY single question present (or the exact count requested — e.g. 100 / 150 / 200 / unlimited). Do NOT skip, merge, or summarize any question.
+2. Output 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Send Batch 2 for Q41–Q80" until ALL questions are complete.
+3. Return ONLY a raw JSON array [...] with NO extra text. Escape LaTeX backslashes as \\\\frac, \\\\sqrt, etc.
+4. Always include "hint" and "explanation" (detailed solution) for every question.
+5. Diagrams are OPTIONAL: ONLY add "image_url":"q5.png" if that question actually has a figure/diagram; omit "image_url" for text-only questions (SSC, GK, word problems).
 Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue without giving answer","explanation":"Clear step-by-step solution"}`,
     },
@@ -89,22 +93,36 @@ Schema per question:
       label: "📚 Notes / Document -> JSON",
       desc: "Generate exam-level MCQs from your study notes, chapter PDF, or textbook",
       prompt: `Read the provided notes/document and create high-quality exam MCQ questions in valid JSON array format.
-IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
-1. Generate 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Continue for next 40 questions".
-2. Return ONLY a valid JSON array [...]. Escape LaTeX backslashes as \\\\frac, \\\\sqrt.
-3. Always include "hint" and "explanation" for every question. Omit "image_url" unless a diagram is needed.
+IMPORTANT RULES FOR EXACT COUNT & NO CUTOFF:
+1. EXACT COUNT: Generate the EXACT total number of questions requested (e.g. 50 / 100 / 150 / unlimited) — verify your array count matches the exact requested number.
+2. Generate 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Continue for next 40 questions" until the exact total count is reached.
+3. Return ONLY a valid JSON array [...]. Escape LaTeX backslashes as \\\\frac, \\\\sqrt.
+4. Always include "hint" and "explanation" for every question. Omit "image_url" unless a diagram is needed.
 Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Chapter","marks":1,"hint":"Short helpful clue","explanation":"Step-by-step concept explanation"}`,
     },
     fresh: {
       label: "✨ Fresh Mock Test Paper",
       desc: "Create a brand-new full-length test paper (e.g. SSC / Railway / UP Police / JEE) with Hints & Solutions",
-      prompt: `Create a fresh full-length competitive exam mock test (Exam: [UP Police / SSC CGL / Railway / JEE], Total Questions: [80 or 100]) divided across sections (e.g. Reasoning, General Awareness, Quantitative Aptitude, Hindi/English).
-IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
-1. Send strictly 40 questions per message (Batch 1: Q1–Q40) in compact valid JSON array [...] format, then STOP and wait for me to say "Continue Batch 2" for Q41–Q80.
-2. Never stop mid-object! Always close the array cleanly with ].
-3. Escape all LaTeX backslashes (\\\\frac, \\\\sqrt, \\\\times).
-4. Always include "hint" and "explanation". Only add "image_url" if a question specifically needs a diagram; omit it otherwise.
+      prompt: `Create a fresh full-length competitive exam mock test (Exam: [UP Police / SSC CGL / Railway / JEE], Total Questions: [100 / 150 / 200]) divided across sections (e.g. Reasoning, General Awareness, Quantitative Aptitude, Hindi/English).
+IMPORTANT RULES FOR EXACT COUNT & NO CUTOFF:
+1. EXACT COUNT: Generate the EXACT Total Questions requested (do NOT stop early or give fewer questions; count every question so total = exact requested count).
+2. Send strictly 40 questions per message (Batch 1: Q1–Q40) in compact valid JSON array [...] format, then STOP and wait for me to say "Continue Batch 2" for Q41–Q80 until all batches finish.
+3. Never stop mid-object! Always close the array cleanly with ].
+4. Escape all LaTeX backslashes (\\\\frac, \\\\sqrt, \\\\times).
+5. Always include "hint" and "explanation". Only add "image_url" if a question specifically needs a diagram; omit it otherwise.
+Schema per question:
+{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
+    },
+    hindi_ssc: {
+      label: "🇮🇳 Hindi Medium (SSC / UP)",
+      desc: "SSC / UP Police / Railway Hindi-medium test: Reasoning, Maths, GK in Hindi, ONLY English section in English",
+      prompt: `Create a full-length Hindi-medium competitive exam mock test (Exam: [SSC CGL / SSC CHSL / SSC GD / UP Police / Railway], Total Questions: [100 / 150 / 200]).
+LANGUAGE & EXACT COUNT RULES:
+1. LANGUAGE RULE: Write Reasoning, Quantitative Aptitude (Maths), and General Awareness (GK/GS) questions, options, hints, and explanations in **Hindi (Devanagari)**. Keep ONLY the **English Comprehension / English Language** section strictly in **English**.
+2. EXACT COUNT: Generate the EXACT Total Questions requested (e.g. 25 Reasoning + 25 GK + 25 Maths + 25 English = 100, or any unlimited count requested). Never skip or reduce questions.
+3. Send 40 questions per batch (Batch 1: Q1–Q40) in valid JSON array [...] format, then STOP and ask "Continue Batch 2" until the exact total count is complete.
+4. Escape LaTeX backslashes (\\\\frac, \\\\sqrt). Always include "hint" and "explanation". Omit "image_url" unless a diagram is required.
 Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
     },
@@ -690,7 +708,7 @@ Schema per question:
               </div>
 
               <div className="flex flex-wrap gap-1.5">
-                {(Object.entries(AI_PROMPTS) as Array<["paper" | "doc" | "fresh", { label: string; desc: string; prompt: string }]>).map(([key, item]) => (
+                {(Object.entries(AI_PROMPTS) as Array<["paper" | "doc" | "fresh" | "hindi_ssc", { label: string; desc: string; prompt: string }]>).map(([key, item]) => (
                   <button
                     key={key}
                     type="button"
