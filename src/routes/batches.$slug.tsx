@@ -269,6 +269,27 @@ function BatchDetail() {
                   <CheckCircle2 className="mr-2 h-5 w-5" /> Open My Batch
                 </Link>
               </Button>
+            ) : isEnrollmentPending ? (
+              <div className="mt-4 space-y-2.5">
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-left">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-800">
+                    <Clock className="h-4 w-4 text-amber-600" />
+                    Enrolled • Waiting for Approval
+                  </div>
+                  <p className="mt-1 text-xs text-amber-800/90">
+                    UTR <span className="font-mono font-bold">{myEnrollment?.utr_number}</span> submitted. Unlocks within 15–30 mins after admin verification.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleOpenUpiCheckout}
+                  className="w-full rounded-2xl border-amber-300 bg-amber-50/50 py-5 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <Clock className="mr-2 h-4 w-4 text-amber-600" />
+                  View Pending Status
+                </Button>
+              </div>
             ) : (
               <Button
                 type="button"
@@ -276,7 +297,7 @@ function BatchDetail() {
                 className="mt-4 w-full rounded-2xl bg-gradient-to-br from-primary to-primary-glow py-6 text-base font-semibold shadow-elegant"
               >
                 <QrCode className="mr-2 h-5 w-5" />
-                {isEnrollmentPending ? "View Pending Payment Status" : "Enroll via UPI"}
+                Enroll via UPI
               </Button>
             )}
             <Button asChild variant="ghost" className="mt-2 w-full rounded-2xl glass py-6">
