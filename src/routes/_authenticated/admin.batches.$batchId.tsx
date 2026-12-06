@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, ListChecks, Trophy, Users, FolderPlus, Percent, Trash2, Save, Video, FileText, Radio, ExternalLink, Sparkles, BookOpen } from "lucide-react";
+import { ArrowLeft, Plus, ListChecks, Trophy, Users, FolderPlus, Percent, Trash2, Save, Video, FileText, Radio, ExternalLink, Sparkles, BookOpen, Upload, BellRing, ArrowUpRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
@@ -40,6 +40,36 @@ function BatchManage() {
   const [cStartAt, setCStartAt] = useState("");
   const [cEndAt, setCEndAt] = useState("");
   const [cIsFree, setCIsFree] = useState(false);
+  const [cNotify, setCNotify] = useState(true);
+  const [uploadingPdfField, setUploadingPdfField] = useState<"notes" | "dpp" | null>(null);
+
+  const handleInlinePdfUpload = async (file: File, target: "notes" | "dpp") => {
+    setUploadingPdfField(target);
+    try {
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const path = `batch_pdfs/${batchId}/${Date.now()}_${cleanName}`;
+      const buckets = ["study-materials", "public", "gallery"];
+      let uploadedUrl = "";
+      for (const b of buckets) {
+        const { error } = await supabase.storage.from(b).upload(path, file, { cacheControl: "3600", upsert: true });
+        if (!error) {
+          const { data } = supabase.storage.from(b).getPublicUrl(path);
+          if (data?.publicUrl) {
+            uploadedUrl = data.publicUrl;
+            break;
+          }
+        }
+      }
+      if (!uploadedUrl) throw new Error("Storage upload failed — paste PDF link manually.");
+      if (target === "notes") setCNotesUrl(uploadedUrl);
+      else setCDppUrl(uploadedUrl);
+      toast.success(`${target === "notes" ? "Notes" : "DPP"} PDF uploaded!`);
+    } catch (e: any) {
+      toast.error(e?.message || "PDF upload failed");
+    } finally {
+      setUploadingPdfField(null);
+    }
+  };
 
   const { data: batch } = useQuery({
     queryKey: ["admin", "batch", batchId],
@@ -178,6 +208,19 @@ function BatchManage() {
           },
         });
       }
+
+      if (cNotify) {
+        await adminSaveResource({
+          data: {
+            table: "notifications",
+            data: {
+              title: `New Class: ${cTitle.trim()}`,
+              body: `${batch?.title || "Batch"} • ${subj} (${chap}) is now available in your classroom.`,
+              category: "batch_update",
+            },
+          },
+        });
+      }
     },
     onSuccess: () => {
       toast.success("Class & attachments published to Batch Classroom!");
@@ -189,6 +232,31 @@ function BatchManage() {
       qc.invalidateQueries({ queryKey: ["admin", "batch-classroom", batchId] });
     },
     onError: (e: any) => toast.error(e?.message || "Failed to publish class"),
+  });
+
+  const promoteLiveToVodMut = useMutation({
+    mutationFn: async (lc: any) => {
+      if (!lc.youtube_url) throw new Error("No video URL found on this live class.");
+      await adminSaveResource({
+        data: {
+          table: "lectures",
+          data: {
+            batch_id: batchId,
+            title: lc.title,
+            subject: lc.subject || "General",
+            chapter: lc.chapter || "Live Recordings",
+            video_url: lc.youtube_url,
+            is_published: true,
+            lecture_number: (classroom.lectures?.length ?? 0) + 1,
+          },
+        },
+      });
+    },
+    onSuccess: () => {
+      toast.success("Promoted to Recorded Lectures!");
+      qc.invalidateQueries({ queryKey: ["admin", "batch-classroom", batchId] });
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to promote"),
   });
 
   const deleteClassroomItemMut = useMutation({
@@ -313,13 +381,27 @@ function BatchManage() {
                     </div>
                   </div>
                 </div>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => deleteClassroomItemMut.mutate({ table: "live_classes", id: lc.id })}
-                >
-                  <Trash2 className="h-4 w-4 text-rose-500" />
-                </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  {lc.youtube_url && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={promoteLiveToVodMut.isPending}
+                      onClick={() => promoteLiveToVodMut.mutate(lc)}
+                      className="h-7 text-[11px] gap-1 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                      title="Save this Live Class into Recorded Lectures"
+                    >
+                      <ArrowUpRight className="h-3 w-3" /> Save as Recorded
+                    </Button>
+                  )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => deleteClassroomItemMut.mutate({ table: "live_classes", id: lc.id })}
+                  >
+                    <Trash2 className="h-4 w-4 text-rose-500" />
+                  </Button>
+                </div>
               </div>
             ))}
             {classroom.lectures.map((lec: any) => (
@@ -612,24 +694,60 @@ function BatchManage() {
                 Inline Attachments (Optional — attached to same Subject &amp; Chapter)
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Class Notes PDF URL</Label>
-                <Input
-                  placeholder="https://... (Google Drive or PDF link)"
-                  value={cNotesUrl}
-                  onChange={(e) => setCNotesUrl(e.target.value)}
-                />
+                <Label className="text-xs">Class Notes PDF URL (or upload directly)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="https://... (Google Drive or PDF link)"
+                    value={cNotesUrl}
+                    onChange={(e) => setCNotesUrl(e.target.value)}
+                  />
+                  <label className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingPdfField === "notes" ? "..." : "PDF"}
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleInlinePdfUpload(f, "notes");
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">DPP PDF URL</Label>
-                <Input
-                  placeholder="https://... (Daily Practice Problem PDF)"
-                  value={cDppUrl}
-                  onChange={(e) => setCDppUrl(e.target.value)}
-                />
+                <Label className="text-xs">DPP PDF URL (or upload directly)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="https://... (Daily Practice Problem PDF)"
+                    value={cDppUrl}
+                    onChange={(e) => setCDppUrl(e.target.value)}
+                  />
+                  <label className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingPdfField === "dpp" ? "..." : "PDF"}
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleInlinePdfUpload(f, "dpp");
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
               <div className="flex items-center justify-between pt-1">
                 <span className="text-xs font-medium text-slate-700">Free Demo Unlock (for unpaid students)</span>
                 <Switch checked={cIsFree} onCheckedChange={setCIsFree} />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+                  <BellRing className="h-3.5 w-3.5 text-indigo-600" /> Save &amp; Notify Students
+                </span>
+                <Switch checked={cNotify} onCheckedChange={setCNotify} />
               </div>
             </div>
           </div>
