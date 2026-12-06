@@ -1,4 +1,7 @@
 import React from "react";
+import katex from "katex";
+import "katex/contrib/mhchem";
+import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
 
 const LATEX_SYMBOLS: Record<string, string> = {
@@ -324,6 +327,46 @@ function isPureImageUrl(text: string): boolean {
   );
 }
 
+function fixLegacyLatexEscapes(tex: string): string {
+  return tex
+    .replace(/\u000c/g, "\\f")
+    .replace(/\u0008/g, "\\b")
+    .replace(/\t(?=(?:ext|heta|imes|an|au|o|riangle|herefore))/g, "\\t");
+}
+
+function renderKatexToSpan(tex: string, displayMode: boolean, key: string) {
+  try {
+    const html = katex.renderToString(fixLegacyLatexEscapes(tex), {
+      displayMode,
+      throwOnError: false,
+      strict: false,
+      trust: true,
+    });
+    if (displayMode) {
+      return (
+        <span
+          key={key}
+          className="block my-2 rounded-lg bg-muted/40 px-3 py-2 text-center overflow-x-auto overflow-y-hidden max-w-full"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+    }
+    return (
+      <span
+        key={key}
+        className="inline-block align-baseline text-current"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  } catch {
+    return (
+      <span key={key} className={displayMode ? "block my-2 text-center" : "inline"}>
+        {renderMathNodes(tex, key)}
+      </span>
+    );
+  }
+}
+
 export function MathText({
   text,
   className,
@@ -350,7 +393,7 @@ export function MathText({
   const Wrapper = inline ? "span" : "div";
 
   return (
-    <Wrapper className={cn("whitespace-pre-wrap break-words leading-relaxed", className)}>
+    <Wrapper className={cn("whitespace-pre-wrap break-words leading-[1.75]", className)}>
       {imgSegments.map((seg, segIdx) => {
         const imgMatch = seg.match(/^!\[(.*?)\]\((.*?)\)$/);
         if (imgMatch) {
@@ -382,35 +425,17 @@ export function MathText({
 
               if (isDisplayDollar || isDisplayBracket) {
                 const inner = part.slice(2, -2).trim();
-                return (
-                  <span
-                    key={`d-${segIdx}-${pIdx}`}
-                    className="block my-2 rounded-lg bg-muted/40 px-3 py-1.5 text-center font-medium tracking-wide"
-                  >
-                    {renderMathNodes(inner, `dm-${segIdx}-${pIdx}`)}
-                  </span>
-                );
+                return renderKatexToSpan(inner, true, `d-${segIdx}-${pIdx}`);
               }
 
               if (isInlineParen || isInlineDollar) {
                 const inner = isInlineParen ? part.slice(2, -2).trim() : part.slice(1, -1).trim();
-                return (
-                  <span
-                    key={`i-${segIdx}-${pIdx}`}
-                    className="inline font-medium tracking-wide text-current"
-                  >
-                    {renderMathNodes(inner, `im-${segIdx}-${pIdx}`)}
-                  </span>
-                );
+                return renderKatexToSpan(inner, false, `i-${segIdx}-${pIdx}`);
               }
 
-              // Also catch bare LaTeX commands outside $ delimiters if present (e.g. \frac{1}{2}, \text{CAT}, \times)
-              if (/\\(?:text|mathrm|textbf|mathbf|frac|dfrac|sqrt|times|div|pm|neq|leq|geq|approx|degree|circ|pi|theta|alpha|beta|gamma|Delta|rightarrow|Rightarrow)\b/.test(part)) {
-                return (
-                  <React.Fragment key={`b-${segIdx}-${pIdx}`}>
-                    {renderMathNodes(part, `bm-${segIdx}-${pIdx}`)}
-                  </React.Fragment>
-                );
+              // Also catch bare LaTeX commands outside $ delimiters if present (e.g. \frac{1}{2}, \ce{H2O}, \times)
+              if (/\\(?:text|mathrm|textbf|mathbf|frac|dfrac|sqrt|times|div|pm|neq|leq|geq|approx|degree|circ|pi|theta|alpha|beta|gamma|Delta|rightarrow|Rightarrow|ce|pu)\b/.test(part)) {
+                return renderKatexToSpan(part, false, `b-${segIdx}-${pIdx}`);
               }
 
               return <React.Fragment key={`p-${segIdx}-${pIdx}`}>{part}</React.Fragment>;
