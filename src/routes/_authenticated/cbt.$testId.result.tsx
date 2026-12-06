@@ -569,7 +569,7 @@ function ResultPage() {
               : 0;
 
           return (
-            <div className="glass-strong rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-indigo-500/5 via-background to-rose-500/5 p-5 space-y-4">
+            <div className="glass-strong rounded-3xl border border-slate-200 dark:border-slate-800 border-t-[3px] border-t-[#14212E] bg-white dark:bg-slate-950 p-5 space-y-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm sm:text-base font-extrabold flex items-center gap-2">

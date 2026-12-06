@@ -1332,14 +1332,14 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       className="cbt-exam-lock h-screen flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
     >
       
-      {/* ================= 1. OFFICIAL TOP HEADER ================= */}
-      <header className="h-14 bg-[#0F172A] text-white px-3 sm:px-6 flex items-center justify-between shrink-0 shadow-lg z-30 border-b border-slate-800">
+      {/* ================= 1. OFFICIAL QUIZRR / NTA TOP HEADER ================= */}
+      <header className="h-14 bg-[#2B2B2B] text-white px-3 sm:px-6 flex items-center justify-between shrink-0 shadow-lg z-30 border-b border-zinc-700">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-black text-sm shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#337AB7] text-white flex items-center justify-center font-black text-xs shrink-0">
             CBT
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-xs sm:text-sm text-white truncate max-w-[160px] sm:max-w-md uppercase tracking-wider">
+            <h1 className="font-bold text-xs sm:text-sm text-[#F5C518] truncate max-w-[160px] sm:max-w-md uppercase tracking-wider">
               {data.test.title}
             </h1>
             <div className="text-[10px] sm:text-[11px] text-slate-400 truncate flex items-center gap-2">
@@ -1781,7 +1781,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               <Button
                 size="sm"
                 onClick={handleSaveAndNext}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-sm gap-1 text-xs px-4 cursor-pointer"
+                className="bg-[#337AB7] hover:bg-[#286090] text-white font-extrabold rounded-xl shadow-sm gap-1 text-xs px-4 cursor-pointer"
               >
                 <span>Save & Next</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1791,16 +1791,16 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
         </main>
 
-        {/* RIGHT: OFFICIAL 5-STATE QUESTION PALETTE (Desktop) */}
-        <aside className="hidden lg:flex w-84 border-l border-slate-200 bg-white flex-col overflow-hidden shrink-0 shadow-xs">
+        {/* RIGHT: OFFICIAL QUIZRR / NTA 5-STATE QUESTION PALETTE (Desktop) */}
+        <aside className="hidden lg:flex w-84 border-l border-[#CFE0EC] bg-[#E5F2FA] flex-col overflow-hidden shrink-0 shadow-xs">
           
           {/* Palette Filter Switcher */}
-          <div className="p-3.5 border-b border-slate-200 bg-slate-50 space-y-3 shrink-0">
+          <div className="p-3.5 border-b border-[#CFE0EC] bg-[#337AB7] text-white space-y-2.5 shrink-0">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" /> Question Palette
+              <h3 className="text-xs font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+                <LayoutGrid className="w-3.5 h-3.5 text-white" /> Question Palette
               </h3>
-              <span className="text-[11px] font-bold text-slate-500 font-mono">
+              <span className="text-[11px] font-bold text-white/90 font-mono">
                 {currentQIndex + 1}/{totalQuestions}
               </span>
             </div>
