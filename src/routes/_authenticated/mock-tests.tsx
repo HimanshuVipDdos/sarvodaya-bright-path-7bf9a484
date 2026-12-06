@@ -307,8 +307,8 @@ function MockTestsPage() {
               <p className="text-sm text-slate-500 mb-6 max-w-sm">
                  Your purchased Test Pass will appear here. Start your prep by choosing one!
               </p>
-              <Button className="bg-slate-900 hover:bg-slate-800 text-white rounded-md px-8 py-5 text-sm font-semibold shadow-md">
-                 Explore Test Pass
+              <Button asChild className="bg-slate-900 hover:bg-slate-800 text-white rounded-md px-8 py-5 text-sm font-semibold shadow-md">
+                 <Link to="/batches">Explore Test Pass</Link>
               </Button>
            </div>
         </div>

@@ -488,7 +488,7 @@ export function ResourceManager<T extends Record<string, unknown>>({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit" : "Create"} {title.replace(/s$/, "")}</DialogTitle>
+            <DialogTitle>{editing ? "Edit" : "Create"} {title.replace(/ches$/, "ch").replace(/s$/, "")}</DialogTitle>
             <DialogDescription>Changes are saved to the live database.</DialogDescription>
           </DialogHeader>
           <FieldsForm

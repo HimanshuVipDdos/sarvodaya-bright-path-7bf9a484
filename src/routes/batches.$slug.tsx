@@ -149,7 +149,7 @@ function BatchDetail() {
           <div className="glass-strong rounded-3xl p-6">
             <div className="text-xs text-muted-foreground">Course fees</div>
             <div className="mt-1 flex items-end gap-2">
-              <div className="text-4xl font-bold text-gradient">₹{b.fees_inr.toLocaleString("en-IN")}</div>
+              <div className="text-4xl font-extrabold text-indigo-700 dark:text-indigo-400">₹{b.fees_inr.toLocaleString("en-IN")}</div>
               {b.original_fees_inr && b.original_fees_inr > b.fees_inr && (
                 <div className="pb-1 text-sm text-muted-foreground line-through">₹{b.original_fees_inr.toLocaleString("en-IN")}</div>
               )}

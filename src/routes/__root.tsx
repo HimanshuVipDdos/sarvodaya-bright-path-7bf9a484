@@ -320,9 +320,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <div className={isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-16 md:pb-0"}>
         {isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") ? (
-          <main className="flex-1">
+          <div className="flex-1">
             <Outlet />
-          </main>
+          </div>
         ) : pathname === "/" ? (
           <>
             <SiteHeader />
