@@ -115,16 +115,17 @@ Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
     },
     hindi_ssc: {
-      label: "🇮🇳 Hindi Medium (SSC / UP)",
-      desc: "SSC / UP Police / Railway Hindi-medium test: Reasoning, Maths, GK in Hindi, ONLY English section in English",
-      prompt: `Create a full-length Hindi-medium competitive exam mock test (Exam: [SSC CGL / SSC CHSL / SSC GD / UP Police / Railway], Total Questions: [100 / 150 / 200]).
-LANGUAGE & EXACT COUNT RULES:
-1. LANGUAGE RULE: Write Reasoning, Quantitative Aptitude (Maths), and General Awareness (GK/GS) questions, options, hints, and explanations in **Hindi (Devanagari)**. Keep ONLY the **English Comprehension / English Language** section strictly in **English**.
-2. EXACT COUNT: Generate the EXACT Total Questions requested (e.g. 25 Reasoning + 25 GK + 25 Maths + 25 English = 100, or any unlimited count requested). Never skip or reduce questions.
-3. Send 40 questions per batch (Batch 1: Q1–Q40) in valid JSON array [...] format, then STOP and ask "Continue Batch 2" until the exact total count is complete.
-4. Escape LaTeX backslashes (\\\\frac, \\\\sqrt). Always include "hint" and "explanation". Omit "image_url" unless a diagram is required.
+      label: "🌐 Bilingual (EN + HI) SSC / UP",
+      desc: "Bilingual test (English + Hindi in every question; ONLY English section stays English-only)",
+      prompt: `Create a full-length BILINGUAL (English + Hindi) competitive exam mock test (Exam: [SSC CGL / SSC CHSL / SSC GD / UP Police / Railway], Total Questions: [100 / 150 / 200]).
+BILINGUAL & EXACT COUNT RULES:
+1. BILINGUAL FORMAT: For Reasoning, Quantitative Aptitude (Maths), and General Awareness (GK/GS), write BOTH English and Hindi separated by \\n[HI]  inside question_text, option_a, option_b, option_c, option_d, and explanation. Example: "What is the capital of India?\\n[HI] भारत की राजधानी क्या है?"
+2. ENGLISH SECTION: For the English Comprehension / English Language section ONLY, write strictly in English (do NOT add \\n[HI] ).
+3. EXACT COUNT: Generate the EXACT Total Questions requested (e.g. 100 / 150 / 200 / unlimited). Never skip or reduce questions.
+4. Send 40 questions per batch (Batch 1: Q1–Q40) in valid JSON array [...] format, then STOP and ask "Continue Batch 2" until the exact total count is complete.
+5. Escape LaTeX backslashes (\\\\frac, \\\\sqrt). Always include "hint" and "explanation". Omit "image_url" unless a diagram is required.
 Schema per question:
-{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
+{"question_text":"English question\\n[HI] हिंदी प्रश्न","option_a":"Eng A\\n[HI] हिंदी A","option_b":"Eng B\\n[HI] हिंदी B","option_c":"Eng C\\n[HI] हिंदी C","option_d":"Eng D\\n[HI] हिंदी D","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"English solution\\n[HI] हिंदी हल"}`,
     },
   };
 
