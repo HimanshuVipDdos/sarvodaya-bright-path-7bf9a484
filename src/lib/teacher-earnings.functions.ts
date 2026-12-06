@@ -92,12 +92,42 @@ export const listAssignableTeachers = createServerFn({ method: "GET" })
       }
     });
 
-    return (profiles ?? []).map((p: any) => ({
+    const result = (profiles ?? []).map((p: any) => ({
       user_id: p.id,
       full_name: p.full_name || p.email || "Faculty",
       email: p.email || "",
       role: roleMap.get(p.id) || "teacher",
     }));
+
+    // Also include faculty members from the `faculty` table if they have a matching profile
+    const { data: facultyRows } = await (supabaseAdmin.from("faculty") as any)
+      .select("id, name, subject")
+      .order("name", { ascending: true });
+
+    if (facultyRows && facultyRows.length > 0) {
+      const existingNames = new Set(result.map((r: any) => String(r.full_name).trim().toLowerCase()));
+      const { data: allProfiles } = await (supabaseAdmin.from("profiles") as any)
+        .select("id, full_name, email");
+
+      for (const f of facultyRows) {
+        const fname = String(f.name || "").trim();
+        if (!fname || existingNames.has(fname.toLowerCase())) continue;
+        const matchedProfile = (allProfiles ?? []).find(
+          (p: any) => String(p.full_name || "").trim().toLowerCase() === fname.toLowerCase(),
+        );
+        if (matchedProfile) {
+          existingNames.add(fname.toLowerCase());
+          result.push({
+            user_id: matchedProfile.id,
+            full_name: f.subject ? `${fname} (${f.subject})` : fname,
+            email: matchedProfile.email || "",
+            role: "teacher",
+          });
+        }
+      }
+    }
+
+    return result;
   });
 
 export const getBatchTeacherSplits = createServerFn({ method: "GET" })
