@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useState, useMemo, useEffect } from "react";
@@ -17,7 +17,7 @@ const batchesQuery = queryOptions({
 
     const [batchesRes, liveRes] = await Promise.all([
       supabase.from("batches").select("*").eq("is_active", true).order("is_featured", { ascending: false }).order("title"),
-      supabase.from("live_classes").select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id"),
+      supabase.from("live_classes").select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id"),
     ]);
 
     const nowMs = Date.now();
@@ -51,6 +51,10 @@ export const Route = createFileRoute("/batches")({
 });
 
 function BatchesPage() {
+  const { pathname } = useLocation();
+  if (pathname !== "/batches" && pathname !== "/batches/") {
+    return <Outlet />;
+  }
   const { data: batches } = useSuspenseQuery(batchesQuery);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("All");

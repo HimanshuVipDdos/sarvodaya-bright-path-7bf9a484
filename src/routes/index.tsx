@@ -69,7 +69,7 @@ const landingQuery = queryOptions({
       supabase.from("study_materials").select("id", { count: "exact", head: true }).then(res => res.count ?? 0, () => 0),
       supabase.from("batches").select("id", { count: "exact", head: true }).then(res => res.count ?? 0, () => 0),
       supabase.from("live_classes").select("id", { count: "exact", head: true }).then(res => res.count ?? 0, () => 0),
-      supabase.from("live_classes").select("id, batch_id, is_live, status, scheduled_at, end_at, duration_minutes"),
+      supabase.from("live_classes").select("id, batch_id, is_live, scheduled_at, end_at, duration_minutes"),
     ]);
 
     let statsConfig: LandingStatsConfig = defaultLandingStatsConfig;

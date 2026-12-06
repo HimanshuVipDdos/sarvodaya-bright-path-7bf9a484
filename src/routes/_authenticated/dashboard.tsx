@@ -82,7 +82,7 @@ const dashboardQuery = queryOptions({
       if (!userId) {
         const [allBatchesRes, liveClassesRes, configRow] = await Promise.all([
           supabase.from("batches").select("*").order("created_at", { ascending: false }).then(res => res, () => ({ data: [], error: null })),
-          supabase.from("live_classes").select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
+          supabase.from("live_classes").select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
           supabase.from("notifications").select("body").eq("category", "dashboard_config").eq("title", "dashboard_settings").maybeSingle().then(res => res, () => ({ data: null, error: null })),
         ]);
         let guestConfig = defaultDashboardConfig;
@@ -106,7 +106,7 @@ const dashboardQuery = queryOptions({
         supabase.from("user_roles").select("role").eq("user_id", userId).then(res => res, () => ({ data: [], error: null })),
         supabase.from("notifications").select("body").eq("category", "dashboard_config").eq("title", "dashboard_settings").maybeSingle().then(res => res, () => ({ data: null, error: null })),
         supabase.rpc("record_daily_activity" as never).then(res => res.data ?? { current_streak: 0, longest_streak: 0 }, () => ({ current_streak: 0, longest_streak: 0 })),
-        supabase.from("live_classes").select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
+        supabase.from("live_classes").select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
         supabase.from("cbt_attempts").select("id, test_id, status, score, max_score, correct_count, wrong_count, submitted_at, started_at, test:cbt_tests(title)").eq("user_id", userId).order("started_at", { ascending: false }).limit(25).then(res => res, () => ({ data: [], error: null })),
       ]);
 

@@ -17,7 +17,7 @@ const myBatchesQuery = queryOptions({
           supabase.from("batches").select("*").order("created_at", { ascending: false }),
           supabase
             .from("live_classes")
-            .select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id")
+            .select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id")
             .order("scheduled_at", { ascending: false }),
         ]);
         return {

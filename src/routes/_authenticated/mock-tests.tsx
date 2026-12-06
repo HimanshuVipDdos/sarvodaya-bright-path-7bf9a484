@@ -21,7 +21,25 @@ const mockTestsQuery = queryOptions({
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData.user?.id;
     if (!userId) {
-      return await getGuestFreeTests();
+      try {
+        return await getGuestFreeTests();
+      } catch {
+        const { data: freeTests } = await supabase
+          .from("cbt_tests")
+          .select("id,title,description,duration_minutes,question_limit")
+          .eq("access_mode", "free")
+          .eq("is_published", true)
+          .order("created_at", { ascending: false });
+        return {
+          tests: (freeTests ?? []).map((t: any) => ({
+            ...t,
+            question_count: t.question_limit ?? 0,
+            attempt_count: 0,
+            my_attempt: null,
+          })),
+          isGuest: true,
+        };
+      }
     }
 
     const [{ data: tests }, { data: attempts }] = await Promise.all([

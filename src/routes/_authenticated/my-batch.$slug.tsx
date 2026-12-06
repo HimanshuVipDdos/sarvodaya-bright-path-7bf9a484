@@ -95,6 +95,7 @@ const batchPortalQuery = (slug: string) =>
           supabase
             .from("notifications")
             .select("*")
+            .not("category", "in", '("dashboard_config","landing_config","landing_stats_config","landing_page_config","site_settings")')
             .order("created_at", { ascending: false })
             .limit(10),
           supabase
@@ -107,10 +108,12 @@ const batchPortalQuery = (slug: string) =>
             .select("id,title,description,duration_minutes")
             .eq("access_mode", "free")
             .eq("is_published", true),
-          supabase
-            .from("cbt_attempts")
-            .select("test_id,status,score,max_score")
-            .eq("user_id", userId),
+          userId
+            ? supabase
+                .from("cbt_attempts")
+                .select("test_id,status,score,max_score")
+                .eq("user_id", userId)
+            : Promise.resolve({ data: [], error: null }),
           supabase
             .from("faculty")
             .select("id,name,photo_url")
@@ -130,7 +133,9 @@ const batchPortalQuery = (slug: string) =>
         lectures: lectures.data ?? [],
         liveClasses: (liveClasses.data ?? []) as any[],
         materials: materials.data ?? [],
-        notifications: notifications.data ?? [],
+        notifications: (notifications.data ?? []).filter(
+          (n: any) => typeof n.body !== "string" || !n.body.trim().startsWith("{"),
+        ),
         facultyList: facultyList.data ?? [],
         tests,
       };

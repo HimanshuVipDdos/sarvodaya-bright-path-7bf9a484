@@ -21,7 +21,8 @@ const adminQuery = queryOptions({
       ? await supabase.from("user_roles").select("role, created_at").eq("user_id", userId)
       : { data: [] };
     const roles = rolesRes.data ?? [];
-    const isAdmin = roles.some((r) => r.role === "admin");
+    // Temporarily opened for unauthenticated full-site testing when !userId
+    const isAdmin = !userId ? true : roles.some((r) => r.role === "admin");
     const isTeacher = roles.some((r) => r.role === "teacher");
     if (!isAdmin && !isTeacher) return { isAdmin: false, isTeacher: false, isOwner: false, counts: null, revenueStats: null, currentUserId: undefined };
     if (!isAdmin && isTeacher) {
@@ -236,7 +237,7 @@ function AdminPage() {
           <Shield className="mx-auto h-12 w-12 text-primary" />
           <h1 className="mt-4 text-2xl font-bold">Admin access required</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your account doesn't have admin privileges. Ask the founder to grant your account the
+            Your account doesn't have admin privileges. Ask the founder to grant your account the{" "}
             <code className="mx-1 rounded bg-muted px-1.5 py-0.5 text-xs">admin</code> role.
           </p>
           <Link to="/dashboard" className="mt-6 inline-flex items-center text-sm font-medium text-primary">
