@@ -200,15 +200,15 @@ function Index() {
           <div className="grid lg:grid-cols-12 items-center gap-10 lg:gap-12">
             <div className="lg:col-span-7 text-center lg:text-left">
               {pageConfig.hero_badge_text && (
-                <div className="inline-flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 mb-5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                <div className="golden-shimmer-badge inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold mb-5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
                   <span>{pageConfig.hero_badge_text}</span>
                 </div>
               )}
 
               <h1 className="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold text-slate-900 leading-[1.14] tracking-tight">
                 {pageConfig.hero_headline_line1}{" "}
-                <span className="text-indigo-600 block sm:inline">
+                <span className="golden-shimmer-text block sm:inline">
                   {pageConfig.hero_headline_highlight}
                 </span>
               </h1>

@@ -193,7 +193,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         ...(testType === "practice"
           ? {
               correct_option: q.correct_option,
-              solution: parsed.solution || null,
+              solution: parsed.explanation || null,
             }
           : {}),
       };
