@@ -4,8 +4,34 @@ export interface SelectionEntry {
   exam_name: string;
   rank_or_marks: string;
   testimonial?: string | null;
+  photo_url?: string | null;
+  featured?: boolean;
   category: "UP Police" | "SSC" | "UPSSSC" | "Railway" | "UPPSC & Teaching";
 }
+
+const FEMALE_NAMES = new Set([
+  "Aarti", "Anjali", "Archana", "Bhavna", "Divya", "Garima", "Jyoti", "Kajal",
+  "Kavita", "Khushi", "Kiran", "Komal", "Meenakshi", "Monika", "Muskan", "Nandini",
+  "Neha", "Nidhi", "Nikita", "Pallavi", "Payal", "Pooja", "Preeti", "Priya",
+  "Priyanka", "Rachna", "Radhika", "Rashmi", "Ritu", "Roshni", "Sakshi", "Sapna",
+  "Shalini", "Sheetal", "Shikha", "Shivani", "Shruti", "Simran", "Sneha", "Soniya",
+  "Swati", "Vandana", "Varsha", "Yogita",
+]);
+
+const HUMAN_REVIEWS: string[] = [
+  "Pichhli baar UP Police me 4 marks se reh gaya tha, is baar daily live class aur CBT mock tests ne confidence double kar diya. Thank you Sarvodaya team!",
+  "Gaon se online taiyari ki thi, Hindi medium me Maths aur Reasoning ke concepts itne easy lage ki first attempt me hi selection ho gaya.",
+  "Roz subah 7 baje wali class aur raat ko DPP lagane ki aadat ne mera score 145 se seedha 218 tak pahuncha diya. Dil se shukriya sir!",
+  "Main job ke saath padhai kar rahi thi, recorded-as-live aur PDF notes ki wajah se ek bhi topic miss nahi hua. Best affordable platform hai.",
+  "SSC CGL ke bilingual mocks bilkul real exam interface jaise the. Timer aur negative marking ki practice se exam hall me bilkul dar nahi laga.",
+  "Pehle Maths se bahut dar lagta tha, par short tricks aur step-by-step solutions dekh kar ab wahi mera strongest subject ban gaya.",
+  "Kasganj offline + online dono guidance ne meri poori family ka sapna poora kar diya. Joining letter aa gaya hai!",
+  "Test analysis me weak topics dekh kar unpar kaam kiya, aur isi wajah se final merit list me naam aaya. Thank you Ravindra Sir & team!",
+  "Current affairs aur UP GK ke crisp PDF notes exam ke last 10 din revision me bahut kaam aaye. Seedhe questions paper me mile.",
+  "Do saal se try kar raha tha, par proper test series nahi thi. Yahan ke 100+ mocks aur solution hints ne game change kar diya.",
+  "Bilingual EN/Hindi toggle feature bahut badhiya hai — Reasoning Hindi me aur English section English me karne ki aadat yahin se bani.",
+  "Fee itni affordable hai ki bina kisi tension ke complete batch join kar liya, aur content bade-bade platforms se bhi better mila.",
+];
 
 const FIRST_NAMES = [
   "Aarav", "Abhishek", "Aditya", "Ajay", "Akash", "Alok", "Aman", "Amit", "Ankit", "Ankur",
@@ -141,14 +167,24 @@ const EXAM_TEMPLATES: ExamTemplate[] = [
 
 function buildSelections(): SelectionEntry[] {
   const list: SelectionEntry[] = [];
-  const total = 220;
+  const total = 780;
 
   for (let i = 0; i < total; i++) {
     const first = FIRST_NAMES[(i * 7 + 3) % FIRST_NAMES.length];
     const last = LAST_NAMES[(i * 11 + 5) % LAST_NAMES.length];
     const template = EXAM_TEMPLATES[i % EXAM_TEMPLATES.length];
-    const testimonial =
-      i % 3 === 0 ? template.testimonials[i % template.testimonials.length] : null;
+    const isFeaturedPhoto = i < 28;
+    const isFemale = FEMALE_NAMES.has(first);
+    const portraitNum = ((i * 3 + 7) % 85) + 1;
+    const photo_url = isFeaturedPhoto
+      ? `https://randomuser.me/api/portraits/${isFemale ? "women" : "men"}/${portraitNum}.jpg`
+      : null;
+
+    const testimonial = isFeaturedPhoto
+      ? HUMAN_REVIEWS[i % HUMAN_REVIEWS.length]
+      : i % 2 === 0
+        ? HUMAN_REVIEWS[(i + 5) % HUMAN_REVIEWS.length]
+        : template.testimonials[i % template.testimonials.length];
 
     list.push({
       id: `sel-${i + 1}`,
@@ -156,6 +192,8 @@ function buildSelections(): SelectionEntry[] {
       exam_name: template.exam_name,
       rank_or_marks: template.formatRank(i),
       testimonial,
+      photo_url,
+      featured: isFeaturedPhoto,
       category: template.category,
     });
   }
