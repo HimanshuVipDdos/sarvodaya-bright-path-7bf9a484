@@ -730,3 +730,22 @@ export function parseTeacherJsonQuestions(rawInput: string): {
     },
   };
 }
+
+const HI_MARKER = "\n[HI] ";
+
+export function packBilingualText(en: string, hi?: string | null): string {
+  const cleanEn = String(en ?? "").trim();
+  const cleanHi = String(hi ?? "").trim();
+  if (!cleanHi || cleanHi === cleanEn) return cleanEn;
+  return `${cleanEn}${HI_MARKER}${cleanHi}`;
+}
+
+export function parseBilingualText(raw: string | null | undefined, lang: "en" | "hi"): string {
+  const text = String(raw ?? "");
+  const idx = text.indexOf(HI_MARKER);
+  if (idx === -1) return text;
+  const enPart = text.slice(0, idx).trim();
+  const hiPart = text.slice(idx + HI_MARKER.length).trim();
+  if (lang === "hi") return hiPart || enPart;
+  return enPart || hiPart;
+}

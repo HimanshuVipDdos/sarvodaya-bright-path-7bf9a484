@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress, gradePracticeReattempt, getGuestFreeTestForAttempt } from "@/lib/cbt.functions";
-import { parseQuestionRichContent } from "@/lib/cbt-pyq-utils";
+import { parseQuestionRichContent, parseBilingualText } from "@/lib/cbt-pyq-utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -76,10 +76,11 @@ function getSectionMeta(name: string) {
 }
 
 // -- Markdown / LaTeX / Diagram Image Renderer --
-function renderContent(text: string) {
+function renderContent(text: string, lang: "en" | "hi" = "en") {
   if (!text) return null;
   // Clean any embedded solution, hint, or PYQ tags so test-takers see pristine text
-  const pureText = parseQuestionRichContent(text).cleanText;
+  const localizedText = parseBilingualText(text, lang);
+  const pureText = parseQuestionRichContent(localizedText).cleanText;
   if (!pureText) return null;
 
   // If it's literally just a raw image URL
