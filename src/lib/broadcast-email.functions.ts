@@ -3,11 +3,60 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const broadcastSchema = z.object({
-  audience: z.enum(["all", "batch"]),
+  audience: z.enum(["all", "batch", "student"]),
   batchId: z.string().uuid().optional(),
+  studentIds: z.array(z.string().uuid()).optional(),
   subject: z.string().trim().min(3, "Subject is required").max(160),
   message: z.string().trim().min(5, "Message body is required").max(10000),
 });
+
+function escapeHtml(text: string) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getNoReplyFromEmail(platformFrom: string) {
+  if (process.env.RESEND_NOREPLY_EMAIL) {
+    return process.env.RESEND_NOREPLY_EMAIL;
+  }
+  const match = platformFrom.match(/@([a-zA-Z0-9.-]+)/);
+  const domain = match?.[1] || "sarvodayadhyeta.online";
+  return `Sarvodaya Adhyeta <noreply@${domain}>`;
+}
+
+export const getBatchStudentsForMail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ batchId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: isAdmin } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (!isAdmin) throw new Error("Forbidden");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: enrollments, error: enrErr } = await (supabaseAdmin.from("enrollments") as any)
+      .select("user_id")
+      .eq("batch_id", data.batchId)
+      .eq("status", "active");
+    if (enrErr) throw new Error(enrErr.message);
+
+    const userIds = Array.from(new Set((enrollments ?? []).map((e: any) => e.user_id).filter(Boolean)));
+    if (userIds.length === 0) return [];
+
+    const { data: profiles, error: profErr } = await (supabaseAdmin.from("profiles") as any)
+      .select("id, full_name, email, phone")
+      .in("id", userIds)
+      .order("full_name", { ascending: true });
+    if (profErr) throw new Error(profErr.message);
+
+    return (profiles ?? []).filter(
+      (p: any) => p.email && String(p.email).includes("@") && String(p.email).includes("."),
+    ) as Array<{ id: string; full_name: string | null; email: string; phone: string | null }>;
+  });
 
 export const sendBroadcastEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -26,14 +75,35 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
       );
     }
 
-    const fromEmail =
+    const platformFromEmail =
       process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
+    const isNoReply = data.audience === "student";
+    const fromEmail = isNoReply ? getNoReplyFromEmail(platformFromEmail) : platformFromEmail;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let targetEmails: string[] = [];
 
-    if (data.audience === "batch") {
+    if (data.audience === "student") {
+      if (!data.batchId) throw new Error("Please select a batch.");
+      const selectedIds = Array.from(new Set((data.studentIds ?? []).filter(Boolean)));
+      if (selectedIds.length === 0) throw new Error("Please select at least one student.");
+
+      const { data: enrollments, error: enrErr } = await (supabaseAdmin.from("enrollments") as any)
+        .select("user_id")
+        .eq("batch_id", data.batchId)
+        .eq("status", "active")
+        .in("user_id", selectedIds);
+      if (enrErr) throw new Error(enrErr.message);
+
+      const enrolledIds = Array.from(new Set((enrollments ?? []).map((e: any) => e.user_id).filter(Boolean)));
+      if (enrolledIds.length > 0) {
+        const { data: profiles } = await (supabaseAdmin.from("profiles") as any)
+          .select("email")
+          .in("id", enrolledIds);
+        targetEmails = (profiles ?? []).map((p: any) => p.email).filter(Boolean);
+      }
+    } else if (data.audience === "batch") {
       if (!data.batchId) throw new Error("Please select a batch.");
       const { data: enrollments, error: enrErr } = await (supabaseAdmin.from("enrollments") as any)
         .select("user_id")
@@ -67,18 +137,15 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
       throw new Error("No valid student email addresses found for the selected audience.");
     }
 
-    const escapedHtml = data.message
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/\n/g, "<br/>");
+    const escapedHtml = escapeHtml(data.message).replace(/\n/g, "<br/>");
+    const safeSubject = escapeHtml(data.subject);
 
     const htmlBody = `
       <div style="font-family:system-ui,-apple-system,sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#ffffff;">
         <div style="font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#4f46e5;margin-bottom:8px;">
           Sarvodaya Adhyeta
         </div>
-        <h2 style="margin:0 0 16px 0;font-size:20px;color:#0f172a;">${data.subject}</h2>
+        <h2 style="margin:0 0 16px 0;font-size:20px;color:#0f172a;">${safeSubject}</h2>
         <div style="font-size:15px;line-height:1.6;color:#334155;">${escapedHtml}</div>
         <div style="margin:24px 0 8px 0;">
           <a href="https://sarvodayadhyeta.online" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;background:#4f46e5;color:#ffffff;text-decoration:none;font-weight:700;border-radius:10px;font-size:14px;">
@@ -86,6 +153,11 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
           </a>
         </div>
         <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0 12px 0;" />
+        ${
+          isNoReply
+            ? `<div style="font-size:11px;color:#64748b;margin-bottom:6px;">This is an automated no-reply notification. Please do not reply directly to this email.</div>`
+            : ""
+        }
         <div style="font-size:12px;color:#64748b;">
           Sarvodaya Adhyeta · Kasganj, Uttar Pradesh · <a href="https://sarvodayadhyeta.online" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;text-decoration:none;">sarvodayadhyeta.online</a>
         </div>
@@ -131,6 +203,7 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
       totalRecipients: uniqueEmails.length,
       sent,
       failed,
+      fromEmail,
     };
   });
 
