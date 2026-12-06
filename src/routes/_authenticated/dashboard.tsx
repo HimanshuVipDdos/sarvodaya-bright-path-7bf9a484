@@ -278,10 +278,12 @@ function Dashboard() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Optional Top Announcement */}
       {cfg.announcement && (
-        <div className="mb-6 rounded-2xl bg-blue-50 border border-blue-100 p-4 text-sm font-medium text-blue-800 flex items-center justify-between shadow-sm">
-          <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-            <span>{cfg.announcement}</span>
+        <div className="golden-shimmer-badge mb-6 rounded-2xl border p-4 sm:p-5 flex items-center justify-between shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="flex h-2.5 w-2.5 shrink-0 rounded-full bg-amber-600 animate-pulse" />
+            <span className="golden-shimmer-text text-base sm:text-lg font-extrabold tracking-tight">
+              {cfg.announcement}
+            </span>
           </div>
         </div>
       )}
