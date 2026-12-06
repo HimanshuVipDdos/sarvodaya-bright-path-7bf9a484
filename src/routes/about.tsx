@@ -18,7 +18,7 @@ function AboutPage() {
     <Section
       eyebrow="Our story"
       title={`Built in Kasganj. For aspirants across India.`}
-      description={`${SITE.name} was founded by ${SITE.owner} and co-founded by ${SITE.coFounder} (Tech & Platform by ${SITE.techLead}) with one mission — to make disciplined, high-quality competitive exam coaching accessible to every aspirant.`}
+      description={`${SITE.name} was founded by ${SITE.owner} and co-founded by ${SITE.coFounder}, with the entire next-gen learning & CBT ecosystem architected and engineered by ${SITE.techLead} — built to make disciplined, high-quality competitive exam coaching accessible to every aspirant.`}
     >
       <div className="grid gap-4 md:grid-cols-2">
         {[
