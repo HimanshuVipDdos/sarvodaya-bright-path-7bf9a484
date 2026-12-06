@@ -12,7 +12,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { VideoPlayer } from "@/components/video-player";
-import { SITE, whatsappHref } from "@/lib/site";
+import { SITE, whatsappHref, supportTelHref } from "@/lib/site";
 import { getStorageUrl } from "@/lib/utils";
 
 const batchQuery = (slug: string) =>
@@ -161,9 +161,21 @@ function BatchDetail() {
                 <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
               </a>
             </Button>
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Online payment coming soon. For now please call {SITE.phone} or use the inquiry form.
-            </p>
+            <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-center">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                Talk to a Batch Counselor
+              </div>
+              <a
+                href={supportTelHref()}
+                className="mt-1 inline-flex items-center justify-center gap-1.5 text-sm font-extrabold text-slate-900 hover:text-indigo-700"
+              >
+                <Phone className="h-3.5 w-3.5 text-indigo-600" />
+                {SITE.supportPhone}
+              </a>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Admissions &amp; Student Support · Call or WhatsApp
+              </p>
+            </div>
           </div>
         </motion.aside>
       </div>

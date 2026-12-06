@@ -4,6 +4,8 @@ export const SITE = {
   owner: "Ravindra Singh",
   phone: "+91 93540 49870",
   phoneDigits: "919354049870",
+  supportPhone: "+91 97190 78038",
+  supportPhoneDigits: "919719078038",
   email: "info@sarvodayadhyeta.online",
   address: "Near Sri Ganesh Inter College, Amanpur Road, Kasganj, Uttar Pradesh, India",
   mapsQuery: "Sri Ganesh Inter College, Amanpur Road, Kasganj, Uttar Pradesh",
@@ -27,3 +29,6 @@ export const NAV = [
 export const whatsappHref = () =>
   `https://wa.me/${SITE.phoneDigits}?text=${encodeURIComponent(SITE.whatsappMessage)}`;
 export const telHref = () => `tel:${SITE.phoneDigits}`;
+export const supportTelHref = () => `tel:${SITE.supportPhoneDigits}`;
+export const supportWhatsappHref = () =>
+  `https://wa.me/${SITE.supportPhoneDigits}?text=${encodeURIComponent(SITE.whatsappMessage)}`;

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MapPin, Phone, Mail, MessageCircle } from "lucide-react";
 import { Section } from "@/components/section";
 import { InquiryForm } from "@/components/inquiry-form";
-import { SITE, whatsappHref, telHref } from "@/lib/site";
+import { SITE, whatsappHref, telHref, supportTelHref } from "@/lib/site";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -24,7 +24,10 @@ function Page() {
             <div className="text-sm">{SITE.address}</div>
           </div>
           <a href={telHref()} className="flex items-center gap-3 text-sm hover:text-primary">
-            <Phone className="h-5 w-5 text-primary" /> {SITE.phone}
+            <Phone className="h-5 w-5 text-primary" /> {SITE.phone} (Admissions)
+          </a>
+          <a href={supportTelHref()} className="flex items-center gap-3 text-sm hover:text-primary">
+            <Phone className="h-5 w-5 text-primary" /> {SITE.supportPhone} (Customer Care)
           </a>
           <a href={`mailto:${SITE.email}`} className="flex items-center gap-3 text-sm hover:text-primary">
             <Mail className="h-5 w-5 text-primary" /> {SITE.email}

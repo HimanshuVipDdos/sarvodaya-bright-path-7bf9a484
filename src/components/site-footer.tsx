@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { GraduationCap, MapPin, Phone, Mail } from "lucide-react";
-import { NAV, SITE, whatsappHref } from "@/lib/site";
+import { NAV, SITE, whatsappHref, supportTelHref } from "@/lib/site";
 
 export function SiteFooter() {
   return (
@@ -26,7 +26,11 @@ export function SiteFooter() {
                 </div>
                 <a className="flex items-center gap-2.5 hover:text-primary" href={`tel:${SITE.phoneDigits}`}>
                   <Phone className="h-4 w-4 shrink-0 text-primary" />
-                  <span>{SITE.phone}</span>
+                  <span>{SITE.phone} (Admissions)</span>
+                </a>
+                <a className="flex items-center gap-2.5 hover:text-primary" href={supportTelHref()}>
+                  <Phone className="h-4 w-4 shrink-0 text-primary" />
+                  <span>{SITE.supportPhone} (Customer Care)</span>
                 </a>
                 <a className="flex items-center gap-2.5 hover:text-primary break-all" href={`mailto:${SITE.email}`}>
                   <Mail className="h-4 w-4 shrink-0 text-primary" />

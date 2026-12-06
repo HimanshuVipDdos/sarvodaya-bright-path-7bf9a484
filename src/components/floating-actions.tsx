@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Phone, MessageCircle } from "lucide-react";
-import { SITE, whatsappHref, telHref } from "@/lib/site";
+import { SITE, whatsappHref, supportTelHref } from "@/lib/site";
 
 export function FloatingActions() {
   return (
@@ -19,13 +19,14 @@ export function FloatingActions() {
         <MessageCircle className="h-5 w-5" />
       </motion.a>
       <motion.a
-        href={telHref()}
+        href={supportTelHref()}
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ delay: 0.55, type: "spring", stiffness: 200 }}
         whileHover={{ scale: 1.08 }}
         className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-glow text-primary-foreground shadow-elegant"
-        aria-label={`Call ${SITE.phone}`}
+        aria-label={`Customer Care ${SITE.supportPhone}`}
+        title={`Customer Care: ${SITE.supportPhone}`}
       >
         <Phone className="h-5 w-5" />
       </motion.a>
