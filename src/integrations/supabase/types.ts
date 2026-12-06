@@ -238,6 +238,9 @@ export type Database = {
           negative_marking: boolean
           negative_marks: number
           question_limit: number | null
+          result_declaration_note: string | null
+          results_published: boolean
+          results_published_at: string | null
           title: string
           updated_at: string
         }
@@ -253,6 +256,9 @@ export type Database = {
           negative_marking?: boolean
           negative_marks?: number
           question_limit?: number | null
+          result_declaration_note?: string | null
+          results_published?: boolean
+          results_published_at?: string | null
           title: string
           updated_at?: string
         }
@@ -268,6 +274,9 @@ export type Database = {
           negative_marking?: boolean
           negative_marks?: number
           question_limit?: number | null
+          result_declaration_note?: string | null
+          results_published?: boolean
+          results_published_at?: string | null
           title?: string
           updated_at?: string
         }
@@ -326,6 +335,7 @@ export type Database = {
           payment_status: string
           status: string
           user_id: string
+          utr_number: string | null
         }
         Insert: {
           amount_paid_inr?: number | null
@@ -338,6 +348,7 @@ export type Database = {
           payment_status?: string
           status?: string
           user_id: string
+          utr_number?: string | null
         }
         Update: {
           amount_paid_inr?: number | null
@@ -350,6 +361,7 @@ export type Database = {
           payment_status?: string
           status?: string
           user_id?: string
+          utr_number?: string | null
         }
         Relationships: [
           {
@@ -633,6 +645,7 @@ export type Database = {
           is_active: boolean
           link_url: string | null
           title: string
+          updated_at: string | null
         }
         Insert: {
           body?: string | null
@@ -643,6 +656,7 @@ export type Database = {
           is_active?: boolean
           link_url?: string | null
           title: string
+          updated_at?: string | null
         }
         Update: {
           body?: string | null
@@ -653,6 +667,7 @@ export type Database = {
           is_active?: boolean
           link_url?: string | null
           title?: string
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -661,6 +676,7 @@ export type Database = {
           avatar_url: string | null
           class_level: string | null
           created_at: string
+          email: string | null
           exam_target: string | null
           full_name: string | null
           id: string
@@ -671,6 +687,7 @@ export type Database = {
           avatar_url?: string | null
           class_level?: string | null
           created_at?: string
+          email?: string | null
           exam_target?: string | null
           full_name?: string | null
           id: string
@@ -681,6 +698,7 @@ export type Database = {
           avatar_url?: string | null
           class_level?: string | null
           created_at?: string
+          email?: string | null
           exam_target?: string | null
           full_name?: string | null
           id?: string
@@ -775,6 +793,105 @@ export type Database = {
           },
         ]
       }
+      batch_teacher_splits: {
+        Row: {
+          id: string
+          batch_id: string
+          teacher_user_id: string
+          teacher_name: string
+          share_percent: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          batch_id: string
+          teacher_user_id: string
+          teacher_name?: string
+          share_percent: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          batch_id?: string
+          teacher_user_id?: string
+          teacher_name?: string
+          share_percent?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      teacher_earnings: {
+        Row: {
+          id: string
+          teacher_user_id: string
+          teacher_name: string
+          batch_id: string | null
+          batch_title: string
+          enrollment_id: string | null
+          gross_amount_inr: number
+          share_percent: number
+          earned_amount_inr: number
+          payout_status: string
+          utr_reference: string | null
+          paid_at: string | null
+          paid_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          teacher_user_id: string
+          teacher_name?: string
+          batch_id?: string | null
+          batch_title?: string
+          enrollment_id?: string | null
+          gross_amount_inr?: number
+          share_percent?: number
+          earned_amount_inr?: number
+          payout_status?: string
+          utr_reference?: string | null
+          paid_at?: string | null
+          paid_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          teacher_user_id?: string
+          teacher_name?: string
+          batch_id?: string | null
+          batch_title?: string
+          enrollment_id?: string | null
+          gross_amount_inr?: number
+          share_percent?: number
+          earned_amount_inr?: number
+          payout_status?: string
+          utr_reference?: string | null
+          paid_at?: string | null
+          paid_by?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      teacher_wallets: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      user_comment_bans: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      user_violations: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -801,6 +918,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      end_live_class_now: {
+        Args: { p_class_id: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -811,7 +932,7 @@ export type Database = {
       tick_live_classes: { Args: never; Returns: undefined }
     }
     Enums: {
-      app_role: "admin" | "student"
+      app_role: "admin" | "teacher" | "student"
     }
     CompositeTypes: {
       [_ in never]: never

@@ -6,45 +6,23 @@ import {
   GraduationCap, Trophy, Inbox, Newspaper, ArrowRight, MessageSquare, ListChecks, LayoutDashboard, Sparkles, Radio,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyAdminStatus } from "@/lib/admin-team.functions";
 import { Section } from "@/components/section";
 import { OwnerRevenueCard, type RevenueStats } from "@/components/admin/owner-revenue-card";
 
 const adminQuery = queryOptions({
   queryKey: ["admin", "overview"],
   queryFn: async () => {
-    const { data: userData } = await supabase.auth.getUser();
-    const user = userData.user;
-    const userId = user?.id;
-    const userEmail = (user?.email ?? "").toLowerCase().trim();
-
-    const rolesRes = userId
-      ? await supabase.from("user_roles").select("role, created_at").eq("user_id", userId)
-      : { data: [] };
-    const roles = rolesRes.data ?? [];
-    const isAdmin = roles.some((r) => r.role === "admin");
-    const isTeacher = roles.some((r) => r.role === "teacher");
-    if (!isAdmin && !isTeacher) return { isAdmin: false, isTeacher: false, isOwner: false, counts: null, revenueStats: null, currentUserId: undefined };
-    if (!isAdmin && isTeacher) {
-      return { isAdmin: false, isTeacher: true, isOwner: false, counts: null, revenueStats: null, currentUserId: userId };
+    const status = await getMyAdminStatus().catch(() => null);
+    if (!status || (!status.isAdmin && !status.isTeacher)) {
+      return { isAdmin: false, isTeacher: false, isOwner: false, counts: null, revenueStats: null, currentUserId: undefined };
+    }
+    if (!status.isAdmin && status.isTeacher) {
+      return { isAdmin: false, isTeacher: true, isOwner: false, counts: null, revenueStats: null, currentUserId: status.userId };
     }
 
-    // Strict Owner Identification:
-    // 1. Check known owner/founder emails (Himanshu / Sarvodaya)
-    // 2. Or query earliest created admin in user_roles
-    let isOwner = userEmail === "hr152830@gmail.com" || userEmail === "info@sarvodayaadhyeta.in";
-    if (!isOwner) {
-      const { data: earliestAdmin } = await supabase
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "admin")
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-      if (earliestAdmin && earliestAdmin.user_id === userId) {
-        isOwner = true;
-      }
-    }
+    const userId = status.userId;
+    const isOwner = status.isOwner;
 
     const [batches, inquiries, lectures, materials, notifications, students] = await Promise.all([
       supabase.from("batches").select("id", { count: "exact", head: true }),

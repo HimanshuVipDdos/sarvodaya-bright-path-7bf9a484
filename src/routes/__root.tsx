@@ -67,14 +67,15 @@ if (typeof window !== "undefined") {
   });
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
+  const errMessage = error instanceof Error ? error.message : String(error ?? "");
   const router = useRouter();
   const isChunkError =
-    error?.message?.includes("dynamically imported module") ||
-    error?.message?.includes("Failed to fetch") ||
-    error?.message?.includes("Loading chunk") ||
-    error?.message?.includes("error loading dynamically imported module");
+    errMessage.includes("dynamically imported module") ||
+    errMessage.includes("Failed to fetch") ||
+    errMessage.includes("Loading chunk") ||
+    errMessage.includes("error loading dynamically imported module");
 
   useEffect(() => {
     if (isChunkError && typeof window !== "undefined") {
@@ -110,7 +111,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       <div className="glass-strong max-w-md rounded-3xl p-8 text-center">
         <h1 className="text-xl font-semibold">This page didn't load</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {error?.message || "Something went wrong. Try again or head back home."}
+          {errMessage || "Something went wrong. Try again or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button

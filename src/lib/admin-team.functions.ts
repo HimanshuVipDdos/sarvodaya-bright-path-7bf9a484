@@ -50,6 +50,55 @@ async function verifyAdminCaller(context: { userId: string; supabase: any }) {
   return { supabaseAdmin, callerEmail };
 }
 
+export const getMyAdminStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: roles } = await (supabaseAdmin.from("user_roles") as any)
+      .select("role, created_at")
+      .eq("user_id", context.userId);
+
+    const roleList = (roles ?? []).map((r: any) => String(r.role));
+    let isAdmin = roleList.includes("admin");
+    const isTeacher = roleList.includes("teacher");
+
+    let isOwner = false;
+    try {
+      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+      const callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
+      const envOwners = (process.env.OWNER_EMAILS || "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+      if (callerEmail && (KNOWN_OWNER_EMAILS.includes(callerEmail) || envOwners.includes(callerEmail))) {
+        isOwner = true;
+        isAdmin = true;
+      }
+    } catch {
+      // ignore
+    }
+
+    if (isAdmin && !isOwner) {
+      const { data: earliestAdmin } = await (supabaseAdmin.from("user_roles") as any)
+        .select("user_id")
+        .eq("role", "admin")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (earliestAdmin && earliestAdmin.user_id === context.userId) {
+        isOwner = true;
+      }
+    }
+
+    return {
+      userId: context.userId,
+      isAdmin,
+      isTeacher,
+      isOwner,
+    };
+  });
+
 async function listAllAuthUsers(supabaseAdmin: any) {
   const allUsers: any[] = [];
   let page = 1;

@@ -42,6 +42,7 @@ function PayoutsPage() {
     amount: number;
   } | null>(null);
   const [utrRef, setUtrRef] = useState("");
+  const [payoutFilter, setPayoutFilter] = useState<"all" | "pending" | "paid">("all");
 
   const { data: roleInfo } = useQuery({
     queryKey: ["my-role-flags"],
@@ -53,9 +54,10 @@ function PayoutsPage() {
         .from("user_roles")
         .select("role")
         .eq("user_id", uid);
+      const roleNames = (roles ?? []).map((r: { role: string }) => r.role);
       return {
-        isAdmin: (roles ?? []).some((r) => r.role === "admin"),
-        isTeacher: (roles ?? []).some((r) => r.role === "teacher"),
+        isAdmin: roleNames.includes("admin"),
+        isTeacher: roleNames.includes("teacher"),
       };
     },
   });
@@ -86,27 +88,40 @@ function PayoutsPage() {
     onError: (e: any) => toast.error(e?.message || "Failed to update payout"),
   });
 
+  const roundInr = (val: number) => Math.round(val * 100) / 100;
+
   // Group allPayouts by teacher for Founder Payout Manager
   const teacherSummaries = Array.from(
-    allPayouts.reduce((map: Map<string, any>, row: any) => {
-      const key = row.teacher_user_id;
-      const cur = map.get(key) ?? {
-        teacher_user_id: key,
-        teacher_name: row.teacher_name || "Teacher",
-        total_earned: 0,
-        pending_amount: 0,
-        paid_amount: 0,
-        entries: 0,
-      };
-      const amt = Number(row.earned_amount_inr) || 0;
-      cur.total_earned += amt;
-      cur.entries += 1;
-      if (row.payout_status === "paid") cur.paid_amount += amt;
-      else cur.pending_amount += amt;
-      map.set(key, cur);
-      return map;
-    }, new Map()),
-  ).map(([, v]) => v);
+    (allPayouts as any[])
+      .reduce((map: Map<string, any>, row: any) => {
+        const key = String(row.teacher_user_id);
+        const cur = map.get(key) ?? {
+          teacher_user_id: key,
+          teacher_name: row.teacher_name || "Teacher",
+          total_earned: 0,
+          pending_amount: 0,
+          paid_amount: 0,
+          entries: 0,
+        };
+        const amt = Number(row.earned_amount_inr) || 0;
+        cur.total_earned = roundInr(cur.total_earned + amt);
+        cur.entries += 1;
+        if (row.payout_status === "paid") cur.paid_amount = roundInr(cur.paid_amount + amt);
+        else cur.pending_amount = roundInr(cur.pending_amount + amt);
+        map.set(key, cur);
+        return map;
+      }, new Map<string, any>())
+      .values(),
+  ).filter((t: any) => {
+    if (payoutFilter === "pending") return t.pending_amount > 0;
+    if (payoutFilter === "paid") return t.paid_amount > 0 && t.pending_amount === 0;
+    return true;
+  });
+
+  const filteredLedger = (wallet?.ledger ?? []).filter((row: any) => {
+    if (payoutFilter === "all") return true;
+    return row.payout_status === payoutFilter;
+  });
 
   return (
     <Section>
@@ -221,6 +236,22 @@ function PayoutsPage() {
               <IndianRupee className="h-5 w-5 text-emerald-600" />
               Founder Payout Manager (All Teachers)
             </h2>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
+              {(["all", "pending", "paid"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setPayoutFilter(tab)}
+                  className={`rounded-lg px-3 py-1 capitalize transition ${
+                    payoutFilter === tab
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
           </div>
 
           {adminLoading ? (
@@ -291,11 +322,29 @@ function PayoutsPage() {
 
       {/* ANONYMIZED ENROLLMENT & PAYOUT LEDGER */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-        <h2 className="text-lg font-bold text-slate-900 mb-4">
-          Personal Enrollment & Payout Log
-        </h2>
-        {!wallet?.ledger?.length ? (
-          <div className="py-6 text-sm text-slate-500">No earnings entries yet.</div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-slate-900">
+            Personal Enrollment & Payout Log
+          </h2>
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-semibold">
+            {(["all", "pending", "paid"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setPayoutFilter(tab)}
+                className={`rounded-lg px-3 py-1 capitalize transition ${
+                  payoutFilter === tab
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </div>
+        {!filteredLedger.length ? (
+          <div className="py-6 text-sm text-slate-500">No {payoutFilter === "all" ? "" : `${payoutFilter} `}earnings entries yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -311,7 +360,7 @@ function PayoutsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {wallet.ledger.map((row: any) => (
+                {filteredLedger.map((row: any) => (
                   <tr key={row.id}>
                     <td className="py-3 pr-4 font-mono text-xs text-slate-500">{row.ref_code}</td>
                     <td className="py-3 pr-4 font-medium text-slate-900">{row.batch_title}</td>

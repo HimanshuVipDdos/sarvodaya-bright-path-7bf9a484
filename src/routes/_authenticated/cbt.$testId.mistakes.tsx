@@ -68,16 +68,39 @@ function MistakesPage() {
     );
   }
 
-  const topicStats = (data.analytics?.topic_stats ?? []) as any[];
+  if ("results_pending" in data && data.results_pending) {
+    return (
+      <Section>
+        <div className="mx-auto max-w-md glass-strong rounded-3xl p-10 text-center space-y-4">
+          <h1 className="text-xl font-bold">Result Awaited</h1>
+          <p className="text-sm text-muted-foreground">
+            {(data as any).test?.result_declaration_note ||
+              "Detailed solutions and mistake analysis will be unlocked once the admin declares the official result."}
+          </p>
+          <Link
+            to="/cbt/$testId/result"
+            params={{ testId }}
+            search={{ attempt: attemptId }}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to Submission Status
+          </Link>
+        </div>
+      </Section>
+    );
+  }
+
+  const resolvedData = data as Exclude<typeof data, { results_pending: true }>;
+  const topicStats = (resolvedData.analytics?.topic_stats ?? []) as any[];
   const chartData = topicStats.length > 0
     ? topicStats.map((t) => ({ topic: t.topic, Correct: t.correct, Wrong: t.wrong, Skipped: t.unanswered }))
-    : Object.entries((data.attempt.topic_breakdown ?? {}) as Record<string, any>).map(([topic, v]) => ({
+    : Object.entries((resolvedData.attempt.topic_breakdown ?? {}) as Record<string, any>).map(([topic, v]) => ({
         topic,
         Correct: v.correct,
         Wrong: v.wrong,
         Skipped: v.unanswered,
       }));
-  const weakest = data.analytics?.weakest_topic;
+  const weakest = resolvedData.analytics?.weakest_topic;
 
   return (
     <Section>
@@ -92,13 +115,13 @@ function MistakesPage() {
             <ArrowLeft className="h-4 w-4" /> Back to Full Analysis
           </Link>
           <Badge variant="outline" className="text-xs">
-            Score: {formatScore(data.attempt.score)} / {data.attempt.max_score} · Rank #{data.rank}
+            Score: {formatScore(resolvedData.attempt.score)} / {resolvedData.attempt.max_score} · Rank #{resolvedData.rank}
           </Badge>
         </div>
 
         <div className="rounded-3xl border border-indigo-500/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl">
           <div className="text-[11px] font-semibold uppercase tracking-widest text-indigo-300">Question-by-Question Review</div>
-          <h1 className="mt-1 text-2xl font-bold">{data.attempt.test?.title}</h1>
+          <h1 className="mt-1 text-2xl font-bold">{resolvedData.attempt.test?.title}</h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-300">
             Filter by outcome or topic to revise mistakes and lock in concepts.
           </p>

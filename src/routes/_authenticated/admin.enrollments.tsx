@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import {
   UserPlus, Loader2, Trash2, Search, Trophy, Crown, TrendingUp, Users, BarChart3,
-  Calendar, ChevronDown,
+  Calendar, ChevronDown, QrCode, CheckCircle2, XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { grantBatchAccess } from "@/lib/admin-grant.functions";
+import { listPendingUpiApprovals, reviewUpiEnrollment } from "@/lib/upi-enrollment.functions";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,8 @@ const RANGE_OPTIONS = [
 function EnrollmentsAdmin() {
   const qc = useQueryClient();
   const grant = useServerFn(grantBatchAccess);
+  const fetchPendingUpi = useServerFn(listPendingUpiApprovals);
+  const reviewUpi = useServerFn(reviewUpiEnrollment);
 
   const [email, setEmail] = useState("");
   const [batchId, setBatchId] = useState("");
@@ -99,6 +102,30 @@ function EnrollmentsAdmin() {
         p_bucket: rangeOption.bucket,
       });
       return (data ?? []) as GraphRow[];
+    },
+  });
+
+  const { data: pendingUpiList = [], isLoading: pendingUpiLoading } = useQuery({
+    queryKey: ["admin", "pending-upi-approvals"],
+    queryFn: () => fetchPendingUpi(),
+  });
+
+  const reviewUpiMutation = useMutation({
+    mutationFn: (vars: { enrollment_id: string; decision: "approve" | "reject" }) =>
+      reviewUpi({ data: vars }),
+    onSuccess: (res) => {
+      toast.success(
+        res.status === "active"
+          ? "UPI Payment approved — Batch unlocked & teacher splits recorded!"
+          : "UPI submission rejected — student can re-submit.",
+      );
+      qc.invalidateQueries({ queryKey: ["admin", "pending-upi-approvals"] });
+      qc.invalidateQueries({ queryKey: ["admin", "enrollments"] });
+      qc.invalidateQueries({ queryKey: ["admin", "enrollment-stats"] });
+      qc.invalidateQueries({ queryKey: ["admin", "enrollment-graph"] });
+    },
+    onError: (e: unknown) => {
+      toast.error(e instanceof Error ? e.message : "Failed to review UPI submission");
     },
   });
 
@@ -171,6 +198,92 @@ function EnrollmentsAdmin() {
           </p>
         </div>
         <Link to="/admin" className="text-sm text-muted-foreground hover:text-foreground">← Admin</Link>
+      </div>
+
+      {/* PENDING UPI APPROVALS */}
+      <div className="mb-8 rounded-3xl border border-amber-200/80 bg-amber-50/40 p-6 shadow-2xs dark:border-amber-900/40 dark:bg-amber-950/15">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <QrCode className="h-5 w-5 text-amber-600" />
+            <h2 className="text-lg font-bold">Pending UPI Approvals</h2>
+            <span className="rounded-full bg-amber-200/70 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+              {pendingUpiList.length}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Verify 12-digit UTR in your bank/UPI app before approving. Approving unlocks the batch &amp; records teacher splits.
+          </p>
+        </div>
+
+        {pendingUpiLoading ? (
+          <div className="py-4 text-sm text-muted-foreground">Checking pending UPI submissions...</div>
+        ) : pendingUpiList.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-amber-300/70 bg-background/70 p-4 text-center text-sm text-muted-foreground">
+            No pending UPI payments waiting for verification.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-border/60 bg-background">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border/60 text-left text-xs font-bold uppercase text-muted-foreground">
+                  <th className="p-3">Student</th>
+                  <th className="p-3">Contact</th>
+                  <th className="p-3">Batch</th>
+                  <th className="p-3">Amount</th>
+                  <th className="p-3">UTR Number</th>
+                  <th className="p-3">Submitted</th>
+                  <th className="p-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {pendingUpiList.map((item: any) => (
+                  <tr key={item.id}>
+                    <td className="p-3 font-semibold">{item.student_name}</td>
+                    <td className="p-3 text-xs text-muted-foreground">
+                      <div>{item.student_email || "—"}</div>
+                      {item.student_phone && <div>{item.student_phone}</div>}
+                    </td>
+                    <td className="p-3 font-medium">{item.batch?.title || "Batch"}</td>
+                    <td className="p-3 font-bold text-indigo-700">
+                      ₹{Number(item.amount_paid_inr ?? item.batch?.fees_inr ?? 0).toLocaleString("en-IN")}
+                    </td>
+                    <td className="p-3 font-mono text-xs font-bold">{item.utr_number}</td>
+                    <td className="p-3 text-xs text-muted-foreground">
+                      {item.enrolled_at
+                        ? new Date(item.enrolled_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })
+                        : "—"}
+                    </td>
+                    <td className="p-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          disabled={reviewUpiMutation.isPending}
+                          onClick={() =>
+                            reviewUpiMutation.mutate({ enrollment_id: item.id, decision: "approve" })
+                          }
+                          className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3"
+                        >
+                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={reviewUpiMutation.isPending}
+                          onClick={() =>
+                            reviewUpiMutation.mutate({ enrollment_id: item.id, decision: "reject" })
+                          }
+                          className="h-8 border-rose-200 text-rose-700 hover:bg-rose-50 text-xs px-3"
+                        >
+                          <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* ── Admin Leaderboard ───────────────────────────────────────────────── */}

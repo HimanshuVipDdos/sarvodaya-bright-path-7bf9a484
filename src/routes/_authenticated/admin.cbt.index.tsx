@@ -60,11 +60,11 @@ async function saveCbtTestRecord(payload: Record<string, unknown>, id?: string |
     return (res as any)?.data as TestRow | undefined;
   } catch (srvErr: any) {
     if (id) {
-      const { data, error } = await supabase.from("cbt_tests").update(payload).eq("id", id).select().single();
+      const { data, error } = await supabase.from("cbt_tests").update(payload as any).eq("id", id).select().single();
       if (error) throw new Error(error.message || srvErr?.message);
       return data as TestRow;
     }
-    const { data, error } = await supabase.from("cbt_tests").insert(payload).select().single();
+    const { data, error } = await supabase.from("cbt_tests").insert(payload as any).select().single();
     if (error) throw new Error(error.message || srvErr?.message);
     return data as TestRow;
   }
@@ -213,6 +213,8 @@ function CbtAdmin() {
       show_syllabus: showSyllabus,
       syllabus,
       scheduled_at: scheduledAt ?? "",
+      results_published: t.results_published ?? true,
+      result_declaration_note: t.result_declaration_note ?? "",
     });
     setOpen(true);
   }

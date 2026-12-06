@@ -1,6 +1,9 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { useSuspenseQuery, useQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
+import QRCode from "qrcode";
 import {
   CheckCircle2,
   Clock,
@@ -9,9 +12,26 @@ import {
   ArrowLeft,
   MessageCircle,
   Phone,
+  QrCode,
+  Copy,
+  Check,
+  ExternalLink,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyBatchEnrollmentStatus, submitUpiEnrollment } from "@/lib/upi-enrollment.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { VideoPlayer } from "@/components/video-player";
 import { SITE, whatsappHref, supportTelHref } from "@/lib/site";
 import { getStorageUrl } from "@/lib/utils";
@@ -50,7 +70,7 @@ export const Route = createFileRoute("/batches/$slug")({
     <div className="mx-auto max-w-xl px-4 py-32 text-center">
       <div className="glass-strong rounded-3xl p-10">
         <h1 className="text-xl font-semibold">Couldn't load batch</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{error instanceof Error ? error.message : "Unexpected error"}</p>
         <Button onClick={() => reset()} className="mt-6 rounded-full">Try again</Button>
       </div>
     </div>
@@ -59,7 +79,94 @@ export const Route = createFileRoute("/batches/$slug")({
 
 function BatchDetail() {
   const { slug } = Route.useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const { data: b } = useSuspenseQuery(batchQuery(slug));
+
+  const fetchEnrollmentStatus = useServerFn(getMyBatchEnrollmentStatus);
+  const submitUpi = useServerFn(submitUpiEnrollment);
+
+  const [upiModalOpen, setUpiModalOpen] = useState(false);
+  const [utrInput, setUtrInput] = useState("");
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const { data: currentUser } = useQuery({
+    queryKey: ["auth-user-lite"],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user ?? null;
+    },
+  });
+
+  const { data: myEnrollment } = useQuery({
+    queryKey: ["batch-enrollment-status", b.id, currentUser?.id],
+    enabled: !!currentUser?.id,
+    queryFn: () => fetchEnrollmentStatus({ data: { batch_id: b.id } }),
+  });
+
+  const merchantUpiId =
+    (import.meta.env.VITE_MERCHANT_UPI_ID as string | undefined)?.trim() || "sarvodaya@upi";
+  const merchantName =
+    (import.meta.env.VITE_MERCHANT_NAME as string | undefined)?.trim() || SITE.name;
+  const upiDeepLink = `upi://pay?pa=${encodeURIComponent(merchantUpiId)}&pn=${encodeURIComponent(
+    merchantName,
+  )}&am=${Number(b.fees_inr) || 0}&cu=INR&tn=${encodeURIComponent(b.title)}`;
+
+  useEffect(() => {
+    if (!upiModalOpen) return;
+    let active = true;
+    QRCode.toDataURL(upiDeepLink, { width: 240, margin: 2 })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [upiModalOpen, upiDeepLink]);
+
+  const submitUpiMutation = useMutation({
+    mutationFn: () =>
+      submitUpi({
+        data: {
+          batch_id: b.id,
+          utr_number: utrInput.trim(),
+        },
+      }),
+    onSuccess: () => {
+      toast.success("UTR submitted! Verification takes 15-30 mins.");
+      setUtrInput("");
+      qc.invalidateQueries({ queryKey: ["batch-enrollment-status", b.id] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "Failed to submit UTR");
+    },
+  });
+
+  const handleOpenUpiCheckout = () => {
+    if (!currentUser) {
+      toast.info("Please login first to enroll via UPI.");
+      navigate({ to: "/auth" });
+      return;
+    }
+    setUpiModalOpen(true);
+  };
+
+  const handleCopyUpi = async () => {
+    try {
+      await navigator.clipboard.writeText(merchantUpiId);
+      setCopiedUpi(true);
+      toast.success("UPI ID copied!");
+      setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      toast.error("Could not copy UPI ID");
+    }
+  };
+
+  const isEnrolledActive = myEnrollment?.status === "active";
+  const isEnrollmentPending = myEnrollment?.status === "pending";
+  const isEnrollmentRejected = myEnrollment?.status === "rejected";
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-8 pb-28 sm:px-6 sm:pt-12 lg:pb-14">
@@ -156,9 +263,22 @@ function BatchDetail() {
                 <div className="pb-1 text-sm text-muted-foreground line-through">₹{b.original_fees_inr.toLocaleString("en-IN")}</div>
               )}
             </div>
-            <Button asChild className="mt-4 w-full rounded-2xl bg-gradient-to-br from-primary to-primary-glow py-6 text-base font-semibold shadow-elegant">
-              <Link to="/contact">Enroll / Enquire</Link>
-            </Button>
+            {isEnrolledActive ? (
+              <Button asChild className="mt-4 w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 py-6 text-base font-semibold text-white shadow-elegant">
+                <Link to="/my-batch/$slug" params={{ slug: b.slug }}>
+                  <CheckCircle2 className="mr-2 h-5 w-5" /> Open My Batch
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleOpenUpiCheckout}
+                className="mt-4 w-full rounded-2xl bg-gradient-to-br from-primary to-primary-glow py-6 text-base font-semibold shadow-elegant"
+              >
+                <QrCode className="mr-2 h-5 w-5" />
+                {isEnrollmentPending ? "View Pending Payment Status" : "Enroll via UPI"}
+              </Button>
+            )}
             <Button asChild variant="ghost" className="mt-2 w-full rounded-2xl glass py-6">
               <a href={whatsappHref()} target="_blank" rel="noreferrer">
                 <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
@@ -203,10 +323,150 @@ function BatchDetail() {
           </div>
           <div className="text-[10px] font-semibold text-slate-500">Full Batch Access</div>
         </div>
-        <Button asChild className="rounded-xl bg-[#5A4BDA] hover:bg-[#493BC4] text-white font-bold px-6 h-11 text-sm shadow-sm shrink-0">
-          <Link to="/contact">Enroll Now →</Link>
-        </Button>
+        {isEnrolledActive ? (
+          <Button asChild className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 h-11 text-sm shadow-sm shrink-0">
+            <Link to="/my-batch/$slug" params={{ slug: b.slug }}>Open Batch →</Link>
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            onClick={handleOpenUpiCheckout}
+            className="rounded-xl bg-[#5A4BDA] hover:bg-[#493BC4] text-white font-bold px-5 h-11 text-sm shadow-sm shrink-0"
+          >
+            {isEnrollmentPending ? "Pending Verification" : "Enroll via UPI →"}
+          </Button>
+        )}
       </div>
+
+      {/* Direct UPI QR + UTR Verification Modal */}
+      <Dialog open={upiModalOpen} onOpenChange={setUpiModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-indigo-600" />
+              Direct UPI Checkout
+            </DialogTitle>
+            <DialogDescription>
+              Pay directly via GPay, PhonePe, Paytm, or BHIM and submit your 12-digit UTR number.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-1">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div>
+                <div className="text-xs font-medium text-slate-500">Batch</div>
+                <div className="text-sm font-bold text-slate-900">{b.title}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs font-medium text-slate-500">Amount</div>
+                <div className="text-xl font-extrabold text-indigo-700">
+                  ₹{b.fees_inr.toLocaleString("en-IN")}
+                </div>
+              </div>
+            </div>
+
+            {isEnrollmentPending ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center space-y-2">
+                <Clock className="mx-auto h-9 w-9 text-amber-600" />
+                <div className="text-base font-bold text-amber-900">
+                  Payment submitted — unlocks within 15-30 mins after verification
+                </div>
+                <p className="text-xs text-amber-800">
+                  Submitted UTR:{" "}
+                  <span className="font-mono font-bold">{myEnrollment?.utr_number}</span>
+                </p>
+                <p className="text-[11px] text-amber-700">
+                  Need urgent help? Call {SITE.supportPhone}
+                </p>
+              </div>
+            ) : (
+              <>
+                {isEnrollmentRejected && (
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                    <span>
+                      Your previous UTR submission was rejected. Please verify your payment and submit a valid 12-digit UTR.
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-4">
+                  {qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt="UPI Payment QR Code"
+                      className="h-48 w-48 rounded-lg border border-slate-100"
+                    />
+                  ) : (
+                    <div className="flex h-48 w-48 items-center justify-center rounded-lg bg-slate-50 text-xs text-slate-400">
+                      Generating QR...
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyUpi}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      {copiedUpi ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      {merchantUpiId}
+                    </button>
+
+                    <a
+                      href={upiDeepLink}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" /> Open UPI App
+                    </a>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitUpiMutation.mutate();
+                  }}
+                  className="space-y-3"
+                >
+                  <div>
+                    <Label htmlFor="utr-input" className="text-xs font-bold uppercase text-slate-600">
+                      12-Digit UPI UTR / Reference Number *
+                    </Label>
+                    <Input
+                      id="utr-input"
+                      value={utrInput}
+                      onChange={(e) => setUtrInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
+                      placeholder="e.g. 429108472910"
+                      maxLength={12}
+                      inputMode="numeric"
+                      className="mt-1 font-mono tracking-wider"
+                      required
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={utrInput.trim().length !== 12 || submitUpiMutation.isPending}
+                    className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+                  >
+                    {submitUpiMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting...
+                      </>
+                    ) : (
+                      "Submit UTR for Verification"
+                    )}
+                  </Button>
+                </form>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

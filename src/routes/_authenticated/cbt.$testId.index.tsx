@@ -756,7 +756,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   const handleAnswerSelect = (option: "a" | "b" | "c" | "d") => {
     if (isPracticeSet && answers[currentQ.id]) return; // Lock attempt once evaluated in Practice Mode
     setAnswers((prev) => {
-      const next = { ...prev, [currentQ.id]: option };
+      const next: Record<string, "a" | "b" | "c" | "d"> = { ...prev, [currentQ.id]: option };
       if (isPracticeSet && typeof window !== "undefined") {
         try {
           const solved = Object.keys(next).length;

@@ -37,10 +37,20 @@ export async function recordEnrollmentTeacherSplitsHelper(
     }
 
     const batchTitle = batch?.title ?? "Batch";
+    let existingTeacherIds = new Set<string>();
+    if (params.enrollmentId) {
+      const { data: existingRows } = await (supabaseAdmin.from("teacher_earnings") as any)
+        .select("teacher_user_id")
+        .eq("enrollment_id", params.enrollmentId);
+      existingTeacherIds = new Set(
+        (existingRows ?? []).map((r: any) => String(r.teacher_user_id)),
+      );
+    }
+
     const rows = splits
-      .filter((s: any) => Number(s.share_percent) > 0)
+      .filter((s: any) => Number(s.share_percent) > 0 && !existingTeacherIds.has(String(s.teacher_user_id)))
       .map((s: any) => {
-        const pct = Number(s.share_percent);
+        const pct = Math.round(Number(s.share_percent) * 100) / 100;
         const earned = Math.round(((gross * pct) / 100) * 100) / 100;
         return {
           teacher_user_id: s.teacher_user_id,
@@ -48,7 +58,7 @@ export async function recordEnrollmentTeacherSplitsHelper(
           batch_id: params.batchId,
           batch_title: batchTitle,
           enrollment_id: params.enrollmentId ?? null,
-          gross_amount_inr: gross,
+          gross_amount_inr: Math.round(gross * 100) / 100,
           share_percent: pct,
           earned_amount_inr: earned,
           payout_status: "pending",
@@ -56,7 +66,7 @@ export async function recordEnrollmentTeacherSplitsHelper(
       });
 
     if (rows.length === 0) return { recorded: 0 };
-    const { error: insErr } = await supabaseAdmin.from("teacher_earnings").insert(rows);
+    const { error: insErr } = await (supabaseAdmin.from("teacher_earnings") as any).insert(rows);
     if (insErr) return { recorded: 0 };
     return { recorded: rows.length };
   } catch {

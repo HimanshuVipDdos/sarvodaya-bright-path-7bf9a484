@@ -347,7 +347,7 @@ export function AiQuestionParser({
 
     try {
       let questions: ParsedQuestion[] = [];
-      const opts = { defaultTopic: defaultTopic || null, defaultMarks };
+      const opts = { defaultTopic: defaultTopic || undefined, defaultMarks };
 
       if (parserMode === "delimited") {
         questions = parseFromDelimited(bulkText, "|", opts);

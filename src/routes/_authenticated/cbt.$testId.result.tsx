@@ -121,11 +121,15 @@ function ResultPage() {
 
   const effectiveAttemptId = search?.attempt || latestAttemptId;
 
-  const { data, isLoading, error } = useQuery({
+  const { data: rawData, isLoading, error } = useQuery({
     queryKey: ["cbt-result", effectiveAttemptId],
     enabled: !!effectiveAttemptId,
     queryFn: () => fetchResult({ data: { attempt_id: effectiveAttemptId! } }),
   });
+
+  const data = rawData && !("results_pending" in rawData && rawData.results_pending)
+    ? (rawData as Exclude<NonNullable<typeof rawData>, { results_pending: true }>)
+    : null;
 
   const splitSubjectTopic = (rawTopic?: string | null) => {
     const t = (rawTopic || "General").trim();
@@ -246,7 +250,7 @@ function ResultPage() {
     );
   }
 
-  if (error || !data) {
+  if (error || !rawData) {
     return (
       <Section>
         <div className="mx-auto max-w-md glass-strong rounded-3xl p-10 text-center">
@@ -258,8 +262,8 @@ function ResultPage() {
     );
   }
 
-  if ((data as any).results_pending) {
-    const pending = data as any;
+  if ("results_pending" in rawData && rawData.results_pending) {
+    const pending = rawData as any;
     const submittedDate = pending.attempt?.submitted_at
       ? new Date(pending.attempt.submitted_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
       : null;
@@ -320,6 +324,8 @@ function ResultPage() {
       </Section>
     );
   }
+
+  if (!data) return null;
 
   const a = data.attempt;
   const analytics = data.analytics;
