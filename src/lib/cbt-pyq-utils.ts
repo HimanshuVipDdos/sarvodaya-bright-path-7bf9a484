@@ -456,7 +456,12 @@ export function robustExtractJsonItems(rawInput: string): {
         const block = sanitized.slice(startIdx, i + 1);
         leftoverStart = -1;
         try {
-          const obj = JSON.parse(block);
+          let obj: any;
+          try {
+            obj = JSON.parse(block);
+          } catch {
+            obj = JSON.parse(block.replace(/\r?\n/g, "\\n"));
+          }
           if (obj && typeof obj === "object") {
             if (Array.isArray(obj.questions)) items.push(...obj.questions);
             else if (Array.isArray(obj.data)) items.push(...obj.data);
