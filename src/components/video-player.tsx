@@ -2858,18 +2858,34 @@ function PlyrYouTubePlayer({
     if (!isLive || !scheduledAt) return;
     const startMs = Date.parse(scheduledAt);
     if (Number.isNaN(startMs)) return;
-    const iv = window.setInterval(() => {
+
+    const enforceLiveEdge = () => {
       const inst = plyrRef.current?.plyr;
       if (!inst || typeof inst.currentTime !== "number") return;
       const liveEdge = Math.max(0, (Date.now() - startMs) / 1000);
       if (!initialSyncedRef.current && inst.duration > 0) {
         initialSyncedRef.current = true;
         inst.currentTime = Math.min(inst.duration, liveEdge);
-      } else if (inst.currentTime > liveEdge + 2) {
+      } else if (inst.currentTime > liveEdge + 1.5) {
         inst.currentTime = liveEdge;
       }
-    }, 1000);
-    return () => window.clearInterval(iv);
+    };
+
+    const iv = window.setInterval(enforceLiveEdge, 400);
+    const attachIv = window.setInterval(() => {
+      const inst = plyrRef.current?.plyr;
+      if (!inst || (inst as any).__simuliveBound) return;
+      (inst as any).__simuliveBound = true;
+      inst.on?.("ready", enforceLiveEdge);
+      inst.on?.("seeking", enforceLiveEdge);
+      inst.on?.("timeupdate", enforceLiveEdge);
+      window.clearInterval(attachIv);
+    }, 300);
+
+    return () => {
+      window.clearInterval(iv);
+      window.clearInterval(attachIv);
+    };
   }, [isLive, scheduledAt]);
 
   useEffect(() => {
@@ -2903,21 +2919,35 @@ function PlyrYouTubePlayer({
     [videoId]
   );
 
+  const isSimulive = Boolean(isLive && scheduledAt);
   const plyrOptions = useMemo(
     () => ({
-      controls: [
-        "play-large",
-        "play",
-        "rewind",
-        "fast-forward",
-        "progress",
-        "current-time",
-        "duration",
-        "mute",
-        "volume",
-        "settings",
-        "fullscreen",
-      ],
+      controls: isSimulive
+        ? [
+            "play-large",
+            "play",
+            "rewind",
+            "progress",
+            "current-time",
+            "duration",
+            "mute",
+            "volume",
+            "settings",
+            "fullscreen",
+          ]
+        : [
+            "play-large",
+            "play",
+            "rewind",
+            "fast-forward",
+            "progress",
+            "current-time",
+            "duration",
+            "mute",
+            "volume",
+            "settings",
+            "fullscreen",
+          ],
       seekTime: 10,
       speed: { selected: 1, options: [0.75, 1, 1.25, 1.5, 1.75, 2] },
       youtube: {
@@ -2928,7 +2958,7 @@ function PlyrYouTubePlayer({
         modestbranding: 1,
       },
     }),
-    []
+    [isSimulive]
   );
 
   return (

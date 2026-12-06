@@ -155,15 +155,27 @@ function LiveClassesAdmin() {
       if (!form.batch_id) throw new Error("Please select a Batch first before scheduling!");
       if (!form.title.trim()) throw new Error("Class title is required.");
       const scheduledAt = makeIndiaIso(form.date, form.startTime);
-      const endAt = makeIndiaIso(form.date, form.endTime);
-      const duration = Math.round((new Date(endAt).getTime() - new Date(scheduledAt).getTime()) / 60000);
+      let endAt = makeIndiaIso(form.date, form.endTime);
+      let duration = Math.round((new Date(endAt).getTime() - new Date(scheduledAt).getTime()) / 60000);
+      const customHms = String((form as any).customLengthHms || "").trim();
+      if (customHms) {
+        const parts = customHms.split(":").map((n) => parseInt(n, 10));
+        if (parts.some((n) => Number.isNaN(n) || n < 0) || parts.length < 2 || parts.length > 3) {
+          throw new Error("Custom Lecture Length must be HH:MM:SS (e.g. 1:08:09) or MM:SS.");
+        }
+        const totalSec =
+          parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
+        if (totalSec <= 0) throw new Error("Custom Lecture Length must be greater than 0.");
+        endAt = new Date(new Date(scheduledAt).getTime() + totalSec * 1000).toISOString();
+        duration = Math.max(1, Math.ceil(totalSec / 60));
+      }
       if (duration <= 0) throw new Error("End time must be after start time.");
       const lecNum = form.lecture_number.trim() ? parseInt(form.lecture_number, 10) : null;
       const cleanVideoUrl = form.youtube_url?.trim() ? normalizeVideoUrl(form.youtube_url.trim()) : null;
 
       const payload = {
         title: form.title.trim(), batch_id: form.batch_id, description: form.description || null,
-        scheduled_at: scheduledAt, duration_minutes: duration, is_live: form.is_live,
+        scheduled_at: scheduledAt, end_at: endAt, duration_minutes: duration, is_live: form.is_live,
         auto_start: form.auto_start, auto_end: form.auto_end,
         thumbnail_url: form.thumbnail_url || null, youtube_url: cleanVideoUrl,
         zoom_url: form.zoom_url || null, meet_url: form.meet_url || null,
@@ -898,6 +910,28 @@ function ClassForm({
               {d.label}
             </button>
           ))}
+          <div className="flex items-center gap-1.5 ml-auto">
+            <Label className="text-[11px] font-semibold text-muted-foreground whitespace-nowrap">
+              Custom Length (HH:MM:SS):
+            </Label>
+            <Input
+              placeholder="1:08:09"
+              value={(form as any).customLengthHms || ""}
+              onChange={(e) => {
+                const val = e.target.value;
+                set("customLengthHms" as any, val);
+                const parts = val.trim().split(":").map((n) => parseInt(n, 10));
+                if ((parts.length === 2 || parts.length === 3) && parts.every((n) => !Number.isNaN(n) && n >= 0)) {
+                  const totalSec =
+                    parts.length === 3 ? parts[0] * 3600 + parts[1] * 60 + parts[2] : parts[0] * 60 + parts[1];
+                  if (totalSec > 0 && form.startTime) {
+                    set("endTime", addMinutesToTime(form.startTime, Math.ceil(totalSec / 60)));
+                  }
+                }
+              }}
+              className="h-7 w-24 text-xs font-mono"
+            />
+          </div>
           <span className="ml-auto text-xs font-bold text-foreground bg-muted/60 px-2 py-0.5 rounded">
             Duration: {duration}
           </span>

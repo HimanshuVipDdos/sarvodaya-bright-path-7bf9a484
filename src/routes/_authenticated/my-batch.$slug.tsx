@@ -614,6 +614,8 @@ function BatchPortal() {
       chapter: item.chapter,
       lecture_number: item.lecture_number,
       description: item.description,
+      scheduled_at: item.scheduled_at ?? null,
+      end_at: item.end_at ?? null,
       isLive,
     });
     setTheaterOpen(true);
