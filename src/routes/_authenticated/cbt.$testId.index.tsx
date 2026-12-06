@@ -1289,8 +1289,48 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
           </div>
         </main>
 
-        {/* Sticky Bottom Bar with Declaration Checkbox & Always-Visible Start Button */}
+        {/* Sticky Bottom Bar with Language Selector, Declaration Checkbox & Start Button */}
         <footer className="sticky bottom-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100">
+            <span className="text-xs font-bold text-slate-700">
+              Choose Test Language / परीक्षा की भाषा चुनें:
+            </span>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+              <button
+                type="button"
+                onClick={() => setLangMode("en")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  langMode === "en"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => setLangMode("hi")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  langMode === "hi"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                हिंदी (Hindi)
+              </button>
+              <button
+                type="button"
+                onClick={() => setLangMode("both")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  langMode === "both"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Both (EN + हिं)
+              </button>
+            </div>
+          </div>
           <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <label className="flex items-start gap-2.5 cursor-pointer select-none text-xs sm:text-sm text-slate-700">
               <input
