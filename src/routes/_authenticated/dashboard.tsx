@@ -352,7 +352,7 @@ function Dashboard() {
 
         return (
           <div className="mb-8 space-y-5">
-            {((enrolledBatches ?? []) as any[])
+            {((data?.enrollments ?? []) as any[])
               .filter((e) => e.status === "pending")
               .map((e) => (
                 <div
