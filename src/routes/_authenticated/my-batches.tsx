@@ -181,8 +181,8 @@ function MyBatches() {
                 className={cn(
                   "group flex flex-col overflow-hidden rounded-2xl bg-white transition-all duration-300 relative",
                   isLive
-                    ? "border-2 border-red-500 shadow-[0_0_24px_rgba(239,68,68,0.22)] ring-2 ring-red-500/30 hover:shadow-[0_0_32px_rgba(239,68,68,0.38)] -translate-y-0.5"
-                    : "border border-slate-200/90 shadow-sm hover:shadow-lg hover:-translate-y-0.5"
+                    ? "border-2 border-red-500 shadow-[0_0_24px_rgba(239,68,68,0.22)] ring-2 ring-red-500/30 hover:shadow-[0_0_32px_rgba(239,68,68,0.38)] -translate-y-0.5 dark:bg-slate-900"
+                    : "border border-slate-200/90 dark:border-slate-800 dark:bg-slate-900 shadow-sm hover:shadow-lg hover:-translate-y-0.5"
                 )}
               >
                 {/* Top ambient glowing red line when Live */}
@@ -201,8 +201,18 @@ function MyBatches() {
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
-                    <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-indigo-50 to-slate-100 border-b border-slate-100">
-                      <BookOpen className="h-10 w-10 text-indigo-300" />
+                    <div className="relative h-full w-full flex flex-col justify-between p-4 bg-gradient-to-br from-[#4F46E5] via-[#6366F1] to-[#7C3AED] text-white overflow-hidden">
+                      <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/10" />
+                      <div className="absolute -left-4 -bottom-8 h-24 w-24 rounded-full bg-white/10" />
+                      <span className="relative z-10 self-start rounded-full bg-white/20 backdrop-blur-xs px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+                        {b.exam_category || "Batch"}
+                      </span>
+                      <div className="relative z-10 flex items-end justify-between gap-2">
+                        <span className="text-sm font-extrabold leading-snug line-clamp-2 drop-shadow-xs">
+                          {b.title}
+                        </span>
+                        <BookOpen className="h-5 w-5 text-white/80 shrink-0" />
+                      </div>
                     </div>
                   )}
 

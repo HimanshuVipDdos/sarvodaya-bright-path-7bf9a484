@@ -62,7 +62,7 @@ function BatchDetail() {
   const { data: b } = useSuspenseQuery(batchQuery(slug));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-16">
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-28 sm:px-6 sm:pt-12 lg:pb-14">
       <Link to="/batches" className="inline-flex items-center text-sm text-muted-foreground hover:text-primary">
         <ArrowLeft className="mr-1 h-4 w-4" /> All batches
       </Link>
@@ -102,7 +102,9 @@ function BatchDetail() {
             <div className="glass-strong rounded-2xl p-4">
               <Users className="h-5 w-5 text-primary" />
               <div className="mt-2 text-xs text-muted-foreground">Faculty</div>
-              <div className="font-semibold">{b.faculty?.length ?? 1}+</div>
+              <div className="font-semibold">
+                {b.faculty && b.faculty.length > 0 ? `${b.faculty.length}+` : "Expert Team"}
+              </div>
             </div>
           </div>
 
@@ -182,7 +184,7 @@ function BatchDetail() {
       </div>
 
       {/* PW-Style Sticky Bottom Checkout Bar on Mobile */}
-      <div className="lg:hidden fixed bottom-16 inset-x-0 z-[85] bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] flex items-center justify-between gap-3">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-[95] bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xl font-black text-slate-900">

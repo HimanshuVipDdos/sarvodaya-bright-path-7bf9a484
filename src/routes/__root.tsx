@@ -336,7 +336,7 @@ function RootComponent() {
         ) : (
           <AppLayout>
             <Outlet />
-            <MobileBottomNav />
+            {!/^\/batches\/[^/]+/.test(pathname) && <MobileBottomNav />}
           </AppLayout>
         )}
         <GuestTestSync />

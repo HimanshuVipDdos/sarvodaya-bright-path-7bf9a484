@@ -125,7 +125,7 @@ function BatchesPage() {
       </div>
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Popular Courses</h2>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Popular Courses</h2>
         
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
           <div className="relative w-full sm:w-64">
@@ -134,7 +134,7 @@ function BatchesPage() {
               placeholder="Search batches..." 
               value={q} 
               onChange={(e) => setQ(e.target.value)} 
-              className="pl-9 h-10 w-full rounded-full border-slate-200 bg-white shadow-sm"
+              className="pl-9 h-10 w-full rounded-full border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100 shadow-sm"
             />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -145,8 +145,8 @@ function BatchesPage() {
                 className={cn(
                   "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors border flex items-center gap-2 shadow-sm",
                   cat === c 
-                    ? "bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE]" 
-                    : "bg-[#F8FAFC] text-slate-700 border-slate-200 hover:bg-slate-50"
+                    ? "bg-[#EEF2FF] text-[#4F46E5] border-[#C7D2FE] dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-700"
+                    : "bg-[#F8FAFC] text-slate-700 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800"
                 )}
               >
                 {cat === c && <div className="w-1.5 h-1.5 rounded-full bg-[#4F46E5]" />}
