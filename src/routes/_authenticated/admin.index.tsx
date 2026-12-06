@@ -21,8 +21,7 @@ const adminQuery = queryOptions({
       ? await supabase.from("user_roles").select("role, created_at").eq("user_id", userId)
       : { data: [] };
     const roles = rolesRes.data ?? [];
-    // Temporarily opened for unauthenticated full-site testing when !userId
-    const isAdmin = !userId ? true : roles.some((r) => r.role === "admin");
+    const isAdmin = roles.some((r) => r.role === "admin");
     const isTeacher = roles.some((r) => r.role === "teacher");
     if (!isAdmin && !isTeacher) return { isAdmin: false, isTeacher: false, isOwner: false, counts: null, revenueStats: null, currentUserId: undefined };
     if (!isAdmin && isTeacher) {

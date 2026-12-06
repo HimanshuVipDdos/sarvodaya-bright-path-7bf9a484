@@ -79,26 +79,7 @@ const dashboardQuery = queryOptions({
     try {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData.user?.id;
-      if (!userId) {
-        const [allBatchesRes, liveClassesRes, configRow] = await Promise.all([
-          supabase.from("batches").select("*").order("created_at", { ascending: false }).then(res => res, () => ({ data: [], error: null })),
-          supabase.from("live_classes").select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
-          supabase.from("notifications").select("body").eq("category", "dashboard_config").eq("title", "dashboard_settings").maybeSingle().then(res => res, () => ({ data: null, error: null })),
-        ]);
-        let guestConfig = defaultDashboardConfig;
-        if (configRow?.data?.body) {
-          try { guestConfig = { ...defaultDashboardConfig, ...JSON.parse(configRow.data.body) }; } catch {}
-        }
-        return {
-          profile: { full_name: "Guest Preview" },
-          enrollments: (allBatchesRes?.data ?? []).map((b: any) => ({ id: b.id, batch_id: b.id, status: "active", batch: b })),
-          roles: ["admin"],
-          config: guestConfig,
-          streak: { current_streak: 1, longest_streak: 1 },
-          liveClasses: liveClassesRes?.data ?? [],
-          attempts: [],
-        };
-      }
+      if (!userId) return { profile: null, enrollments: [], roles: [], config: defaultDashboardConfig, streak: { current_streak: 0, longest_streak: 0 }, liveClasses: [], attempts: [] };
 
       const [profile, enrollments, roles, configRow, streakResult, liveClassesRes, attemptsRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", userId).maybeSingle().then(res => res, () => ({ data: null, error: null })),

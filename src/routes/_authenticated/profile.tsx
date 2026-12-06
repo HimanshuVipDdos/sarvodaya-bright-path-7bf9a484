@@ -14,13 +14,7 @@ const profileQuery = queryOptions({
   queryKey: ["my-profile"],
   queryFn: async () => {
     const { data: userData, error: userErr } = await supabase.auth.getUser();
-    if (userErr || !userData.user) {
-      return {
-        userId: null as string | null,
-        email: "guest@sarvodayadhyeta.online",
-        profile: { id: "guest", full_name: "Guest Student", phone: "" },
-      };
-    }
+    if (userErr || !userData.user) throw new Error("Not signed in.");
     const { data: profile, error } = await supabase
       .from("profiles")
       .select("id,full_name,phone")

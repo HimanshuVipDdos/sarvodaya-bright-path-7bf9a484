@@ -11,20 +11,7 @@ const myBatchesQuery = queryOptions({
     try {
       const { data: userData } = await supabase.auth.getUser();
       const userId = userData.user?.id;
-      if (!userId) {
-        // Temporary testing mode: show all published batches without login
-        const [{ data: allBatches }, { data: liveClasses }] = await Promise.all([
-          supabase.from("batches").select("*").order("created_at", { ascending: false }),
-          supabase
-            .from("live_classes")
-            .select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id")
-            .order("scheduled_at", { ascending: false }),
-        ]);
-        return {
-          enrollments: (allBatches ?? []).map((b: any) => ({ id: b.id, batch_id: b.id, status: "active", batch: b })),
-          liveClasses: liveClasses ?? [],
-        };
-      }
+      if (!userId) return { enrollments: [], liveClasses: [] };
 
       // Run tick_live_classes in background so My Batches opens immediately
       void Promise.resolve(supabase.rpc("tick_live_classes" as never)).catch(() => {});
