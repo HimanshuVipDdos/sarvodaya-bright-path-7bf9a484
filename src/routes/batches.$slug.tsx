@@ -8,6 +8,7 @@ import {
   Users,
   ArrowLeft,
   MessageCircle,
+  Phone,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";

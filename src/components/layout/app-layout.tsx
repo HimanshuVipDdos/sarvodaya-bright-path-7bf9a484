@@ -234,7 +234,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 shadow-md shadow-slate-900/20">
               <GraduationCap className="h-5 w-5 text-white" />
             </div>
-            <div className="text-[17px] font-black tracking-tight text-slate-900 leading-none">
+            <div className="text-[17px] font-black tracking-tight text-slate-900 dark:text-white leading-none">
               {SITE.name}
             </div>
           </Link>
@@ -302,7 +302,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               Study Packs
             </div>
             <nav className="space-y-0.5">
-              <NavItem to="/batches" icon={Layers} label="Batches" active={pathname.startsWith("/batches") || pathname.startsWith("/my-batch")} onClick={() => setSidebarOpen(false)} />
+              <NavItem to="/batches" icon={Layers} label="Batches" active={pathname.startsWith("/batches")} onClick={() => setSidebarOpen(false)} />
               <NavItem to="/mock-tests" icon={FileText} label="Test Series" active={pathname.startsWith("/mock-tests") && !(typeof window !== "undefined" && window.location.search.includes("mode=practice"))} onClick={() => setSidebarOpen(false)} />
               <NavItem to="/mock-tests?mode=practice" icon={FileText} label="Practice" active={pathname.startsWith("/mock-tests") && typeof window !== "undefined" && window.location.search.includes("mode=practice")} onClick={() => setSidebarOpen(false)} />
             </nav>
@@ -493,7 +493,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </header>
 
         {/* PAGE CONTENT */}
-        <main className="flex-1 pb-20 md:pb-0">
+        <main className="flex-1 pb-20 md:pb-0 dark:bg-slate-950 dark:text-slate-100">
           {children}
         </main>
 

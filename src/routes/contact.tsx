@@ -35,10 +35,10 @@ function Page() {
           <a href={whatsappHref()} target="_blank" rel="noreferrer" className="flex items-center gap-3 text-sm hover:text-primary">
             <MessageCircle className="h-5 w-5 text-primary" /> WhatsApp Chat
           </a>
-          <div className="overflow-hidden rounded-2xl border border-border/60">
+          <div className="relative h-64 w-full overflow-hidden rounded-2xl border border-border/60">
             <iframe
               title="Sarvodaya Adhyeta location"
-              className="h-64 w-full"
+              className="block h-full w-full border-0"
               loading="lazy"
               src={`https://www.google.com/maps?q=${encodeURIComponent(SITE.mapsQuery)}&output=embed`}
             />
