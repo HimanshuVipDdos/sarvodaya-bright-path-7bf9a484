@@ -35,6 +35,44 @@ import {
 
 import { defaultDashboardConfig, type DashboardConfig } from "./admin.dashboard-settings";
 
+function getAutoClassThumbnail(lc: any): string | null {
+  if (lc?.thumbnail_url) return lc.thumbnail_url;
+  const raw = String(lc?.youtube_url || lc?.video_url || "").trim();
+  if (raw) {
+    const ytMatch = raw.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|live\/))([a-zA-Z0-9_-]{11})/i);
+    if (ytMatch?.[1]) return `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+    const bCdnMatch = raw.match(/^(https:\/\/[^/]+\.b-cdn\.net\/[^/]+)/i);
+    if (bCdnMatch?.[1]) return `${bCdnMatch[1]}/thumbnail.jpg`;
+  }
+  return lc?.batchThumbnail || null;
+}
+
+function ClassAutoThumb({ item }: { item: any }) {
+  const initial = getAutoClassThumbnail(item);
+  const [src, setSrc] = useState<string | null>(initial);
+
+  useEffect(() => {
+    const raw = String(item?.youtube_url || item?.video_url || "").trim();
+    if (!item?.thumbnail_url && raw.includes("mediadelivery.net/")) {
+      fetch(`https://video.bunnycdn.com/OEmbed?url=${encodeURIComponent(raw)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.thumbnail_url) setSrc(d.thumbnail_url);
+        })
+        .catch(() => {});
+    }
+  }, [item?.thumbnail_url, item?.youtube_url, item?.video_url]);
+
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt={item.title}
+      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+    />
+  );
+}
+
 const dashboardQuery = queryOptions({
   queryKey: ["dashboard"],
   queryFn: async () => {
@@ -49,7 +87,7 @@ const dashboardQuery = queryOptions({
         supabase.from("user_roles").select("role").eq("user_id", userId).then(res => res, () => ({ data: [], error: null })),
         supabase.from("notifications").select("body").eq("category", "dashboard_config").eq("title", "dashboard_settings").maybeSingle().then(res => res, () => ({ data: null, error: null })),
         supabase.rpc("record_daily_activity" as never).then(res => res.data ?? { current_streak: 0, longest_streak: 0 }, () => ({ current_streak: 0, longest_streak: 0 })),
-        supabase.from("live_classes").select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url").then(res => res, () => ({ data: [], error: null })),
+        supabase.from("live_classes").select("id, batch_id, title, is_live, status, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
         supabase.from("cbt_attempts").select("id, test_id, status, score, max_score, correct_count, wrong_count, submitted_at, started_at, test:cbt_tests(title)").eq("user_id", userId).order("started_at", { ascending: false }).limit(25).then(res => res, () => ({ data: [], error: null })),
       ]);
 
@@ -363,25 +401,24 @@ function Dashboard() {
                       key={item.id}
                       to="/my-batch/$slug"
                       params={{ slug: item.batchSlug }}
-                      className="group rounded-2xl border border-red-200 bg-gradient-to-br from-red-50 via-white to-rose-50/60 p-4 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-3"
+                      className="group rounded-2xl border border-red-200 bg-white overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white">
-                            <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-                            LIVE NOW
-                          </span>
-                          <span className="text-[11px] font-semibold text-slate-500 truncate">{item.batchTitle}</span>
-                        </div>
+                      <div className="relative aspect-video w-full bg-gradient-to-br from-slate-900 via-red-950 to-slate-900 overflow-hidden">
+                        <ClassAutoThumb item={item} />
+                        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase text-white shadow">
+                          <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                          LIVE NOW
+                        </span>
+                      </div>
+                      <div className="p-3.5 space-y-1.5">
+                        <div className="text-[11px] font-semibold text-slate-500 truncate">{item.batchTitle}</div>
                         <div className="text-sm font-extrabold text-slate-900 line-clamp-1 group-hover:text-red-700">
                           {item.title}
                         </div>
-                        <div className="text-[11px] text-slate-600">
-                          {[item.subject, item.faculty].filter(Boolean).join(" • ") || "Live Classroom Session"}
+                        <div className="text-[11px] text-slate-600 flex items-center justify-between">
+                          <span className="truncate">{[item.subject, item.faculty].filter(Boolean).join(" • ") || "Live Session"}</span>
+                          <span className="font-bold text-red-600 shrink-0 ml-2">Join →</span>
                         </div>
-                      </div>
-                      <div className="text-xs font-bold text-red-600 flex items-center gap-1">
-                        <Play className="h-3.5 w-3.5 fill-current" /> Join Live Class →
                       </div>
                     </Link>
                   ))}
@@ -390,15 +427,16 @@ function Dashboard() {
                       key={item.id}
                       to="/my-batch/$slug"
                       params={{ slug: item.batchSlug }}
-                      className="group rounded-2xl border border-indigo-200/80 bg-white p-4 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-3"
+                      className="group rounded-2xl border border-indigo-200/80 bg-white overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 text-[10px] font-bold uppercase text-indigo-700">
-                            <Clock className="h-3 w-3" /> Scheduled
-                          </span>
-                          <span className="text-[11px] font-semibold text-slate-500 truncate">{item.batchTitle}</span>
-                        </div>
+                      <div className="relative aspect-video w-full bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 overflow-hidden">
+                        <ClassAutoThumb item={item} />
+                        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-indigo-600/95 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white shadow">
+                          <Clock className="h-3 w-3" /> Scheduled
+                        </span>
+                      </div>
+                      <div className="p-3.5 space-y-1.5">
+                        <div className="text-[11px] font-semibold text-slate-500 truncate">{item.batchTitle}</div>
                         <div className="text-sm font-extrabold text-slate-900 line-clamp-1 group-hover:text-indigo-700">
                           {item.title}
                         </div>
@@ -408,7 +446,6 @@ function Dashboard() {
                             : "Upcoming"}
                         </div>
                       </div>
-                      <div className="text-xs font-bold text-indigo-600">View in Classroom →</div>
                     </Link>
                   ))}
                 </div>

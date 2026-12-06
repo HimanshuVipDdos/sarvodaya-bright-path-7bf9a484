@@ -2994,6 +2994,111 @@ function PlyrYouTubePlayer({
   );
 }
 
+function BunnyEmbedPlayer({
+  embedUrl,
+  title,
+  isLive = false,
+  scheduledAt = null,
+}: {
+  embedUrl: string;
+  title?: string;
+  isLive?: boolean;
+  scheduledAt?: string | null;
+}) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const isSimulive = Boolean(isLive && scheduledAt);
+  const srcWithParams = useMemo(() => {
+    if (!isSimulive) return embedUrl;
+    const sep = embedUrl.includes("?") ? "&" : "?";
+    return `${embedUrl}${sep}rememberPosition=false&autoplay=true`;
+  }, [embedUrl, isSimulive]);
+
+  useEffect(() => {
+    if (!isSimulive || !scheduledAt) return;
+    const startMs = Date.parse(scheduledAt);
+    if (Number.isNaN(startMs)) return;
+
+    let cancelled = false;
+    let player: any = null;
+    let guardTimer: number | null = null;
+
+    const getLiveEdge = () => Math.max(0, (Date.now() - startMs) / 1000);
+
+    const initPlayerJs = () => {
+      if (cancelled || !iframeRef.current || !(window as any).playerjs?.Player) return;
+      player = new (window as any).playerjs.Player(iframeRef.current);
+      player.on("ready", () => {
+        if (cancelled) return;
+        const edge = getLiveEdge();
+        if (edge > 1) player.setCurrentTime(edge);
+        player.setPlaybackRate?.(1);
+
+        player.on("timeupdate", (data: { seconds?: number }) => {
+          const edgeNow = getLiveEdge();
+          if (typeof data?.seconds === "number" && data.seconds > edgeNow + 2) {
+            player.setCurrentTime(edgeNow);
+          }
+        });
+
+        player.on("seeked", () => {
+          player.getCurrentTime?.((sec: number) => {
+            const edgeNow = getLiveEdge();
+            if (typeof sec === "number" && sec > edgeNow + 2) {
+              player.setCurrentTime(edgeNow);
+            }
+          });
+        });
+
+        player.on("playbackratechange", () => {
+          player.setPlaybackRate?.(1);
+        });
+
+        guardTimer = window.setInterval(() => {
+          player?.getCurrentTime?.((sec: number) => {
+            const edgeNow = getLiveEdge();
+            if (typeof sec === "number" && sec > edgeNow + 2) {
+              player.setCurrentTime(edgeNow);
+            }
+          });
+        }, 1000);
+      });
+    };
+
+    if ((window as any).playerjs?.Player) {
+      initPlayerJs();
+    } else {
+      const existing = document.querySelector('script[data-bunny-playerjs="1"]') as HTMLScriptElement | null;
+      if (existing) {
+        existing.addEventListener("load", initPlayerJs, { once: true });
+      } else {
+        const s = document.createElement("script");
+        s.src = "https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js";
+        s.async = true;
+        s.dataset.bunnyPlayerjs = "1";
+        s.onload = initPlayerJs;
+        document.head.appendChild(s);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      if (guardTimer) window.clearInterval(guardTimer);
+    };
+  }, [isSimulive, scheduledAt, srcWithParams]);
+
+  return (
+    <iframe
+      ref={iframeRef}
+      src={srcWithParams}
+      title={title || "Video Lecture"}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowFullScreen
+      referrerPolicy="no-referrer"
+      className="w-full h-full border-0"
+    />
+  );
+}
+
 type Props = {
   src: string;
   poster?: string;
@@ -3088,13 +3193,20 @@ export function VideoPlayer({
       )}
     >
       <div className="flex-1 relative min-w-0 h-full w-full flex items-center justify-center bg-black overflow-hidden">
-        {embedInfo.type === "drive" || (embedInfo.type as string) === "bunny" ? (
+        {(embedInfo.type as string) === "bunny" ? (
+          <BunnyEmbedPlayer
+            embedUrl={embedInfo.embedUrl}
+            title={displayTitle}
+            isLive={isLive}
+            scheduledAt={scheduledAt}
+          />
+        ) : embedInfo.type === "drive" ? (
           <iframe
             src={embedInfo.embedUrl}
             title={displayTitle || "Video Lecture"}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
-            referrerPolicy={(embedInfo.type as string) === "bunny" ? "no-referrer" : "origin"}
+            referrerPolicy="origin"
             className="w-full h-full border-0"
           />
         ) : embedInfo.type === "youtube" && embedInfo.videoId ? (
