@@ -54,6 +54,7 @@ interface JsonQuestionImporterProps {
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
   currentQuestionCount: number;
+  positiveMarks?: number;
 }
 
 export function JsonQuestionImporter({
@@ -63,6 +64,7 @@ export function JsonQuestionImporter({
   onOpenChange,
   onSuccess,
   currentQuestionCount,
+  positiveMarks = 1,
 }: JsonQuestionImporterProps) {
   const [jsonText, setJsonText] = useState("");
   const [isImporting, setIsImporting] = useState(false);
@@ -77,55 +79,44 @@ export function JsonQuestionImporter({
     { label: string; desc: string; prompt: string }
   > = {
     paper: {
-      label: "📄 Paper / PDF -> JSON",
-      desc: "Extract all MCQs from an existing exam paper, PDF, or photo (with Hints, Solutions & optional Diagrams)",
-      prompt: `Extract ALL MCQ questions from the provided paper/text in valid JSON array format.
-IMPORTANT RULES FOR EXACT COUNT & NO CUTOFF:
-1. EXACT COUNT: Extract EVERY single question present (or the exact count requested — e.g. 100 / 150 / 200 / unlimited). Do NOT skip, merge, or summarize any question.
-2. Output 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Send Batch 2 for Q41–Q80" until ALL questions are complete.
-3. Return ONLY a raw JSON array [...] with NO extra text. Escape LaTeX backslashes as \\\\frac, \\\\sqrt, etc.
-4. Always include "hint" and "explanation" (detailed solution) for every question.
-5. Diagrams are OPTIONAL: ONLY add "image_url":"q5.png" if that question actually has a figure/diagram; omit "image_url" for text-only questions (SSC, GK, word problems).
-Schema per question:
-{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue without giving answer","explanation":"Clear step-by-step solution"}`,
+      label: "📄 Paper PDF / Photo -> JSON",
+      desc: "Extract ALL MCQs from a paper/PDF/photo (bilingual EN + Modern Hindi, Hints & Solutions, no marks field)",
+      prompt: `Extract ALL MCQ questions from the provided exam paper/PDF/photo into a strictly valid JSON array [...].
+IMPORTANT RULES:
+1. EXACT COUNT & BATCHING: Extract EVERY single question (or exact requested count). Output 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask "Continue Batch 2" until ALL questions are complete. Never skip or summarize!
+2. BILINGUAL FORMAT (Modern Exam Hindi): For Maths, Reasoning, Physics, Chemistry, Biology, GK/GS, write English and Modern Exam Hindi separated by \\n[HI]  (avoid heavy Sanskritized Hindi; keep common terms like Radius, Resistance, Profit, Ratio, Triangle, Equation, Speed, Average, Cell naturally in Hinglish/English). Keep English Language/Comprehension questions strictly in English only.
+3. SCHEMA (NO "marks" field): Output ONLY raw JSON array [...] with double-escaped LaTeX (\\\\frac, \\\\sqrt, \\\\times, \\\\theta). Always include "hint" (1-line clue) and "explanation" (step-by-step solution). Only add "image_url" if a diagram exists; omit otherwise.
+{"question_text":"English question\\n[HI] आसान आधुनिक हिंदी प्रश्न","option_a":"Eng A\\n[HI] हिंदी A","option_b":"Eng B\\n[HI] हिंदी B","option_c":"Eng C\\n[HI] हिंदी C","option_d":"Eng D\\n[HI] हिंदी D","correct_option":"a|b|c|d","topic":"Subject - Subtopic","hint":"1-line clue","explanation":"Step-by-step solution\\n[HI] आसान हिंदी हल"}`,
     },
     doc: {
       label: "📚 Notes / Document -> JSON",
-      desc: "Generate exam-level MCQs from your study notes, chapter PDF, or textbook",
-      prompt: `Read the provided notes/document and create high-quality exam MCQ questions in valid JSON array format.
-IMPORTANT RULES FOR EXACT COUNT & NO CUTOFF:
-1. EXACT COUNT: Generate the EXACT total number of questions requested (e.g. 50 / 100 / 150 / unlimited) — verify your array count matches the exact requested number.
-2. Generate 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Continue for next 40 questions" until the exact total count is reached.
-3. Return ONLY a valid JSON array [...]. Escape LaTeX backslashes as \\\\frac, \\\\sqrt.
-4. Always include "hint" and "explanation" for every question. Omit "image_url" unless a diagram is needed.
-Schema per question:
-{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Chapter","marks":1,"hint":"Short helpful clue","explanation":"Step-by-step concept explanation"}`,
+      desc: "Generate exam-level bilingual MCQs from study notes or chapters (40 per batch, Hints & Solutions)",
+      prompt: `Read the provided notes/document and create high-quality exam MCQs in a strictly valid JSON array [...].
+IMPORTANT RULES:
+1. EXACT COUNT & BATCHING: Generate the EXACT total number of questions requested (e.g. 50 / 100 / 150 / unlimited). Output 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask "Continue Batch 2" until complete.
+2. BILINGUAL FORMAT (Modern Exam Hindi): Format Maths, Reasoning, Science, GK/GS bilingually using \\n[HI]  with natural Modern Exam Hindi (keeping terms like Radius, Resistance, Profit, Ratio, Triangle, Equation, Speed, Average, Cell intact). Keep English Language/Comprehension strictly in English.
+3. SCHEMA (NO "marks" field): Return ONLY raw JSON array [...] with double-escaped LaTeX (\\\\frac, \\\\sqrt). Always include "hint" and "explanation". Omit "image_url" unless a diagram is needed.
+{"question_text":"English question\\n[HI] आसान आधुनिक हिंदी प्रश्न","option_a":"Eng A\\n[HI] हिंदी A","option_b":"Eng B\\n[HI] हिंदी B","option_c":"Eng C\\n[HI] हिंदी C","option_d":"Eng D\\n[HI] हिंदी D","correct_option":"a|b|c|d","topic":"Subject - Chapter","hint":"1-line clue","explanation":"Step-by-step solution\\n[HI] आसान हिंदी हल"}`,
     },
     fresh: {
-      label: "✨ Fresh Mock Test Paper",
-      desc: "Create a brand-new full-length test paper (e.g. SSC / Railway / UP Police / JEE) with Hints & Solutions",
-      prompt: `Create a fresh full-length competitive exam mock test (Exam: [UP Police / SSC CGL / Railway / JEE], Total Questions: [100 / 150 / 200]) divided across sections (e.g. Reasoning, General Awareness, Quantitative Aptitude, Hindi/English).
-IMPORTANT RULES FOR EXACT COUNT & NO CUTOFF:
-1. EXACT COUNT: Generate the EXACT Total Questions requested (do NOT stop early or give fewer questions; count every question so total = exact requested count).
-2. Send strictly 40 questions per message (Batch 1: Q1–Q40) in compact valid JSON array [...] format, then STOP and wait for me to say "Continue Batch 2" for Q41–Q80 until all batches finish.
-3. Never stop mid-object! Always close the array cleanly with ].
-4. Escape all LaTeX backslashes (\\\\frac, \\\\sqrt, \\\\times).
-5. Always include "hint" and "explanation". Only add "image_url" if a question specifically needs a diagram; omit it otherwise.
-Schema per question:
-{"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
+      label: "✨ Fresh Mock Test",
+      desc: "Create a brand-new full-length bilingual mock test (SSC / UP Police / Railway / JEE / NEET / Banking)",
+      prompt: `Create a fresh full-length competitive exam mock test (Exam: [SSC CGL / UP Police / Railway / JEE / NEET / Banking], Total Questions: [100 / 150 / 200]) divided across exam sections.
+IMPORTANT RULES:
+1. EXACT COUNT & BATCHING: Generate the EXACT Total Questions requested. Send strictly 40 questions per message (Batch 1: Q1–Q40) in valid JSON array [...] format, then STOP and wait for "Continue Batch 2" until all batches finish. Never stop mid-object!
+2. BILINGUAL FORMAT (Modern Exam Hindi): Keep the English Language/Comprehension section strictly in English. Format ALL other subjects (Maths, Reasoning, Physics, Chemistry, Biology, GK/GS) bilingually using \\n[HI]  with easy, natural Modern Exam Hindi (keep terms like Radius, Resistance, Profit, Ratio, Triangle, Equation, Speed, Average, Cell intact).
+3. SCHEMA (NO "marks" field): Return ONLY raw JSON array [...] with double-escaped LaTeX (\\\\frac, \\\\sqrt, \\\\times). Always include "hint" and "explanation". Omit "image_url" unless a diagram is needed.
+{"question_text":"English question\\n[HI] आसान आधुनिक हिंदी प्रश्न","option_a":"Eng A\\n[HI] हिंदी A","option_b":"Eng B\\n[HI] हिंदी B","option_c":"Eng C\\n[HI] हिंदी C","option_d":"Eng D\\n[HI] हिंदी D","correct_option":"a|b|c|d","topic":"Section - Subtopic","hint":"1-line clue","explanation":"Step-by-step shortcut\\n[HI] आसान हिंदी हल"}`,
     },
     hindi_ssc: {
-      label: "🌐 Bilingual (EN + HI) SSC / UP",
-      desc: "Bilingual test (English + Hindi in every question; ONLY English section stays English-only)",
-      prompt: `Create a full-length BILINGUAL (English + Hindi) competitive exam mock test (Exam: [SSC CGL / SSC CHSL / SSC GD / UP Police / Railway], Total Questions: [100 / 150 / 200]).
-BILINGUAL & EXACT COUNT RULES:
-1. BILINGUAL FORMAT: For Reasoning, Quantitative Aptitude (Maths), and General Awareness (GK/GS), write BOTH English and Hindi separated by \\n[HI]  inside question_text, option_a, option_b, option_c, option_d, and explanation. Example: "What is the capital of India?\\n[HI] भारत की राजधानी क्या है?"
-2. ENGLISH SECTION: For the English Comprehension / English Language section ONLY, write strictly in English (do NOT add \\n[HI] ).
-3. EXACT COUNT: Generate the EXACT Total Questions requested (e.g. 100 / 150 / 200 / unlimited). Never skip or reduce questions.
-4. Send 40 questions per batch (Batch 1: Q1–Q40) in valid JSON array [...] format, then STOP and ask "Continue Batch 2" until the exact total count is complete.
-5. Escape LaTeX backslashes (\\\\frac, \\\\sqrt). Always include "hint" and "explanation". Omit "image_url" unless a diagram is required.
-Schema per question:
-{"question_text":"English question\\n[HI] हिंदी प्रश्न","option_a":"Eng A\\n[HI] हिंदी A","option_b":"Eng B\\n[HI] हिंदी B","option_c":"Eng C\\n[HI] हिंदी C","option_d":"Eng D\\n[HI] हिंदी D","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"English solution\\n[HI] हिंदी हल"}`,
+      label: "🎯 Topic-Wise Practice Set",
+      desc: "Generate a focused topic-wise bilingual practice set with shortcuts, Modern Exam Hindi & exact count",
+      prompt: `Create a focused Topic-Wise Practice Set (Exam: [SSC / Railway / JEE / NEET / UP Police], Topic: [Algebra / Optics / Polity / Reasoning], Total Questions: [40 / 60 / 100]).
+IMPORTANT RULES:
+1. EXACT COUNT & BATCHING: Generate the EXACT Total Questions requested. Output 40 questions per batch (Batch 1: Q1–Q40) in strictly valid JSON array [...] format, then STOP and ask "Continue Batch 2" until exact count is reached.
+2. BILINGUAL FORMAT (Modern Exam Hindi): Write English + Modern Exam Hindi separated by \\n[HI]  (avoid heavy Sanskritized Hindi; keep terms like Radius, Resistance, Profit, Ratio, Triangle, Equation, Speed, Average, Cell naturally intact). For English Grammar/Comprehension topics, keep strictly English only.
+3. SCHEMA (NO "marks" field): Return ONLY raw JSON array [...] with double-escaped LaTeX (\\\\frac, \\\\sqrt). Always include "hint" and "explanation". Omit "image_url" unless a diagram is required.
+{"question_text":"English question\\n[HI] आसान आधुनिक हिंदी प्रश्न","option_a":"Eng A\\n[HI] हिंदी A","option_b":"Eng B\\n[HI] हिंदी B","option_c":"Eng C\\n[HI] हिंदी C","option_d":"Eng D\\n[HI] हिंदी D","correct_option":"a|b|c|d","topic":"Subject - Topic","hint":"1-line clue","explanation":"Step-by-step shortcut\\n[HI] आसान हिंदी हल"}`,
     },
   };
 
@@ -479,7 +470,7 @@ Schema per question:
           option_d: q.option_d,
           correct_option: q.correct_option,
           topic: q.topic || null,
-          marks: q.marks || 1,
+          marks: positiveMarks,
           sort_order: baseSort + idx,
         };
       });
@@ -764,7 +755,7 @@ Schema per question:
                     {parseResult.success ? (
                       <div className="flex items-center gap-1.5 text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>Ready to Ingest ({parseResult.summary.total} Questions)</span>
+                        <span>Exact Valid Questions Detected: {parseResult.summary.total}</span>
                       </div>
                     ) : (
                       <div className="flex items-center gap-1.5 text-xs font-black text-red-700 bg-red-50 px-2.5 py-1 rounded-xl border border-red-200">

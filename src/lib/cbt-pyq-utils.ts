@@ -360,11 +360,16 @@ export function sanitizeJsonText(rawInput: string): string {
   // Strip ```json ... ``` markdown code blocks anywhere in text
   cleaned = cleaned.replace(/```(?:json)?/gi, "").trim();
 
+  // Strip any leading/trailing prose outside the first [ or { and last ] or }
+  const firstBracket = cleaned.search(/[\[{]/);
+  if (firstBracket > 0) {
+    cleaned = cleaned.slice(firstBracket).trim();
+  }
+
   // Fix invalid single-backslash escapes inside JSON strings (e.g. LaTeX \frac, \sqrt, \theta)
-  // Valid JSON escapes: \" \\ \/ \b \f \n \r \t \uXXXX
-  // Note: \f (\frac) and \t (\text, \theta, \times) can be LaTeX if followed by letters!
-  cleaned = cleaned.replace(/\\(frac|tfrac|dfrac|sqrt|text|textrm|textbf|mathrm|mathbf|theta|times|to|tau|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|lambda|mu|rho|div|pm|mp|neq|leq|geq|approx|equiv|propto|infty|circ|degree|angle|triangle|cdot|sum|prod|int|sin|cos|tan|sec|csc|cot|log|ln|lim|left|right|vec|hat|bar|underline|overline|boxed)/g, "\\\\$1");
-  cleaned = cleaned.replace(/\\([^"\\/bfnrtu\\])/g, "\\\\$1");
+  // Negative lookbehind (?<!\\) ensures already double-escaped \\frac is NEVER touched!
+  cleaned = cleaned.replace(/(?<!\\)\\(frac|tfrac|dfrac|sqrt|text|textrm|textbf|mathrm|mathbf|theta|times|to|tau|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|lambda|mu|rho|div|pm|mp|neq|leq|geq|approx|equiv|propto|infty|circ|degree|angle|triangle|cdot|sum|prod|int|sin|cos|tan|sec|csc|cot|log|ln|lim|left|right|vec|hat|bar|underline|overline|boxed|ce|Rightarrow)/g, "\\\\$1");
+  cleaned = cleaned.replace(/(?<!\\)\\([^"\\/bfnrtu\\])/g, "\\\\$1");
 
   // Fix unescaped newlines/tabs inside double quotes
   cleaned = cleaned.replace(/"([^"\\]*(?:\\.[^"\\]*)*)"/g, (match) =>
@@ -607,11 +612,15 @@ export function parseTeacherJsonQuestions(rawInput: string): {
         );
       }
     } else {
-      optA = String(item.option_a ?? item.opt_a ?? item.a ?? item.A ?? "");
-      optB = String(item.option_b ?? item.opt_b ?? item.b ?? item.B ?? "");
-      optC = String(item.option_c ?? item.opt_c ?? item.c ?? item.C ?? "");
-      optD = String(item.option_d ?? item.opt_d ?? item.d ?? item.D ?? "");
+      optA = restoreCorruptedLatexEscapes(String(item.option_a ?? item.opt_a ?? item.a ?? item.A ?? ""));
+      optB = restoreCorruptedLatexEscapes(String(item.option_b ?? item.opt_b ?? item.b ?? item.B ?? ""));
+      optC = restoreCorruptedLatexEscapes(String(item.option_c ?? item.opt_c ?? item.c ?? item.C ?? ""));
+      optD = restoreCorruptedLatexEscapes(String(item.option_d ?? item.opt_d ?? item.d ?? item.D ?? ""));
     }
+    optA = restoreCorruptedLatexEscapes(optA);
+    optB = restoreCorruptedLatexEscapes(optB);
+    optC = restoreCorruptedLatexEscapes(optC);
+    optD = restoreCorruptedLatexEscapes(optD);
 
     // Auto-normalize any markdown image links in options
     optA = normalizeMarkdownImages(optA.trim());

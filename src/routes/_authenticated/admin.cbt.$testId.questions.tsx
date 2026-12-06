@@ -1246,6 +1246,7 @@ function QuestionsAdmin() {
         open={isJsonBulkOpen}
         onOpenChange={setIsJsonBulkOpen}
         currentQuestionCount={questions.length}
+        positiveMarks={(test as any)?.positive_marks ?? 1}
         onSuccess={() => { invalidate(); window.scrollTo(0, 0); }}
       />
 

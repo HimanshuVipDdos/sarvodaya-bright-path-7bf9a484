@@ -189,6 +189,13 @@ function useTimer(durationMinutes: number, onTimeUp: () => void) {
 function bilingualSplit(raw: string | undefined | null, lang: "both" | "en" | "hi"): string {
   if (!raw) return "";
   if (lang === "both") return raw;
+  const hiMarker = raw.includes("\n[HI] ") ? "\n[HI] " : raw.includes("[HI]") ? "[HI]" : null;
+  if (hiMarker) {
+    const idx = raw.indexOf(hiMarker);
+    const enPart = raw.slice(0, idx).trim();
+    const hiPart = raw.slice(idx + hiMarker.length).trim();
+    return lang === "hi" ? (hiPart || enPart) : (enPart || hiPart);
+  }
   const sep = raw.includes("||") ? "||" : raw.includes("\n---\n") ? "\n---\n" : null;
   if (sep) {
     const parts = raw.split(sep).map((p) => p.trim()).filter(Boolean);

@@ -1189,6 +1189,13 @@ function ResultPage() {
                   const isBookmarked = bookmarkedIds.has(q.question_id) || Boolean(q.is_bookmarked);
                   const pickLang = (str: string) => {
                     if (langMode === "both" || !str) return str;
+                    const hiMarker = str.includes("\n[HI] ") ? "\n[HI] " : str.includes("[HI]") ? "[HI]" : null;
+                    if (hiMarker) {
+                      const markerIdx = str.indexOf(hiMarker);
+                      const enPart = str.slice(0, markerIdx).trim();
+                      const hiPart = str.slice(markerIdx + hiMarker.length).trim();
+                      return langMode === "hi" ? (hiPart || enPart) : (enPart || hiPart);
+                    }
                     const sep = str.includes("||") ? "||" : str.includes("\n---\n") ? "\n---\n" : null;
                     if (!sep) return str;
                     const parts = str.split(sep).map((p) => p.trim()).filter(Boolean);

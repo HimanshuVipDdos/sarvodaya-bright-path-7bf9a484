@@ -39,6 +39,7 @@ import {
   TriangleOptions,
   DirectionPathOptions,
 } from "@/lib/diagram-generator";
+import { InteractiveDiagramCanvas } from "./interactive-diagram-canvas";
 import { cn } from "@/lib/utils";
 
 interface DiagramStudioProps {
@@ -63,7 +64,7 @@ export function DiagramStudio({
   );
 
   const [activeTab, setActiveTab] = useState<
-    "venn" | "circuit" | "parallel" | "triangle" | "direction"
+    "venn" | "circuit" | "parallel" | "triangle" | "direction" | "canvas"
   >("venn");
 
   // Automatically switch tab if detection recommends a specific category
@@ -252,6 +253,7 @@ export function DiagramStudio({
               { id: "parallel", label: "📏 Parallel Lines (समानांतर रेखाएँ)", icon: Sparkles },
               { id: "triangle", label: "📐 Triangle (त्रिभुज)", icon: Triangle },
               { id: "direction", label: "🧭 Direction Sense (दिशा व दूरी)", icon: Compass },
+              { id: "canvas", label: "✏️ Interactive Draw / Edit", icon: Palette },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -275,7 +277,18 @@ export function DiagramStudio({
           </div>
         </div>
 
-        {/* Studio Body: Split View (Controls Left, Live Preview Right) */}
+        {/* Studio Body: Split View (Controls Left, Live Preview Right) or Interactive Canvas */}
+        {activeTab === "canvas" ? (
+          <div className="flex-1 overflow-y-auto p-5">
+            <InteractiveDiagramCanvas
+              onInsertSvg={(dataUrl) => {
+                onInsertDiagram(`![Diagram](${dataUrl})`);
+                onOpenChange(false);
+                toast.success("Interactive diagram inserted!");
+              }}
+            />
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-[340px_1fr] flex-1 overflow-y-auto divide-y md:divide-y-0 md:divide-x divide-slate-100">
           {/* Controls Column */}
           <div className="p-5 space-y-4 overflow-y-auto bg-slate-50/30">
@@ -573,6 +586,7 @@ export function DiagramStudio({
             </div>
           </div>
         </div>
+        )}
 
         {/* Footer */}
         <DialogFooter className="p-4 border-t border-slate-100 bg-white flex flex-row items-center justify-between gap-2">
