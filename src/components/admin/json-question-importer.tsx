@@ -75,12 +75,13 @@ export function JsonQuestionImporter({
   const AI_PROMPTS: Record<"paper" | "doc" | "fresh", { label: string; desc: string; prompt: string }> = {
     paper: {
       label: "📄 Paper / PDF -> JSON",
-      desc: "Extract all MCQs from an existing exam paper, PDF, or photo",
+      desc: "Extract all MCQs from an existing exam paper, PDF, or photo (with Hints, Solutions & optional Diagrams)",
       prompt: `Extract ALL MCQ questions from the provided paper/text in valid JSON array format.
 IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
 1. Output 40 questions at a time (Batch 1: Q1–Q40), then STOP and ask me "Send Batch 2 for Q41–Q80".
 2. Return ONLY a raw JSON array [...] with NO extra text. Escape LaTeX backslashes as \\\\frac, \\\\sqrt, etc.
-3. Preserve exact question numbers, options, and subject sections in "topic".
+3. Always include "hint" and "explanation" (detailed solution) for every question.
+4. Diagrams are OPTIONAL: ONLY add "image_url":"q5.png" if that question actually has a figure/diagram; omit "image_url" for text-only questions (SSC, GK, word problems).
 Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Subtopic","marks":1,"hint":"Short 1-line clue without giving answer","explanation":"Clear step-by-step solution"}`,
     },
@@ -91,18 +92,19 @@ Schema per question:
 IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
 1. Generate 40 questions per batch (Batch 1: Q1–Q40), then STOP and ask me "Continue for next 40 questions".
 2. Return ONLY a valid JSON array [...]. Escape LaTeX backslashes as \\\\frac, \\\\sqrt.
-3. Cover all key concepts & categorize each item clearly using "topic".
+3. Always include "hint" and "explanation" for every question. Omit "image_url" unless a diagram is needed.
 Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Subject - Chapter","marks":1,"hint":"Short helpful clue","explanation":"Step-by-step concept explanation"}`,
     },
     fresh: {
       label: "✨ Fresh Mock Test Paper",
-      desc: "Create a brand-new full-length test paper (e.g. 80–150 Qs) section by section",
-      prompt: `Create a fresh full-length competitive exam mock test (Exam: [UP Police / SSC / JEE / Other], Total Questions: [80 or 100]) divided across sections (e.g. Reasoning, General Awareness, Quantitative Aptitude, Hindi/English).
+      desc: "Create a brand-new full-length test paper (e.g. SSC / Railway / UP Police / JEE) with Hints & Solutions",
+      prompt: `Create a fresh full-length competitive exam mock test (Exam: [UP Police / SSC CGL / Railway / JEE], Total Questions: [80 or 100]) divided across sections (e.g. Reasoning, General Awareness, Quantitative Aptitude, Hindi/English).
 IMPORTANT RULES SO OUTPUT NEVER CUTS OFF:
 1. Send strictly 40 questions per message (Batch 1: Q1–Q40) in compact valid JSON array [...] format, then STOP and wait for me to say "Continue Batch 2" for Q41–Q80.
 2. Never stop mid-object! Always close the array cleanly with ].
 3. Escape all LaTeX backslashes (\\\\frac, \\\\sqrt, \\\\times).
+4. Always include "hint" and "explanation". Only add "image_url" if a question specifically needs a diagram; omit it otherwise.
 Schema per question:
 {"question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"a|b|c|d","topic":"Section - Subtopic","marks":1,"hint":"Short 1-line clue","explanation":"Clear step-by-step solution"}`,
     },
@@ -248,30 +250,42 @@ Schema per question:
           .toString(36)
           .slice(2, 7)}_${cleanName}`;
 
-        const { error } = await supabase.storage
-          .from("public")
-          .upload(path, file, { cacheControl: "3600", upsert: true });
-
         let publicUrl = "";
-        if (error) {
-          // Fallback to Data URL if storage quota is constrained
+        const buckets = ["study-materials", "public", "gallery"];
+        for (const bucket of buckets) {
+          const { error } = await supabase.storage
+            .from(bucket)
+            .upload(path, file, { cacheControl: "3600", upsert: true });
+          if (!error) {
+            const { data: { publicUrl: url } } = supabase.storage.from(bucket).getPublicUrl(path);
+            if (url) {
+              publicUrl = url;
+              break;
+            }
+          }
+        }
+        if (!publicUrl) {
+          // Fallback to Data URL if storage upload fails
           publicUrl = await new Promise<string>((resolve) => {
             const reader = new FileReader();
             reader.onload = (ev) => resolve(ev.target?.result as string);
             reader.readAsDataURL(file);
           });
-        } else {
-          const {
-            data: { publicUrl: url },
-          } = supabase.storage.from("public").getPublicUrl(path);
-          publicUrl = url;
         }
 
-        // Check if filename references a question number: e.g. "1.png", "q1.png", "question_2.jpg"
+        // Check if filename references question # + optional target (_a, _b, _c, _d, _sol):
+        // e.g. "1.png", "q1.png", "q1_a.png", "q5_sol.jpg", "question_2_b.png"
         let matchedQ: number | undefined;
-        const numMatch = file.name.match(/^(?:q(?:uestion)?[_-]?)?(\d+)/i);
+        let matchedTarget: "question" | "a" | "b" | "c" | "d" | "sol" = "question";
+        const numMatch = file.name.match(/^(?:q(?:uestion)?[_-]?)?(\d+)(?:[_-](a|b|c|d|sol|solution))?/i);
         if (numMatch) {
           matchedQ = parseInt(numMatch[1], 10);
+          const suffix = (numMatch[2] || "").toLowerCase();
+          if (suffix === "a" || suffix === "b" || suffix === "c" || suffix === "d") {
+            matchedTarget = suffix;
+          } else if (suffix === "sol" || suffix === "solution") {
+            matchedTarget = "sol";
+          }
         }
 
         // If JSON references this filename directly (e.g. "circuit.png" or "q1.png"), replace with public URL!
@@ -279,7 +293,7 @@ Schema per question:
           updatedJsonText = updatedJsonText.split(file.name).join(publicUrl);
         }
 
-        newUploaded.push({ name: file.name, url: publicUrl, matchedQ });
+        newUploaded.push({ name: file.name, url: publicUrl, matchedQ, matchedTarget } as any);
       } catch (err: any) {
         console.error("Failed uploading image:", file.name, err);
       }
@@ -295,15 +309,46 @@ Schema per question:
 
         if (Array.isArray(targetList)) {
           let changed = false;
-          newUploaded.forEach((img) => {
+          newUploaded.forEach((img: any) => {
             if (img.matchedQ && img.matchedQ <= targetList.length) {
               const qObj = targetList[img.matchedQ - 1];
-              const qText = qObj.question || qObj.question_text || "";
-              if (!qText.includes(img.url)) {
-                const updated = qText.trim() + `\n\n![Diagram](${img.url})`;
-                if (qObj.question) qObj.question = updated;
-                if (qObj.question_text) qObj.question_text = updated;
-                changed = true;
+              const tgt = img.matchedTarget || "question";
+              if (tgt === "a" || tgt === "b" || tgt === "c" || tgt === "d") {
+                const key = `option_${tgt}`;
+                if (qObj.options && typeof qObj.options === "object" && !Array.isArray(qObj.options)) {
+                  const cur = String(qObj.options[tgt] ?? qObj.options[tgt.toUpperCase()] ?? "");
+                  if (!cur.includes(img.url)) {
+                    qObj.options[tgt] = (cur ? `${cur}\n` : "") + `![Option ${tgt.toUpperCase()}](${img.url})`;
+                    changed = true;
+                  }
+                } else {
+                  const cur = String(qObj[key] ?? "");
+                  if (!cur.includes(img.url)) {
+                    qObj[key] = (cur ? `${cur}\n` : "") + `![Option ${tgt.toUpperCase()}](${img.url})`;
+                    changed = true;
+                  }
+                }
+              } else if (tgt === "sol") {
+                const cur = String(qObj.explanation ?? qObj.solution ?? "");
+                if (!cur.includes(img.url)) {
+                  const next = (cur ? `${cur}\n\n` : "") + `![Solution Diagram](${img.url})`;
+                  if ("explanation" in qObj) qObj.explanation = next;
+                  else qObj.solution = next;
+                  changed = true;
+                }
+              } else {
+                const qText = qObj.question || qObj.question_text || "";
+                const alreadyLinked =
+                  qText.includes(img.url) ||
+                  qObj.image_url === img.url ||
+                  qObj.diagram_url === img.url ||
+                  qObj.image === img.url;
+                if (!alreadyLinked) {
+                  const updated = qText.trim() + `\n\n![Diagram](${img.url})`;
+                  if (qObj.question !== undefined) qObj.question = updated;
+                  else qObj.question_text = updated;
+                  changed = true;
+                }
               }
             }
           });
