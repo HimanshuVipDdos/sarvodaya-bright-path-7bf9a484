@@ -137,6 +137,42 @@ IMPORTANT RULES:
     return parseTeacherJsonQuestions(jsonText);
   }, [jsonText]);
 
+  const dedupedInfo = useMemo(() => {
+    if (!parseResult || parseResult.questions.length === 0) {
+      return { unique: [], duplicateCount: 0 };
+    }
+    const seen = new Set<string>();
+    const unique: typeof parseResult.questions = [];
+    for (const q of parseResult.questions) {
+      const key = q.question_text.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(q);
+      }
+    }
+    return {
+      unique,
+      duplicateCount: parseResult.questions.length - unique.length,
+    };
+  }, [parseResult]);
+
+  const handleRemoveDuplicates = () => {
+    if (dedupedInfo.duplicateCount === 0) return;
+    const cleanArray = dedupedInfo.unique.map((q) => ({
+      question_text: q.question_text,
+      option_a: q.option_a,
+      option_b: q.option_b,
+      option_c: q.option_c,
+      option_d: q.option_d,
+      correct_option: q.correct_option,
+      ...(q.topic ? { topic: q.topic } : {}),
+      ...(q.hint ? { hint: q.hint } : {}),
+      ...(q.explanation ? { explanation: q.explanation } : {}),
+    }));
+    setJsonText(JSON.stringify(cleanArray, null, 2));
+    toast.success(`Removed ${dedupedInfo.duplicateCount} duplicate(s)! ${cleanArray.length} unique questions ready.`);
+  };
+
   // Sample JSON Template Generator
   const downloadSampleJson = () => {
     const sample = {
@@ -779,6 +815,16 @@ IMPORTANT RULES:
                       <ImageIcon className="w-3 h-3 text-indigo-600" />
                       {parseResult.summary.diagramCount} Diagrams
                     </span>
+                    {dedupedInfo.duplicateCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveDuplicates}
+                        className="flex items-center gap-1 text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-0.5 rounded-lg cursor-pointer transition"
+                      >
+                        <AlertTriangle className="w-3 h-3 text-rose-600" />
+                        Remove {dedupedInfo.duplicateCount} Duplicates ({dedupedInfo.unique.length} Unique)
+                      </button>
+                    )}
                   </div>
                 </div>
 

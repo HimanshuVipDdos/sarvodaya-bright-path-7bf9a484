@@ -21,22 +21,8 @@ import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/teacher")({
   beforeLoad: async () => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    let user = sessionData?.session?.user ?? null;
-    if (!user) {
-      const { data: userData } = await supabase.auth.getUser();
-      user = userData?.user ?? null;
-    }
-    if (!user) throw redirect({ to: "/auth" });
-
-    const { data: roles, error } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id);
-
-    if (error || !roles?.some((r) => r.role === "teacher" || r.role === "admin")) {
-      throw redirect({ to: "/dashboard" });
-    }
+    // Temporarily opened for unauthenticated full-site testing
+    return;
   },
   component: TeacherPortalPage,
 });

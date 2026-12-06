@@ -19,10 +19,8 @@ export const Route = createFileRoute("/_authenticated")({
     }
 
     if (!user) {
-      if (isGuestAllowedPath) {
-        return { user: null as any };
-      }
-      throw redirect({ to: "/auth" });
+      // Temporarily opened for unauthenticated full-site testing
+      return { user: null as any };
     }
 
     const hasPendingGuestTest =

@@ -334,6 +334,7 @@ function fixLegacyLatexEscapes(tex: string): string {
     .replace(/\t(?=(?:ext|heta|imes|an|au|o|riangle|herefore))/g, "\\t")
     .replace(/(^|[^a-zA-Z\\])rac\{/g, "$1\\frac{")
     .replace(/(^|[^a-zA-Z\\])ext\{/g, "$1\\text{")
+    .replace(/(^|[^a-zA-Z\\])(frac|dfrac|tfrac|sqrt|propto|lambda|theta|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|mu|rho|times|div|approx|equiv|infty|circ|degree|angle|triangle|cdot|rightarrow|Rightarrow|sin|cos|tan|sec|csc|cot|log|ln)\b/g, "$1\\$2")
     .replace(/\\°/g, "°");
 }
 

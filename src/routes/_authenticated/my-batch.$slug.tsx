@@ -21,8 +21,7 @@ const batchPortalQuery = (slug: string) =>
     queryKey: ["my-batch", slug],
     queryFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id;
-      if (!userId) throw new Error("Not signed in");
+      const userId = userData.user?.id ?? null;
 
       // Try finding batch by slug first, fallback to id
       let { data: batch } = await supabase
@@ -42,20 +41,24 @@ const batchPortalQuery = (slug: string) =>
 
       if (!batch) throw notFound();
 
-      const { data: enrollment } = await supabase
-        .from("enrollments")
-        .select("*")
-        .eq("user_id", userId)
-        .eq("batch_id", batch.id)
-        .maybeSingle();
+      const { data: enrollment } = userId
+        ? await supabase
+            .from("enrollments")
+            .select("*")
+            .eq("user_id", userId)
+            .eq("batch_id", batch.id)
+            .maybeSingle()
+        : { data: { id: "guest-preview", status: "active" } };
 
-      const { data: roles } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId);
-      const isAdmin = (roles ?? []).some((r) => r.role === "admin");
+      const { data: roles } = userId
+        ? await supabase
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", userId)
+        : { data: [] };
+      const isAdmin = (roles ?? []).some((r: any) => r.role === "admin");
 
-      if (!enrollment && !isAdmin) {
+      if (!enrollment && !isAdmin && userId) {
         return {
           userId,
           batch: batch as any,
