@@ -360,18 +360,13 @@ export function sanitizeJsonText(rawInput: string): string {
   // Strip ```json ... ``` markdown code blocks anywhere in text
   cleaned = cleaned.replace(/```(?:json)?/gi, "").trim();
 
-  // Strip any leading/trailing prose outside the first [ or { and last ] or }
+  // Strip any leading/trailing prose outside the first [ or {
   const firstBracket = cleaned.search(/[\[{]/);
   if (firstBracket > 0) {
     cleaned = cleaned.slice(firstBracket).trim();
   }
 
-  // Fix invalid single-backslash escapes inside JSON strings (e.g. LaTeX \frac, \sqrt, \theta)
-  // Negative lookbehind (?<!\\) ensures already double-escaped \\frac is NEVER touched!
-  cleaned = cleaned.replace(/(?<!\\)\\(frac|tfrac|dfrac|sqrt|text|textrm|textbf|mathrm|mathbf|theta|times|to|tau|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|lambda|mu|rho|div|pm|mp|neq|leq|geq|approx|equiv|propto|infty|circ|degree|angle|triangle|cdot|sum|prod|int|sin|cos|tan|sec|csc|cot|log|ln|lim|left|right|vec|hat|bar|underline|overline|boxed|ce|Rightarrow)/g, "\\\\$1");
-  cleaned = cleaned.replace(/(?<!\\)\\([^"\\/bfnrtu\\])/g, "\\\\$1");
-
-  // Fast O(n) string-aware pass: escape raw newlines/tabs inside JSON string literals
+  // Fast O(n) string-aware pass FIRST: escape raw newlines/tabs inside JSON string literals
   // (avoids regex backtracking on huge 150-500 question payloads)
   let out = "";
   let inStr = false;
@@ -384,7 +379,6 @@ export function sanitizeJsonText(rawInput: string): string {
       continue;
     }
     if (ch === "\\" && inStr) {
-      // If a backslash is immediately followed by a raw newline (e.g. $\\n), drop the stray backslash
       const next = cleaned[i + 1];
       if (next === "\n" || next === "\r") {
         out += "\\n";
@@ -419,6 +413,11 @@ export function sanitizeJsonText(rawInput: string): string {
     out += ch;
   }
   cleaned = out;
+
+  // Fix invalid single-backslash escapes inside JSON strings (e.g. LaTeX \frac, \sqrt, \theta)
+  // Negative lookbehind (?<!\\) ensures already double-escaped \\frac is NEVER touched!
+  cleaned = cleaned.replace(/(?<!\\)\\(frac|tfrac|dfrac|sqrt|text|textrm|textbf|mathrm|mathbf|theta|times|to|tau|alpha|beta|gamma|delta|sigma|omega|pi|phi|psi|lambda|mu|rho|div|pm|mp|neq|leq|geq|approx|equiv|propto|infty|circ|degree|angle|triangle|cdot|sum|prod|int|sin|cos|tan|sec|csc|cot|log|ln|lim|left|right|vec|hat|bar|underline|overline|boxed|ce|Rightarrow)/g, "\\\\$1");
+  cleaned = cleaned.replace(/(?<!\\)\\([^"\\/bfnrtu\\])/g, "\\\\$1");
 
   // Remove trailing commas before closing ] or }
   cleaned = cleaned.replace(/,\s*([\]}])/g, "$1");
