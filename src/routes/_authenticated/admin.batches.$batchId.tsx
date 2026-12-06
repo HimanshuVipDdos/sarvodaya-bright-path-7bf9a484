@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, ListChecks, Trophy, Users, FolderPlus, Percent, Trash2, Save } from "lucide-react";
+import { ArrowLeft, Plus, ListChecks, Trophy, Users, FolderPlus, Percent, Trash2, Save, Video, FileText, Radio, ExternalLink, Sparkles, BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { BatchFolderManager } from "@/components/admin/batch-folder-manager";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { BatchFolderManager, getStoredPremadeFolders } from "@/components/admin/batch-folder-manager";
+import { adminSaveResource, adminDeleteResource } from "@/lib/admin-resource.functions";
+import { normalizeVideoUrl } from "@/components/video-player";
 import {
   getBatchTeacherSplits,
   listAssignableTeachers,
@@ -23,6 +28,18 @@ function BatchManage() {
   const { batchId } = useParams({ from: "/_authenticated/admin/batches/$batchId" });
   const qc = useQueryClient();
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [cMode, setCMode] = useState<"recorded" | "live_now" | "simulive">("recorded");
+  const [cSubject, setCSubject] = useState("");
+  const [cChapter, setCChapter] = useState("");
+  const [cTitle, setCTitle] = useState("");
+  const [cVideoUrl, setCVideoUrl] = useState("");
+  const [cNotesUrl, setCNotesUrl] = useState("");
+  const [cDppUrl, setCDppUrl] = useState("");
+  const [cFaculty, setCFaculty] = useState("");
+  const [cStartAt, setCStartAt] = useState("");
+  const [cEndAt, setCEndAt] = useState("");
+  const [cIsFree, setCIsFree] = useState(false);
 
   const { data: batch } = useQuery({
     queryKey: ["admin", "batch", batchId],
@@ -62,6 +79,129 @@ function BatchManage() {
     queryFn: () => getBatchTeacherSplits({ data: { batchId } }),
   });
 
+  const { data: classroom = { lectures: [], liveClasses: [], materials: [] } } = useQuery({
+    queryKey: ["admin", "batch-classroom", batchId],
+    queryFn: async () => {
+      const [lecs, live, mats] = await Promise.all([
+        supabase.from("lectures").select("*").eq("batch_id", batchId).order("lecture_number", { ascending: true }),
+        supabase.from("live_classes").select("*").eq("batch_id", batchId).order("scheduled_at", { ascending: false }),
+        supabase.from("study_materials").select("*").eq("batch_id", batchId).order("created_at", { ascending: false }),
+      ]);
+      return {
+        lectures: lecs.data ?? [],
+        liveClasses: live.data ?? [],
+        materials: mats.data ?? [],
+      };
+    },
+  });
+
+  const saveBundledClassMut = useMutation({
+    mutationFn: async () => {
+      if (!cTitle.trim()) throw new Error("Class title is required.");
+      const subj = cSubject.trim() || "General";
+      const chap = cChapter.trim() || "Overview";
+      const cleanUrl = cVideoUrl.trim() ? normalizeVideoUrl(cVideoUrl.trim()) : "";
+
+      if (cMode === "recorded") {
+        if (!cleanUrl) throw new Error("Please enter a YouTube or Bunny.net video URL.");
+        await adminSaveResource({
+          data: {
+            table: "lectures",
+            data: {
+              batch_id: batchId,
+              title: cTitle.trim(),
+              subject: subj,
+              chapter: chap,
+              video_url: cleanUrl,
+              is_published: true,
+              lecture_number: (classroom.lectures?.length ?? 0) + 1,
+            },
+          },
+        });
+      } else {
+        const now = new Date();
+        const startIso = cStartAt ? new Date(cStartAt).toISOString() : now.toISOString();
+        const endIso = cEndAt
+          ? new Date(cEndAt).toISOString()
+          : new Date(new Date(startIso).getTime() + 60 * 60000).toISOString();
+        const dur = Math.max(15, Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000));
+        await adminSaveResource({
+          data: {
+            table: "live_classes",
+            data: {
+              batch_id: batchId,
+              title: cTitle.trim(),
+              subject: subj,
+              chapter: chap,
+              youtube_url: cleanUrl || null,
+              scheduled_at: startIso,
+              duration_minutes: dur,
+              is_live: cMode === "live_now",
+              auto_start: true,
+              auto_end: true,
+              faculty: cFaculty.trim() || null,
+            },
+          },
+        });
+      }
+
+      if (cNotesUrl.trim()) {
+        await adminSaveResource({
+          data: {
+            table: "study_materials",
+            data: {
+              batch_id: batchId,
+              title: `${cTitle.trim()} — Class Notes`,
+              subject: subj,
+              chapter: chap,
+              file_url: cNotesUrl.trim(),
+              material_type: "notes",
+              is_free: cIsFree,
+            },
+          },
+        });
+      }
+
+      if (cDppUrl.trim()) {
+        await adminSaveResource({
+          data: {
+            table: "study_materials",
+            data: {
+              batch_id: batchId,
+              title: `${cTitle.trim()} — DPP`,
+              subject: subj,
+              chapter: chap,
+              file_url: cDppUrl.trim(),
+              material_type: "dpp",
+              is_free: cIsFree,
+            },
+          },
+        });
+      }
+    },
+    onSuccess: () => {
+      toast.success("Class & attachments published to Batch Classroom!");
+      setComposerOpen(false);
+      setCTitle("");
+      setCVideoUrl("");
+      setCNotesUrl("");
+      setCDppUrl("");
+      qc.invalidateQueries({ queryKey: ["admin", "batch-classroom", batchId] });
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to publish class"),
+  });
+
+  const deleteClassroomItemMut = useMutation({
+    mutationFn: async ({ table, id }: { table: "lectures" | "live_classes" | "study_materials"; id: string }) => {
+      await adminDeleteResource({ data: { table, id } });
+    },
+    onSuccess: () => {
+      toast.success("Item deleted");
+      qc.invalidateQueries({ queryKey: ["admin", "batch-classroom", batchId] });
+    },
+    onError: (e: any) => toast.error(e?.message || "Delete failed"),
+  });
+
   const [splits, setSplits] = useState<{ teacher_user_id: string; teacher_name: string; share_percent: number }[]>([]);
 
   useEffect(() => {
@@ -97,12 +237,28 @@ function BatchManage() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight">{batch?.title ?? "…"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{batch?.exam_category}</p>
         </div>
-        <Button
-          onClick={() => setFoldersOpen(true)}
-          className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-        >
-          <FolderPlus className="h-4 w-4" /> Premade Folders
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {batch?.slug && (
+            <Link to="/my-batch/$slug" params={{ slug: batch.slug }}>
+              <Button variant="outline" className="gap-1.5 font-semibold">
+                <ExternalLink className="h-4 w-4" /> Student Preview
+              </Button>
+            </Link>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => setFoldersOpen(true)}
+            className="gap-2 font-semibold"
+          >
+            <FolderPlus className="h-4 w-4" /> Folders
+          </Button>
+          <Button
+            onClick={() => setComposerOpen(true)}
+            className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm"
+          >
+            <Plus className="h-4 w-4" /> Add Class (Video + Notes + DPP)
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -121,6 +277,93 @@ function BatchManage() {
           <div className="text-sm text-muted-foreground">Fees</div>
           <div className="mt-2 text-2xl font-bold">₹{(batch?.fees_inr ?? 0).toLocaleString("en-IN")}</div>
         </div>
+      </div>
+
+      {/* PW / CAREERWILL STYLE 1-STOP CLASSROOM CONTENT TREE */}
+      <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-indigo-600" />
+              Classroom Content Hub (PW / Careerwill CMS)
+            </h2>
+            <p className="text-xs text-slate-500">
+              {classroom.lectures.length} Recorded • {classroom.liveClasses.length} Live/Simulive • {classroom.materials.length} Notes &amp; DPPs
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setComposerOpen(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" /> Bundled Upload
+          </Button>
+        </div>
+
+        {classroom.lectures.length === 0 && classroom.liveClasses.length === 0 && classroom.materials.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
+            No classes uploaded yet. Click <strong>Add Class (Video + Notes + DPP)</strong> above to upload in 1 click.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {classroom.liveClasses.map((lc: any) => (
+              <div key={`lc-${lc.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-red-200/80 bg-red-50/40 px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Radio className="h-4 w-4 text-red-600 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900 truncate">{lc.title}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {[lc.subject, lc.chapter, lc.is_live ? "LIVE NOW" : "Scheduled/Simulive"].filter(Boolean).join(" • ")}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => deleteClassroomItemMut.mutate({ table: "live_classes", id: lc.id })}
+                >
+                  <Trash2 className="h-4 w-4 text-rose-500" />
+                </Button>
+              </div>
+            ))}
+            {classroom.lectures.map((lec: any) => (
+              <div key={`lec-${lec.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Video className="h-4 w-4 text-indigo-600 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900 truncate">{lec.title}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {[lec.subject, lec.chapter, "Recorded"].filter(Boolean).join(" • ")}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => deleteClassroomItemMut.mutate({ table: "lectures", id: lec.id })}
+                >
+                  <Trash2 className="h-4 w-4 text-rose-500" />
+                </Button>
+              </div>
+            ))}
+            {classroom.materials.map((mat: any) => (
+              <div key={`mat-${mat.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/30 px-4 py-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900 truncate">{mat.title}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {[mat.subject, mat.chapter, (mat.material_type || "PDF").toUpperCase()].filter(Boolean).join(" • ")}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => deleteClassroomItemMut.mutate({ table: "study_materials", id: mat.id })}
+                >
+                  <Trash2 className="h-4 w-4 text-rose-500" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* MULTI-TEACHER REVENUE SPLIT PANEL */}
@@ -272,6 +515,136 @@ function BatchManage() {
         onOpenChange={setFoldersOpen}
         defaultBatchId={batchId}
       />
+
+      {/* PW / CAREERWILL 1-CLICK BUNDLED CLASS COMPOSER */}
+      <Dialog open={composerOpen} onOpenChange={setComposerOpen}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-indigo-600" />
+              Add Bundled Class (Video + Notes + DPP)
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: "recorded", label: "Recorded Lecture" },
+                { id: "live_now", label: "🔴 Live Now" },
+                { id: "simulive", label: "🎬 Recorded as Live" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setCMode(m.id as any)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                    cMode === m.id
+                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                      : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Subject</Label>
+                <Input
+                  placeholder="e.g., Physics / Maths / GK"
+                  value={cSubject}
+                  onChange={(e) => setCSubject(e.target.value)}
+                  list="batch-premade-subjects"
+                />
+                <datalist id="batch-premade-subjects">
+                  {Object.keys(getStoredPremadeFolders()[batchId] ?? {}).map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Chapter</Label>
+                <Input
+                  placeholder="e.g., Percentage / Kinematics"
+                  value={cChapter}
+                  onChange={(e) => setCChapter(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Class Title *</Label>
+              <Input
+                placeholder="e.g., Lecture 01 - Electrostatics Basics"
+                value={cTitle}
+                onChange={(e) => setCTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Video / Embed URL (YouTube, Bunny.net / .m3u8)</Label>
+              <Input
+                placeholder="https://player.mediadelivery.net/play/... or YouTube URL"
+                value={cVideoUrl}
+                onChange={(e) => setCVideoUrl(e.target.value)}
+              />
+            </div>
+
+            {cMode !== "recorded" && (
+              <div className="grid sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">Faculty Name</Label>
+                  <Input placeholder="e.g., Ravindra Sir" value={cFaculty} onChange={(e) => setCFaculty(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">Start Time</Label>
+                  <Input type="datetime-local" value={cStartAt} onChange={(e) => setCStartAt(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">End Time</Label>
+                  <Input type="datetime-local" value={cEndAt} onChange={(e) => setCEndAt(e.target.value)} />
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3">
+              <div className="text-xs font-extrabold text-emerald-800">
+                Inline Attachments (Optional — attached to same Subject &amp; Chapter)
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Class Notes PDF URL</Label>
+                <Input
+                  placeholder="https://... (Google Drive or PDF link)"
+                  value={cNotesUrl}
+                  onChange={(e) => setCNotesUrl(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">DPP PDF URL</Label>
+                <Input
+                  placeholder="https://... (Daily Practice Problem PDF)"
+                  value={cDppUrl}
+                  onChange={(e) => setCDppUrl(e.target.value)}
+                />
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs font-medium text-slate-700">Free Demo Unlock (for unpaid students)</span>
+                <Switch checked={cIsFree} onCheckedChange={setCIsFree} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setComposerOpen(false)}>Cancel</Button>
+            <Button
+              disabled={saveBundledClassMut.isPending}
+              onClick={() => saveBundledClassMut.mutate()}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
+            >
+              {saveBundledClassMut.isPending ? "Publishing..." : "Publish Class & Notes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Section>
   );
 }
