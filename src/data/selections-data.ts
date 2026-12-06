@@ -176,6 +176,26 @@ const INDIAN_FEMALE_PHOTOS = [
   "https://images.unsplash.com/photo-1675664532475-1032d85541c3?auto=format&fit=crop&w=256&q=80",
   "https://images.unsplash.com/photo-1706953083695-7ce18eae3113?auto=format&fit=crop&w=256&q=80",
   "https://images.unsplash.com/photo-1700680056842-20d9acc36e91?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1624610260135-8b3504b3ea27?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1706943262473-fc393f495501?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1624610262559-6cb0724ecc3e?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1749017923375-ade9c392cd2f?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1706943262500-491131a6877a?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1582318301544-6e8ad6a98439?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1706943262582-60f570e32b0a?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1706943262259-ffe65cb2bf70?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1716504628084-97224213ca6d?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1716504627981-22728cb2d2e2?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1630001603446-585f8a8d5527?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1654436200209-de489ed205df?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1643125370860-58ee7d5a1432?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1749804946005-e0db1140461b?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1680963133694-8903d12554b8?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1693362029321-eb86dc114bc4?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1584081097601-315e1d45a017?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1571260899304-425eee4c7efc?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1517487313006-d80558d7a5cb?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1623631140622-cca64af89fff?auto=format&fit=crop&w=256&q=80",
 ];
 
 const INDIAN_MALE_PHOTOS = [
@@ -189,6 +209,23 @@ const INDIAN_MALE_PHOTOS = [
   "https://images.unsplash.com/photo-1633944783507-e68d512ffd4b?auto=format&fit=crop&w=256&q=80",
   "https://images.unsplash.com/photo-1660982741734-5a7d2730ff28?auto=format&fit=crop&w=256&q=80",
   "https://images.unsplash.com/photo-1670085182994-6b2edc490ed2?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1495995424756-6a5a3f9e7543?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1667655861998-46fe4c29a4cf?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1604177091072-b7b677a077f6?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1656266724105-302774929dfd?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1561543850-f85d80c4237d?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1623053434214-99c44432ce1b?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1667655787062-b675b26d5c4b?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1622100685582-d8542910e078?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1701148998469-5d08ee15fa04?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1622899651911-c40805e787e2?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1625327009034-039a65fa3153?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1629301085063-215c20bae215?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1641564889098-11b2b636593d?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1636822698173-44500a18c79d?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1615084652567-ab24d324d4c9?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1667996596189-a5e5286af0d2?auto=format&fit=crop&w=256&q=80",
+  "https://images.unsplash.com/photo-1719513684525-8bf8cb5a07d8?auto=format&fit=crop&w=256&q=80",
 ];
 
 function buildSelections(): SelectionEntry[] {
@@ -201,7 +238,7 @@ function buildSelections(): SelectionEntry[] {
     const first = FIRST_NAMES[(i * 7 + 3) % FIRST_NAMES.length];
     const last = LAST_NAMES[(i * 11 + 5) % LAST_NAMES.length];
     const template = EXAM_TEMPLATES[i % EXAM_TEMPLATES.length];
-    const isFeaturedPhoto = i < 20;
+    const isFeaturedPhoto = i < 55;
     const isFemale = FEMALE_NAMES.has(first);
     const photo_url = isFeaturedPhoto
       ? isFemale

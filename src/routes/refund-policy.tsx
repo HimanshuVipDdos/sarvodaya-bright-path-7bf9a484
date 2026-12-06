@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Section } from "@/components/section";
 import { SITE } from "@/lib/site";
 
@@ -13,6 +13,11 @@ function RefundPolicyPage() {
   return (
     <Section>
       <div className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-xs space-y-6 text-slate-700 text-sm leading-relaxed">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4 text-xs font-semibold">
+          <Link to="/privacy-policy" className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200">Privacy Policy</Link>
+          <Link to="/terms-and-conditions" className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200">Terms &amp; Conditions</Link>
+          <Link to="/refund-policy" className="rounded-full bg-indigo-600 px-3 py-1 text-white">Refund Policy</Link>
+        </div>
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">Legal</div>
           <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Refund &amp; Cancellation Policy</h1>

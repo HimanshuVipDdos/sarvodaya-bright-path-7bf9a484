@@ -64,7 +64,7 @@ export function SiteFooter() {
 
           <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row">
             <div>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</div>
-            <div>Founded by {SITE.owner}</div>
+            <div>Founded by {SITE.owner} · Co-founded by {SITE.coFounder} · Tech by {SITE.techLead}</div>
           </div>
         </div>
       </div>

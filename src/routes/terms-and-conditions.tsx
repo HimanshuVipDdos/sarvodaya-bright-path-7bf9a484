@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Section } from "@/components/section";
 import { SITE } from "@/lib/site";
 
@@ -13,6 +13,11 @@ function TermsPage() {
   return (
     <Section>
       <div className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-xs space-y-6 text-slate-700 text-sm leading-relaxed">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-4 text-xs font-semibold">
+          <Link to="/privacy-policy" className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200">Privacy Policy</Link>
+          <Link to="/terms-and-conditions" className="rounded-full bg-indigo-600 px-3 py-1 text-white">Terms &amp; Conditions</Link>
+          <Link to="/refund-policy" className="rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200">Refund Policy</Link>
+        </div>
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-indigo-600">Legal</div>
           <h1 className="mt-1 text-3xl font-extrabold text-slate-900">Terms &amp; Conditions</h1>
@@ -31,9 +36,9 @@ function TermsPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-lg font-bold text-slate-900">2. CBT Exam Integrity</h2>
+          <h2 className="text-lg font-bold text-slate-900">2. CBT Exam Integrity &amp; Scholarship Results</h2>
           <p>
-            During live CBT mock tests, students must comply with fullscreen and anti-cheat rules. Automated submission may occur if repeated tab switching or unauthorized shortcuts are detected.
+            During live CBT mock tests, students must comply with fullscreen and anti-cheat rules. Automated submission may occur if repeated tab switching or unauthorized shortcuts are detected. For Scholarship or All-India tests with delayed result declaration, official scores, ranks, and solutions are published only after admin verification and are final.
           </p>
         </section>
 

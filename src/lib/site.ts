@@ -1,7 +1,9 @@
 export const SITE = {
   name: "Sarvodaya Adhyeta",
   tagline: "Premium coaching for India's top competitive exams",
-  owner: "Ravindra Singh",
+  owner: "Ravin Sir",
+  coFounder: "Deepak Sir",
+  techLead: "Himanshu Rajput",
   phone: "+91 93540 49870",
   phoneDigits: "919354049870",
   supportPhone: "+91 97190 78038",
