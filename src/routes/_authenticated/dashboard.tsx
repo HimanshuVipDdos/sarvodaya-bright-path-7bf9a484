@@ -350,6 +350,32 @@ function Dashboard() {
 
         return (
           <div className="mb-8 space-y-5">
+            {((enrolledBatches ?? []) as any[])
+              .filter((e) => e.status === "pending")
+              .map((e) => (
+                <div
+                  key={e.id}
+                  className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                      Enrolled • Waiting for Approval
+                    </div>
+                    <div className="mt-0.5 text-sm font-extrabold text-slate-900">
+                      {e.batch?.title || "Batch"}
+                    </div>
+                    <p className="mt-0.5 text-xs text-amber-900/80">
+                      UTR <span className="font-mono font-bold">{e.utr_number || e.payment_ref || "Submitted"}</span> • Unlocks within 15–30 mins after admin verification.
+                    </p>
+                  </div>
+                  <Link
+                    to="/my-batches"
+                    className="shrink-0 rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    View in My Batches
+                  </Link>
+                </div>
+              ))}
             {(inProgress || enrolledBatches[0]) && (
               <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-slate-50 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>

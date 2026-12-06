@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BookOpen, Play, Radio } from "lucide-react";
+import { ArrowLeft, BookOpen, Clock, Play, Radio } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn, getStorageUrl, isClassLiveNow } from "@/lib/utils";
 
@@ -136,25 +136,70 @@ function MyBatches() {
         </div>
       </div>
 
-      {enrollments.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-indigo-50 border border-indigo-100">
-            <BookOpen className="h-9 w-9 text-indigo-400" />
-          </div>
-          <h2 className="mb-2 text-lg font-bold text-slate-800">No batches yet</h2>
-          <p className="mb-6 max-w-xs text-sm text-slate-500">
-            You are not enrolled in any batch yet. Browse our batches and enroll to start learning.
-          </p>
-          <Link
-            to="/batches"
-            className="rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-indigo-700 transition-colors"
-          >
-            Explore Batches
-          </Link>
-        </div>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {enrollments.map((e: any) => {
+      {(() => {
+        const pendingList = enrollments.filter((e: any) => e.status === "pending");
+        const activeList = enrollments.filter((e: any) => e.status !== "pending" && e.status !== "rejected");
+        return (
+          <>
+            {pendingList.length > 0 && (
+              <div className="mb-6 space-y-3">
+                {pendingList.map((e: any) => {
+                  const b = Array.isArray(e.batch) ? e.batch[0] : e.batch;
+                  return (
+                    <div
+                      key={e.id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 p-4 shadow-2xs"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                          <Clock className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                            Enrolled • Waiting for Approval
+                          </div>
+                          <div className="mt-0.5 text-sm font-bold text-slate-900">
+                            {b?.title || "Batch"}
+                          </div>
+                          <p className="mt-0.5 text-xs text-amber-900/80">
+                            UTR <span className="font-mono font-bold">{e.utr_number || e.payment_ref || "Submitted"}</span> • Unlocks within 15–30 mins after admin verification.
+                          </p>
+                        </div>
+                      </div>
+                      {b?.slug && (
+                        <Link
+                          to="/batches/$slug"
+                          params={{ slug: b.slug }}
+                          className="shrink-0 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                        >
+                          View Status
+                        </Link>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeList.length === 0 && pendingList.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-24 text-center">
+                <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-indigo-50 border border-indigo-100">
+                  <BookOpen className="h-9 w-9 text-indigo-400" />
+                </div>
+                <h2 className="mb-2 text-lg font-bold text-slate-800">No batches yet</h2>
+                <p className="mb-6 max-w-xs text-sm text-slate-500">
+                  You are not enrolled in any batch yet. Browse our batches and enroll to start learning.
+                </p>
+                <Link
+                  to="/batches"
+                  className="rounded-full bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-indigo-700 transition-colors"
+                >
+                  Explore Batches
+                </Link>
+              </div>
+            ) : activeList.length > 0 ? (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {activeList.map((e: any) => {
             const b = Array.isArray(e.batch) ? e.batch[0] : e.batch;
             if (!b) return null;
             const liveClass = liveBatchMap.get(b.id);
@@ -273,7 +318,10 @@ function MyBatches() {
             );
           })}
         </div>
-      )}
+      ) : null}
+          </>
+        );
+      })()}
     </div>
   );
 }
