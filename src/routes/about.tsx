@@ -137,7 +137,7 @@ function AboutPage() {
               </span>
             </h2>
             <p className="text-sm leading-relaxed text-slate-300">
-              Every line of {SITE.name}&rsquo;s digital ecosystem — from the real-time NTA-grade CBT Engine, bilingual KaTeX &amp; interactive diagram renderer, and anti-cheat proctoring to live HLS streaming and automated scholarship result pipelines — is architected and built from scratch by <strong className="text-white">{SITE.techLead}</strong> (18, JEE Aspirant &amp; Full-Stack Engineer).
+              Every line of {SITE.name}&rsquo;s digital ecosystem — from the real-time NTA-grade CBT Engine, bilingual KaTeX &amp; interactive diagram renderer, and anti-cheat proctoring to live HLS streaming and automated scholarship result pipelines — is architected and built from scratch by <strong className="text-white">{SITE.techLead}</strong> (17, JEE Aspirant &amp; Full-Stack Engineer).
             </p>
             <div>
               <Link

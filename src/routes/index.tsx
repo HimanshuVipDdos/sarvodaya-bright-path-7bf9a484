@@ -714,7 +714,7 @@ function Index() {
                 How It All Came Together
               </div>
               <p className="text-sm sm:text-base text-amber-50/95 leading-relaxed">
-                When <strong className="text-white">{SITE.owner}</strong> wanted to bring his offline teaching online, <strong className="text-white">{SITE.techLead} ({SITE.techAlias})</strong> — an 18-year-old JEE aspirant &amp; full-stack developer from Kasganj — pitched the complete digital vision. <strong className="text-white">{SITE.owner}</strong> and <strong className="text-white">{SITE.coFounder}</strong> trusted the idea, and Himanshu hand-wrote the entire <strong className="text-white">{SITE.name}</strong> platform from scratch.
+                When <strong className="text-white">{SITE.owner}</strong> wanted to bring his offline teaching online, <strong className="text-white">{SITE.techLead} ({SITE.techAlias})</strong> — a 17-year-old JEE aspirant &amp; full-stack developer from Kasganj — pitched the complete digital vision. <strong className="text-white">{SITE.owner}</strong> and <strong className="text-white">{SITE.coFounder}</strong> trusted the idea, and Himanshu hand-wrote the entire <strong className="text-white">{SITE.name}</strong> platform from scratch.
               </p>
             </div>
             <div className="relative z-10 flex shrink-0 flex-wrap justify-center gap-3">
