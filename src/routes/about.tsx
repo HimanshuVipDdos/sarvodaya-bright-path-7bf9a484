@@ -70,7 +70,7 @@ function AboutPage() {
             key={leader.roleBadge}
             className="glass-strong flex flex-col sm:flex-row items-start gap-5 rounded-3xl p-6 border border-border/70"
           >
-            <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border-2 border-indigo-200 bg-indigo-50">
+            <div className="w-28 sm:w-32 aspect-[3/4] shrink-0 overflow-hidden rounded-2xl border-2 border-indigo-200 bg-indigo-50">
               {leader.photo ? (
                 <img
                   src={leader.photo}

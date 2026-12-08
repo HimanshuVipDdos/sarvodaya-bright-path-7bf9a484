@@ -665,15 +665,15 @@ function Index() {
       {/* ABOUT FOUNDER, CO-FOUNDER & ORIGIN STORY */}
       <section className="py-16 sm:py-20 bg-white border-t border-slate-100">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-10">
+          <div className="text-center max-w-3xl mx-auto mb-10">
             <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-indigo-600">
               Leadership &amp; Origin Story
             </div>
             <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900">
               Meet the Founders Behind {SITE.name}
             </h2>
-            <p className="mt-2 text-xs sm:text-sm text-slate-600">
-              How an offline classroom in Kasganj transformed into a modern digital learning ecosystem.
+            <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-slate-600">
+              {SITE.name} started with one simple promise in Kasganj: every serious aspirant—whether from a village or a city—deserves disciplined mentorship, crystal-clear concepts, and real exam-level mock practice without overpriced fees. What began as an offline classroom built on trust and hard work has now evolved into a complete online learning &amp; NTA-grade CBT ecosystem.
             </p>
           </div>
 
@@ -683,26 +683,51 @@ function Index() {
                 role: "Founder",
                 name: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("ravind"))?.name || SITE.owner,
                 photo: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("ravind"))?.photo_url || null,
-                desc: "For years, Ravindra Sir taught competitive exam aspirants offline in Kasganj with unmatched dedication. His dream was simple yet ambitious — to take his classroom beyond four walls so students in every village and town could learn online. Even though building software wasn't his background, his belief in students never wavered.",
+                initials: "RS",
+                desc: "For years, Ravindra Sir taught competitive exam aspirants offline in Kasganj with unmatched dedication. His dream was simple yet ambitious — to take his classroom beyond four walls so students across India could learn online, even though software wasn't his background.",
+                penNote:
+                  "“Main hamesha se chahta tha ki mere offline students ke saath-saath har gaon aur shahar ka bachha sahi guidance, daily practice aur real exam jaisa CBT test de sake. Jab Himanshu ne is platform ka idea diya, humne bina soche vishwas kiya — aur aaj wahi sapna har student ke haath me hai.”",
               },
               {
                 role: "Co-Founder",
                 name: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("deepak"))?.name || SITE.coFounder,
                 photo: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("deepak"))?.photo_url || null,
-                desc: "Deepak Sir joined hands with Ravindra Sir as Co-Founder to build a disciplined, result-oriented academic culture. Together they shaped structured batches, daily practice sheets, and personal mentorship — ensuring every student receives real guidance, not just recorded videos.",
+                initials: "DS",
+                desc: "Deepak Sir joined hands with Ravindra Sir as Co-Founder to build a disciplined, result-oriented academic culture. Together they shaped structured batches, daily practice sheets, and personal mentorship for every aspirant.",
+                penNote:
+                  "“Hamara focus kabhi sirf syllabus khatam karne par nahi raha — hamara maqsad har student ko selection tak le jaana hai. Is platform par har class, DPP aur mock test usi discipline ke saath banaya gaya hai.”",
               },
             ].map((leader) => (
               <div
                 key={leader.role}
                 className="flex flex-col sm:flex-row items-center sm:items-start gap-5 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-7 shadow-2xs hover:border-indigo-200 transition"
               >
-                <FacultyAvatar name={leader.name} photoUrl={leader.photo} />
-                <div className="text-center sm:text-left">
+                <div className="w-32 sm:w-36 aspect-[3/4] shrink-0 overflow-hidden rounded-2xl border-2 border-indigo-200 bg-white shadow-xs">
+                  {leader.photo ? (
+                    <img
+                      src={leader.photo}
+                      alt={leader.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-600 to-indigo-700 text-2xl font-extrabold text-white">
+                      {leader.initials}
+                    </div>
+                  )}
+                </div>
+                <div className="text-center sm:text-left space-y-2">
                   <span className="inline-block rounded-full bg-indigo-100 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
                     {leader.role}
                   </span>
-                  <h3 className="mt-1.5 text-xl font-extrabold text-slate-900">{leader.name}</h3>
-                  <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">{leader.desc}</p>
+                  <h3 className="text-xl font-extrabold text-slate-900">{leader.name}</h3>
+                  <p className="text-xs sm:text-sm leading-relaxed text-slate-600">{leader.desc}</p>
+                  <blockquote className="rounded-2xl border-l-4 border-indigo-500 bg-white/90 px-3.5 py-2.5 text-xs italic leading-relaxed text-slate-700">
+                    {leader.penNote}
+                    <footer className="mt-1 not-italic font-bold text-indigo-700">
+                      — {leader.name} ({leader.role})
+                    </footer>
+                  </blockquote>
                 </div>
               </div>
             ))}
