@@ -338,7 +338,7 @@ function Index() {
                       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 mb-2.5 shadow-2xs">
                         <IconComp className={`w-5 h-5 ${colorObj.textClass}`} />
                       </div>
-                      <div className="font-extrabold text-slate-900 text-xl sm:text-2xl tracking-tight">
+                      <div className="font-extrabold text-slate-900 text-base sm:text-2xl tracking-tight whitespace-nowrap">
                         {displayValue}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 font-medium">{card.sub}</div>
@@ -698,7 +698,7 @@ function Index() {
                 initials: "RS",
                 desc: "For years, Ravindra Sir taught competitive exam aspirants offline in Kasganj with unmatched dedication. His dream was simple yet ambitious — to take his classroom beyond four walls so students across India could learn online, even though software wasn't his background.",
                 penNote:
-                  "“Mera hamesha se yehi sapna raha hai ki har gaon aur shahar ka student—chahe uski financial condition kaisi bhi ho—affordable fees me sahi guidance, daily practice aur real exam jaisa CBT test de sake. Hamara har kadam bachhon ki safalta aur unke sapno ko poora karne ke liye hai.”",
+                  "“Jab kisi maa-baap ki aankhon me apne bachhe ke sarkari naukri pane ki ummeed dekhta hoon, to neend khud chali jaati hai. Mera hamesha se yehi sapna raha hai ki paise ki kami kisi student ke sapno ke beech na aaye — har gaon aur shahar ke bachhe ko ghar baithe wahi pyaar, discipline aur selection wali taiyari mile.”",
               },
               {
                 role: "Co-Founder",
@@ -707,7 +707,7 @@ function Index() {
                 initials: "DS",
                 desc: "Deepak Sir joined hands with Ravindra Sir as Co-Founder to build a disciplined, result-oriented academic culture. Together they shaped structured batches, daily practice sheets, and personal mentorship for every aspirant.",
                 penNote:
-                  "“Hamara focus kabhi sirf syllabus khatam karne par nahi raha — hamara maqsad har student ko selection tak le jaana hai. Is platform par har class, DPP aur mock test usi discipline ke saath banaya gaya hai.”",
+                  "“Har student humare liye sirf ek roll number nahi, ek poore parivaar ka bharosa hota hai. Jab bachha thak jaaye ya marks kam aayein, tab uska haath tham kar aage badhana hi asli shikshak ka dharm hai — aur jab tak aapki manzil nahi mil jaati, hum aapke saath khade hain.”",
               },
             ].map((leader) => (
               <div

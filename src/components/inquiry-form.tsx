@@ -50,12 +50,12 @@ export function InquiryForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input name="full_name" placeholder="Full name" required className="glass border-0" />
-        <Input name="phone" placeholder="Mobile number" required className="glass border-0" />
-        <Input name="class_level" placeholder="Class / Education" className="glass border-0" />
-        <Input name="exam_target" placeholder="Exam preparing for" className="glass border-0" />
+        <Input name="full_name" placeholder="Full name" required className="rounded-xl border border-slate-200 bg-slate-50/70 focus-visible:border-indigo-500 focus-visible:bg-white" />
+        <Input name="phone" placeholder="Mobile number" required className="rounded-xl border border-slate-200 bg-slate-50/70 focus-visible:border-indigo-500 focus-visible:bg-white" />
+        <Input name="class_level" placeholder="Class / Education" className="rounded-xl border border-slate-200 bg-slate-50/70 focus-visible:border-indigo-500 focus-visible:bg-white" />
+        <Input name="exam_target" placeholder="Exam preparing for" className="rounded-xl border border-slate-200 bg-slate-50/70 focus-visible:border-indigo-500 focus-visible:bg-white" />
       </div>
-      <Textarea name="message" placeholder="Your message (optional)" rows={4} className="glass border-0" />
+      <Textarea name="message" placeholder="Your message (optional)" rows={4} className="rounded-xl border border-slate-200 bg-slate-50/70 focus-visible:border-indigo-500 focus-visible:bg-white" />
       <motion.div whileTap={{ scale: 0.98 }}>
         <Button
           type="submit"

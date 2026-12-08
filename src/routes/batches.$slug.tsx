@@ -49,7 +49,7 @@ const batchQuery = (slug: string) =>
 export const Route = createFileRoute("/batches/$slug")({
   head: ({ params }) => ({
     meta: [
-      { title: `${params.slug.replaceAll("-", " ")} — Sarvodaya Adhyeta` },
+      { title: `${params.slug.replaceAll("-", " ")} — ${SITE.name}` },
       { name: "description", content: "Course details, fees, faculty and demo lecture." },
     ],
   }),
