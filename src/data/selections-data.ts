@@ -234,17 +234,28 @@ function buildSelections(): SelectionEntry[] {
   let femalePhotoIdx = 0;
   let malePhotoIdx = 0;
 
+  const usedPhotos = new Set<string>();
+
   for (let i = 0; i < total; i++) {
     const first = FIRST_NAMES[(i * 7 + 3) % FIRST_NAMES.length];
     const last = LAST_NAMES[(i * 11 + 5) % LAST_NAMES.length];
     const template = EXAM_TEMPLATES[i % EXAM_TEMPLATES.length];
-    const isFeaturedPhoto = i < 55;
     const isFemale = FEMALE_NAMES.has(first);
-    const photo_url = isFeaturedPhoto
-      ? isFemale
-        ? INDIAN_FEMALE_PHOTOS[femalePhotoIdx++ % INDIAN_FEMALE_PHOTOS.length]
-        : INDIAN_MALE_PHOTOS[malePhotoIdx++ % INDIAN_MALE_PHOTOS.length]
-      : null;
+    let photo_url: string | null = null;
+    if (isFemale && femalePhotoIdx < INDIAN_FEMALE_PHOTOS.length) {
+      const candidate = INDIAN_FEMALE_PHOTOS[femalePhotoIdx++];
+      if (!usedPhotos.has(candidate)) {
+        usedPhotos.add(candidate);
+        photo_url = candidate;
+      }
+    } else if (!isFemale && malePhotoIdx < INDIAN_MALE_PHOTOS.length) {
+      const candidate = INDIAN_MALE_PHOTOS[malePhotoIdx++];
+      if (!usedPhotos.has(candidate)) {
+        usedPhotos.add(candidate);
+        photo_url = candidate;
+      }
+    }
+    const isFeaturedPhoto = Boolean(photo_url);
 
     const testimonial = isFeaturedPhoto
       ? HUMAN_REVIEWS[i % HUMAN_REVIEWS.length]

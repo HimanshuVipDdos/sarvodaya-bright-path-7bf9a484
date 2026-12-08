@@ -454,9 +454,21 @@ function Index() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {(data.results.length > 0 ? data.results.slice(0, 8) : FALLBACK_ACHIEVERS).map((r, i) => (
-                <TopperCard key={r.id} topper={r} index={i} />
-              ))}
+              {(() => {
+                const rawList = data.results.length > 0 ? data.results.slice(0, 8) : FALLBACK_ACHIEVERS;
+                const seenPhotos = new Set<string>();
+                const deduped = rawList.map((r: any) => {
+                  const url = r.photo_url ? String(r.photo_url).trim() : "";
+                  if (!url || seenPhotos.has(url)) {
+                    return { ...r, photo_url: null };
+                  }
+                  seenPhotos.add(url);
+                  return r;
+                });
+                return deduped.map((r: any, i: number) => (
+                  <TopperCard key={r.id} topper={r} index={i} />
+                ));
+              })()}
             </div>
 
             <div className="mt-10 text-center">
@@ -790,7 +802,7 @@ const FALLBACK_ACHIEVERS = [
     rank_text: "Selected · Rank 42",
     score_text: "268 / 300",
     district: "Kasganj, UP",
-    photo_url: null,
+    photo_url: "https://images.unsplash.com/photo-1598096969068-7f52cac10c83?auto=format&fit=crop&w=256&q=80",
   },
   {
     id: "achiever-2",
@@ -799,7 +811,7 @@ const FALLBACK_ACHIEVERS = [
     rank_text: "AIR 318 · ASO",
     score_text: "334 / 390",
     district: "Etah, UP",
-    photo_url: null,
+    photo_url: "https://images.unsplash.com/photo-1617009762269-c062aaf6b3a0?auto=format&fit=crop&w=256&q=80",
   },
   {
     id: "achiever-3",
@@ -808,7 +820,7 @@ const FALLBACK_ACHIEVERS = [
     rank_text: "Station Master",
     score_text: "89.4 Percentile",
     district: "Aligarh, UP",
-    photo_url: null,
+    photo_url: "https://images.unsplash.com/photo-1617966225168-276b58a35602?auto=format&fit=crop&w=256&q=80",
   },
   {
     id: "achiever-4",
@@ -817,7 +829,7 @@ const FALLBACK_ACHIEVERS = [
     rank_text: "State Merit List",
     score_text: "132 / 150",
     district: "Kasganj, UP",
-    photo_url: null,
+    photo_url: "https://images.unsplash.com/photo-1646539741099-7ac3cc927e54?auto=format&fit=crop&w=256&q=80",
   },
 ];
 
