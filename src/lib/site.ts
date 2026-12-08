@@ -4,7 +4,7 @@ export const SITE = {
   owner: "Ravindra Sir",
   coFounder: "Deepak Sir",
   techLead: "Himanshu Rajput",
-  techAlias: "Xtreme OG",
+  techAlias: "Extreme OG",
   location: "Kasganj, Uttar Pradesh, India",
   phone: "+91 93540 49870",
   phoneDigits: "919354049870",

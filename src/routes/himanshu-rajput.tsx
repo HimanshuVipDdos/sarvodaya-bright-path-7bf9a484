@@ -20,16 +20,16 @@ import { SITE } from "@/lib/site";
 export const Route = createFileRoute("/himanshu-rajput")({
   head: () => ({
     meta: [
-      { title: `Himanshu Rajput (Xtreme OG) — Platform Architect & Developer | ${SITE.name}` },
+      { title: `Himanshu Rajput (Extreme OG) — Platform Architect & Developer | ${SITE.name}` },
       {
         name: "description",
-        content: `Who is Himanshu Rajput? Himanshu Rajput (also known as Xtreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, Uttar Pradesh who built ${SITE.name} completely from scratch.`,
+        content: `Who is Himanshu Rajput? Himanshu Rajput (also known as Extreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, Uttar Pradesh who built ${SITE.name} completely from scratch.`,
       },
       {
         name: "keywords",
-        content: `Himanshu Rajput, Who is Himanshu Rajput, Xtreme OG, Himanshu Rajput Kasganj, Himanshu Rajput ${SITE.name}, ${SITE.name} Developer, JEE Aspirant Developer, Esports Player`,
+        content: `Himanshu Rajput, Who is Himanshu Rajput, Extreme OG, Himanshu Rajput Kasganj, Himanshu Rajput ${SITE.name}, ${SITE.name} Developer, JEE Aspirant Developer, Esports Player`,
       },
-      { property: "og:title", content: `Himanshu Rajput (Xtreme OG) — Platform Architect | ${SITE.name}` },
+      { property: "og:title", content: `Himanshu Rajput (Extreme OG) — Platform Architect | ${SITE.name}` },
       {
         property: "og:description",
         content: `18-year-old Full-Stack Developer, JEE Aspirant & former esports player from Kasganj, UP — creator and architect of ${SITE.name}.`,
@@ -44,7 +44,7 @@ export const Route = createFileRoute("/himanshu-rajput")({
             {
               "@type": "Person",
               name: "Himanshu Rajput",
-              alternateName: ["Xtreme OG", "Extreme OG"],
+              alternateName: ["Extreme OG"],
               url: "https://sarvodayadhyeta.online/himanshu-rajput",
               homeLocation: {
                 "@type": "Place",
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/himanshu-rajput")({
               },
               jobTitle: "Platform Architect & Lead Full-Stack Engineer",
               description:
-                "Himanshu Rajput (also known as Xtreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former competitive gamer/esports player from Kasganj, Uttar Pradesh who built Sarvodaya Adhyeta completely from scratch.",
+                "Himanshu Rajput (also known as Extreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former competitive gamer/esports player from Kasganj, Uttar Pradesh who built Sarvodaya Adhyeta completely from scratch.",
               worksFor: {
                 "@type": "EducationalOrganization",
                 name: SITE.name,
@@ -79,15 +79,15 @@ export const Route = createFileRoute("/himanshu-rajput")({
                   name: "Who is Himanshu Rajput?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Himanshu Rajput (also known as Xtreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, Uttar Pradesh. He pitched the online vision to Ravindra Sir and Deepak Sir and hand-built the entire Sarvodaya Adhyeta EdTech and CBT platform from scratch.",
+                    text: "Himanshu Rajput (also known as Extreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, Uttar Pradesh. He pitched the online vision to Ravindra Sir and Deepak Sir and hand-built the entire Sarvodaya Adhyeta EdTech and CBT platform from scratch.",
                   },
                 },
                 {
                   "@type": "Question",
-                  name: "Who is Xtreme OG?",
+                  name: "Who is Extreme OG?",
                   acceptedAnswer: {
                     "@type": "Answer",
-                    text: "Xtreme OG is the alias of Himanshu Rajput, a former competitive gamer and esports player from Kasganj, UP, who engineered the Sarvodaya Adhyeta learning and mock-test platform.",
+                    text: "Extreme OG is the alias of Himanshu Rajput, a former competitive gamer and esports player from Kasganj, UP, who engineered the Sarvodaya Adhyeta learning and mock-test platform.",
                   },
                 },
               ],
@@ -165,7 +165,7 @@ function HimanshuRajputPage() {
                 Age 18 · JEE Aspirant · Kasganj, UP
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-purple-400/15 px-3 py-1 text-[11px] font-semibold text-purple-200">
-                Xtreme OG · Former Esports Player
+                Extreme OG · Former Esports Player
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-200">
                 <Code2 className="h-3.5 w-3.5 text-emerald-300" />
@@ -176,12 +176,12 @@ function HimanshuRajputPage() {
             <h1 className="text-3xl font-black tracking-tight sm:text-5xl leading-[1.12]">
               <span className="golden-sparkle-text">Himanshu Rajput</span>{" "}
               <span className="text-lg sm:text-2xl font-bold text-amber-200/80">
-                (aka Xtreme OG)
+                (aka Extreme OG)
               </span>
             </h1>
 
             <p className="max-w-3xl text-sm sm:text-base leading-relaxed text-amber-50/90">
-              Based in <strong className="text-white">Kasganj, Uttar Pradesh</strong>, <strong className="text-white">Himanshu Rajput</strong> (popularly known as <strong className="text-white">Xtreme OG</strong> from his competitive gaming and esports days) is an <strong className="text-white">18-year-old JEE Aspirant &amp; Full-Stack Developer</strong>. When <strong className="text-white">{SITE.owner}</strong> wanted to bring his offline classroom online, Himanshu pitched the vision, earned {SITE.owner} &amp; {SITE.coFounder}&rsquo;s trust, and hand-wrote every piece of <strong className="text-white">{SITE.name}</strong> completely from scratch — without using any pre-built LMS template.
+              Based in <strong className="text-white">Kasganj, Uttar Pradesh</strong>, <strong className="text-white">Himanshu Rajput</strong> (popularly known as <strong className="text-white">Extreme OG</strong> from his competitive gaming and esports days) is an <strong className="text-white">18-year-old JEE Aspirant &amp; Full-Stack Developer</strong>. When <strong className="text-white">{SITE.owner}</strong> wanted to bring his offline classroom online, Himanshu pitched the vision, earned {SITE.owner} &amp; {SITE.coFounder}&rsquo;s trust, and hand-wrote every piece of <strong className="text-white">{SITE.name}</strong> completely from scratch — without using any pre-built LMS template.
             </p>
 
             <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">
