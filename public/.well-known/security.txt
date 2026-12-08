@@ -1,0 +1,4 @@
+Contact: mailto:info@sarvodayadhyeta.online
+Preferred-Languages: en, hi
+Canonical: https://sarvodayadhyeta.online/.well-known/security.txt
+Policy: https://sarvodayadhyeta.online/privacy-policy

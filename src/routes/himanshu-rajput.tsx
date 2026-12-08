@@ -46,6 +46,7 @@ export const Route = createFileRoute("/himanshu-rajput")({
               name: "Himanshu Rajput",
               alternateName: ["Extreme OG"],
               url: "https://sarvodayadhyeta.online/himanshu-rajput",
+              sameAs: ["https://www.linkedin.com/in/himanshu-dev"],
               homeLocation: {
                 "@type": "Place",
                 name: "Kasganj, Uttar Pradesh, India",

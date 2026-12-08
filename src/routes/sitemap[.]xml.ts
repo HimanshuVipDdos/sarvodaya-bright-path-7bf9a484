@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 
-const BASE_URL = "";
+const BASE_URL = "https://sarvodayadhyeta.online";
 
 interface SitemapEntry {
   path: string;
@@ -26,6 +26,9 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/free-study-material", changefreq: "weekly", priority: "0.7" },
           { path: "/notifications", changefreq: "daily", priority: "0.8" },
           { path: "/contact", changefreq: "monthly", priority: "0.6" },
+          { path: "/privacy-policy", changefreq: "monthly", priority: "0.5" },
+          { path: "/terms-and-conditions", changefreq: "monthly", priority: "0.5" },
+          { path: "/refund-policy", changefreq: "monthly", priority: "0.5" },
           { path: "/auth", changefreq: "monthly", priority: "0.4" },
         ];
         const urls = entries.map(

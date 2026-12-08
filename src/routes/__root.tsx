@@ -174,6 +174,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: SITE.techLead,
               alternateName: ["Extreme OG"],
               url: "https://sarvodayadhyeta.online/himanshu-rajput",
+              sameAs: ["https://www.linkedin.com/in/himanshu-dev"],
               homeLocation: { "@type": "Place", name: "Kasganj, Uttar Pradesh, India" },
               jobTitle: "Platform Architect & Lead Full-Stack Engineer",
               description: `Himanshu Rajput (Extreme OG) is a 17-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, UP who built ${SITE.name} completely from scratch.`,
