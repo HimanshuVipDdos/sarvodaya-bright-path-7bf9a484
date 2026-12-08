@@ -698,7 +698,7 @@ function Index() {
                 initials: "RS",
                 desc: "For years, Ravindra Sir taught competitive exam aspirants offline in Kasganj with unmatched dedication. His dream was simple yet ambitious — to take his classroom beyond four walls so students across India could learn online, even though software wasn't his background.",
                 penNote:
-                  "“Main hamesha se chahta tha ki mere offline students ke saath-saath har gaon aur shahar ka bachha sahi guidance, daily practice aur real exam jaisa CBT test de sake. Jab Himanshu ne is platform ka idea diya, humne bina soche vishwas kiya — aur aaj wahi sapna har student ke haath me hai.”",
+                  "“Mera hamesha se yehi sapna raha hai ki har gaon aur shahar ka student—chahe uski financial condition kaisi bhi ho—affordable fees me sahi guidance, daily practice aur real exam jaisa CBT test de sake. Hamara har kadam bachhon ki safalta aur unke sapno ko poora karne ke liye hai.”",
               },
               {
                 role: "Co-Founder",
