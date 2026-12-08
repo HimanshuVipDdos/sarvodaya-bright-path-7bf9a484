@@ -158,6 +158,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               name: SITE.name,
               url: "https://sarvodayadhyeta.online",
               description: SITE.tagline,
+              email: SITE.email,
+              telephone: `+${SITE.phoneDigits}`,
+              areaServed: "IN",
+              sameAs: ["https://www.linkedin.com/in/himanshu-dev"],
+              contactPoint: {
+                "@type": "ContactPoint",
+                telephone: `+${SITE.supportPhoneDigits}`,
+                contactType: "customer support",
+                areaServed: "IN",
+                availableLanguage: ["English", "Hindi"],
+              },
               address: {
                 "@type": "PostalAddress",
                 addressLocality: "Kasganj",
@@ -185,6 +196,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
     links: [
+      { rel: "canonical", href: "https://sarvodayadhyeta.online" },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
