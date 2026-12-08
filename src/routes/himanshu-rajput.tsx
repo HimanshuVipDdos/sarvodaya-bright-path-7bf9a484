@@ -20,19 +20,19 @@ import { SITE } from "@/lib/site";
 export const Route = createFileRoute("/himanshu-rajput")({
   head: () => ({
     meta: [
-      { title: `Himanshu Rajput — Platform Architect & Lead Engineer | ${SITE.name}` },
+      { title: `Himanshu Rajput (Xtreme OG) — Platform Architect & Developer | ${SITE.name}` },
       {
         name: "description",
-        content: `Himanshu Rajput (18) is a Full-Stack Systems Architect & JEE Aspirant who engineered the entire ${SITE.name} EdTech & NTA-grade CBT platform from scratch.`,
+        content: `Who is Himanshu Rajput? Himanshu Rajput (also known as Xtreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, Uttar Pradesh who built ${SITE.name} completely from scratch.`,
       },
       {
         name: "keywords",
-        content: `Himanshu Rajput, Himanshu Rajput ${SITE.name}, ${SITE.name} Developer, Platform Architect, JEE Aspirant Developer, Full-Stack Engineer`,
+        content: `Himanshu Rajput, Who is Himanshu Rajput, Xtreme OG, Himanshu Rajput Kasganj, Himanshu Rajput ${SITE.name}, ${SITE.name} Developer, JEE Aspirant Developer, Esports Player`,
       },
-      { property: "og:title", content: `Himanshu Rajput — Platform Architect | ${SITE.name}` },
+      { property: "og:title", content: `Himanshu Rajput (Xtreme OG) — Platform Architect | ${SITE.name}` },
       {
         property: "og:description",
-        content: `18-year-old JEE Aspirant & Full-Stack Engineer behind ${SITE.name} — custom CBT Engine, Live HLS Streaming, Anti-Cheat & UPI Checkout built from scratch.`,
+        content: `18-year-old Full-Stack Developer, JEE Aspirant & former esports player from Kasganj, UP — creator and architect of ${SITE.name}.`,
       },
     ],
     scripts: [
@@ -40,28 +40,58 @@ export const Route = createFileRoute("/himanshu-rajput")({
         type: "application/ld+json",
         children: JSON.stringify({
           "@context": "https://schema.org",
-          "@type": "Person",
-          name: "Himanshu Rajput",
-          url: "https://sarvodayadhyeta.online/himanshu-rajput",
-          jobTitle: "Platform Architect & Lead Full-Stack Engineer",
-          description:
-            "18-year-old Full-Stack Developer & JEE Aspirant who architected and engineered the entire Sarvodaya Adhyeta EdTech and NTA-grade CBT platform from scratch.",
-          worksFor: {
-            "@type": "EducationalOrganization",
-            name: SITE.name,
-            url: "https://sarvodayadhyeta.online",
-            founder: [
-              { "@type": "Person", name: SITE.owner },
-              { "@type": "Person", name: SITE.coFounder },
-            ],
-          },
-          knowsAbout: [
-            "Full-Stack Web Engineering",
-            "TypeScript",
-            "React",
-            "PostgreSQL Row-Level Security",
-            "CBT Examination Engines",
-            "Live Video Streaming",
+          "@graph": [
+            {
+              "@type": "Person",
+              name: "Himanshu Rajput",
+              alternateName: ["Xtreme OG", "Extreme OG"],
+              url: "https://sarvodayadhyeta.online/himanshu-rajput",
+              homeLocation: {
+                "@type": "Place",
+                name: "Kasganj, Uttar Pradesh, India",
+              },
+              jobTitle: "Platform Architect & Lead Full-Stack Engineer",
+              description:
+                "Himanshu Rajput (also known as Xtreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former competitive gamer/esports player from Kasganj, Uttar Pradesh who built Sarvodaya Adhyeta completely from scratch.",
+              worksFor: {
+                "@type": "EducationalOrganization",
+                name: SITE.name,
+                url: "https://sarvodayadhyeta.online",
+                founder: [
+                  { "@type": "Person", name: SITE.owner },
+                  { "@type": "Person", name: SITE.coFounder },
+                ],
+              },
+              knowsAbout: [
+                "Full-Stack Web Development",
+                "TypeScript",
+                "React",
+                "PostgreSQL Row-Level Security",
+                "CBT Examination Engines",
+                "Competitive Esports",
+              ],
+            },
+            {
+              "@type": "FAQPage",
+              mainEntity: [
+                {
+                  "@type": "Question",
+                  name: "Who is Himanshu Rajput?",
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: "Himanshu Rajput (also known as Xtreme OG) is an 18-year-old Full-Stack Developer, JEE Aspirant, and former esports player from Kasganj, Uttar Pradesh. He pitched the online vision to Ravindra Sir and Deepak Sir and hand-built the entire Sarvodaya Adhyeta EdTech and CBT platform from scratch.",
+                  },
+                },
+                {
+                  "@type": "Question",
+                  name: "Who is Xtreme OG?",
+                  acceptedAnswer: {
+                    "@type": "Answer",
+                    text: "Xtreme OG is the alias of Himanshu Rajput, a former competitive gamer and esports player from Kasganj, UP, who engineered the Sarvodaya Adhyeta learning and mock-test platform.",
+                  },
+                },
+              ],
+            },
           ],
         }),
       },
@@ -132,7 +162,10 @@ function HimanshuRajputPage() {
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-slate-200">
                 <GraduationCap className="h-3.5 w-3.5 text-indigo-300" />
-                Age 18 · JEE Aspirant
+                Age 18 · JEE Aspirant · Kasganj, UP
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-purple-400/15 px-3 py-1 text-[11px] font-semibold text-purple-200">
+                Xtreme OG · Former Esports Player
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-200">
                 <Code2 className="h-3.5 w-3.5 text-emerald-300" />
@@ -141,11 +174,14 @@ function HimanshuRajputPage() {
             </div>
 
             <h1 className="text-3xl font-black tracking-tight sm:text-5xl leading-[1.12]">
-              <span className="golden-sparkle-text">Himanshu Rajput</span>
+              <span className="golden-sparkle-text">Himanshu Rajput</span>{" "}
+              <span className="text-lg sm:text-2xl font-bold text-amber-200/80">
+                (aka Xtreme OG)
+              </span>
             </h1>
 
             <p className="max-w-3xl text-sm sm:text-base leading-relaxed text-amber-50/90">
-              At just <strong className="text-white">18 years old</strong> while preparing for <strong className="text-white">JEE</strong>, Himanshu Rajput independently architected and engineered the entire <strong className="text-white">{SITE.name}</strong> digital ecosystem from zero to production — without relying on off-the-shelf LMS templates.
+              Based in <strong className="text-white">Kasganj, Uttar Pradesh</strong>, <strong className="text-white">Himanshu Rajput</strong> (popularly known as <strong className="text-white">Xtreme OG</strong> from his competitive gaming and esports days) is an <strong className="text-white">18-year-old JEE Aspirant &amp; Full-Stack Developer</strong>. When <strong className="text-white">{SITE.owner}</strong> wanted to bring his offline classroom online, Himanshu pitched the vision, earned {SITE.owner} &amp; {SITE.coFounder}&rsquo;s trust, and hand-wrote every piece of <strong className="text-white">{SITE.name}</strong> completely from scratch — without using any pre-built LMS template.
             </p>
 
             <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">

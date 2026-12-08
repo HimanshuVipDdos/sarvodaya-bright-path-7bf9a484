@@ -1,9 +1,11 @@
 export const SITE = {
   name: "Sarvodaya Adhyeta",
   tagline: "Premium coaching for India's top competitive exams",
-  owner: "Ravindr Sir",
+  owner: "Ravindra Sir",
   coFounder: "Deepak Sir",
   techLead: "Himanshu Rajput",
+  techAlias: "Xtreme OG",
+  location: "Kasganj, Uttar Pradesh, India",
   phone: "+91 93540 49870",
   phoneDigits: "919354049870",
   supportPhone: "+91 97190 78038",
