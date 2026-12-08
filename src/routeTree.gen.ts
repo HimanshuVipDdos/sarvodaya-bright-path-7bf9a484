@@ -20,6 +20,7 @@ import { Route as CurrentAffairsRouteImport } from './routes/current-affairs'
 import { Route as FacultyRouteImport } from './routes/faculty'
 import { Route as FreeStudyMaterialRouteImport } from './routes/free-study-material'
 import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as HimanshuRajputRouteImport } from './routes/himanshu-rajput'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as RefundPolicyRouteImport } from './routes/refund-policy'
@@ -121,6 +122,11 @@ const FreeStudyMaterialRoute = FreeStudyMaterialRouteImport.update({
 const GalleryRoute = GalleryRouteImport.update({
   id: '/gallery',
   path: '/gallery',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HimanshuRajputRoute = HimanshuRajputRouteImport.update({
+  id: '/himanshu-rajput',
+  path: '/himanshu-rajput',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -402,6 +408,7 @@ export interface FileRoutesByFullPath {
   '/faculty': typeof FacultyRoute
   '/free-study-material': typeof FreeStudyMaterialRoute
   '/gallery': typeof GalleryRoute
+  '/himanshu-rajput': typeof HimanshuRajputRoute
   '/notifications': typeof NotificationsRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -462,6 +469,7 @@ export interface FileRoutesByTo {
   '/faculty': typeof FacultyRoute
   '/free-study-material': typeof FreeStudyMaterialRoute
   '/gallery': typeof GalleryRoute
+  '/himanshu-rajput': typeof HimanshuRajputRoute
   '/notifications': typeof NotificationsRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -520,6 +528,7 @@ export interface FileRoutesById {
   '/faculty': typeof FacultyRoute
   '/free-study-material': typeof FreeStudyMaterialRoute
   '/gallery': typeof GalleryRoute
+  '/himanshu-rajput': typeof HimanshuRajputRoute
   '/notifications': typeof NotificationsRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/refund-policy': typeof RefundPolicyRoute
@@ -582,6 +591,7 @@ export interface FileRouteTypes {
     | '/faculty'
     | '/free-study-material'
     | '/gallery'
+    | '/himanshu-rajput'
     | '/notifications'
     | '/privacy-policy'
     | '/refund-policy'
@@ -642,6 +652,7 @@ export interface FileRouteTypes {
     | '/faculty'
     | '/free-study-material'
     | '/gallery'
+    | '/himanshu-rajput'
     | '/notifications'
     | '/privacy-policy'
     | '/refund-policy'
@@ -699,6 +710,7 @@ export interface FileRouteTypes {
     | '/faculty'
     | '/free-study-material'
     | '/gallery'
+    | '/himanshu-rajput'
     | '/notifications'
     | '/privacy-policy'
     | '/refund-policy'
@@ -761,6 +773,7 @@ export interface RootRouteChildren {
   FacultyRoute: typeof FacultyRoute
   FreeStudyMaterialRoute: typeof FreeStudyMaterialRoute
   GalleryRoute: typeof GalleryRoute
+  HimanshuRajputRoute: typeof HimanshuRajputRoute
   NotificationsRoute: typeof NotificationsRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   RefundPolicyRoute: typeof RefundPolicyRoute
@@ -847,6 +860,13 @@ declare module '@tanstack/react-router' {
       path: '/gallery'
       fullPath: '/gallery'
       preLoaderRoute: typeof GalleryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/himanshu-rajput': {
+      id: '/himanshu-rajput'
+      path: '/himanshu-rajput'
+      fullPath: '/himanshu-rajput'
+      preLoaderRoute: typeof HimanshuRajputRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -1350,6 +1370,7 @@ const rootRouteChildren: RootRouteChildren = {
   FacultyRoute: FacultyRoute,
   FreeStudyMaterialRoute: FreeStudyMaterialRoute,
   GalleryRoute: GalleryRoute,
+  HimanshuRajputRoute: HimanshuRajputRoute,
   NotificationsRoute: NotificationsRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   RefundPolicyRoute: RefundPolicyRoute,
