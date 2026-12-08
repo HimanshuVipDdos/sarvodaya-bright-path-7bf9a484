@@ -681,20 +681,20 @@ function Index() {
             {[
               {
                 role: "Founder",
-                name: faculty.find((f) => f.name.toLowerCase().includes("ravind"))?.name || SITE.owner,
-                photo: faculty.find((f) => f.name.toLowerCase().includes("ravind"))?.photo_url || null,
-                desc: "Ravindra Sir taught offline in Kasganj for years and always dreamed of taking his classes online for students across India — even though building tech wasn't his background.",
+                name: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("ravind"))?.name || SITE.owner,
+                photo: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("ravind"))?.photo_url || null,
+                desc: "For years, Ravindra Sir taught competitive exam aspirants offline in Kasganj with unmatched dedication. His dream was simple yet ambitious — to take his classroom beyond four walls so students in every village and town could learn online. Even though building software wasn't his background, his belief in students never wavered.",
               },
               {
                 role: "Co-Founder",
-                name: faculty.find((f) => f.name.toLowerCase().includes("deepak"))?.name || SITE.coFounder,
-                photo: faculty.find((f) => f.name.toLowerCase().includes("deepak"))?.photo_url || null,
-                desc: "Deepak Sir co-founded Sarvodaya Adhyeta with Ravindra Sir to drive structured batch mentorship, daily practice discipline, and student-first guidance.",
+                name: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("deepak"))?.name || SITE.coFounder,
+                photo: (data.faculty ?? []).find((f: any) => f.name.toLowerCase().includes("deepak"))?.photo_url || null,
+                desc: "Deepak Sir joined hands with Ravindra Sir as Co-Founder to build a disciplined, result-oriented academic culture. Together they shaped structured batches, daily practice sheets, and personal mentorship — ensuring every student receives real guidance, not just recorded videos.",
               },
             ].map((leader) => (
               <div
                 key={leader.role}
-                className="flex flex-col sm:flex-row items-center sm:items-start gap-5 rounded-3xl border border-slate-200 bg-slate-50/60 p-6 shadow-2xs"
+                className="flex flex-col sm:flex-row items-center sm:items-start gap-5 rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-7 shadow-2xs hover:border-indigo-200 transition"
               >
                 <FacultyAvatar name={leader.name} photoUrl={leader.photo} />
                 <div className="text-center sm:text-left">
@@ -708,20 +708,25 @@ function Index() {
             ))}
           </div>
 
-          <div className="mt-6 rounded-3xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/70 via-white to-amber-50/60 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed text-center sm:text-left">
-              <strong>The Digital Leap:</strong> {SITE.techLead} ({SITE.techAlias}) pitched the online platform idea to {SITE.owner} &amp; {SITE.coFounder}, earned their trust, and engineered the entire platform from scratch by hand.
-            </p>
-            <div className="flex shrink-0 gap-2.5">
+          <div className="golden-dark-banner mt-6 rounded-3xl p-6 sm:p-8 text-white flex flex-col lg:flex-row items-center justify-between gap-6">
+            <div className="relative z-10 space-y-2 text-center lg:text-left max-w-3xl">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-amber-300">
+                How It All Came Together
+              </div>
+              <p className="text-sm sm:text-base text-amber-50/95 leading-relaxed">
+                When <strong className="text-white">{SITE.owner}</strong> wanted to bring his offline teaching online, <strong className="text-white">{SITE.techLead} ({SITE.techAlias})</strong> — an 18-year-old JEE aspirant &amp; full-stack developer from Kasganj — pitched the complete digital vision. <strong className="text-white">{SITE.owner}</strong> and <strong className="text-white">{SITE.coFounder}</strong> trusted the idea, and Himanshu hand-wrote the entire <strong className="text-white">{SITE.name}</strong> platform from scratch.
+              </p>
+            </div>
+            <div className="relative z-10 flex shrink-0 flex-wrap justify-center gap-3">
               <Link
                 to="/about"
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20 transition"
               >
                 Read Full Story
               </Link>
               <Link
                 to="/himanshu-rajput"
-                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-slate-800"
+                className="rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition"
               >
                 Meet {SITE.techLead} →
               </Link>
