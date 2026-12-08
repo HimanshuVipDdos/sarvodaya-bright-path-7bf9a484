@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BatchCard } from "@/components/edtech/batch-card";
 import { cn, getStorageUrl, isClassLiveNow } from "@/lib/utils";
+import { SITE } from "@/lib/site";
 
 const batchesQuery = queryOptions({
   queryKey: ["batches", "all"],
@@ -42,7 +43,7 @@ const batchesQuery = queryOptions({
 export const Route = createFileRoute("/batches")({
   head: () => ({
     meta: [
-      { title: "Batches — Sarvodaya Adhyeta" },
+      { title: `Batches — ${SITE.name}` },
       { name: "description", content: "Competitive exam batches: UP Police, SSC, Railway, Banking, Teaching, UPSC/UPPSC and more." },
     ],
   }),
@@ -55,6 +56,10 @@ function BatchesPage() {
   if (pathname !== "/batches" && pathname !== "/batches/") {
     return <Outlet />;
   }
+  return <BatchesCatalog />;
+}
+
+function BatchesCatalog() {
   const { data: batches } = useSuspenseQuery(batchesQuery);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("All");

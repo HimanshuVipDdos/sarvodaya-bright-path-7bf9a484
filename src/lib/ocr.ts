@@ -191,8 +191,8 @@ function parseQuestionBlock(block: string, index: number): Omit<ParsedQuestion, 
 
   // Extract question text, 4 options, and any following explanation/solution
   let questionText = "";
-  let optionLines: string[] = [];
-  let explanationLines: string[] = [];
+  const optionLines: string[] = [];
+  const explanationLines: string[] = [];
   let foundFirstOption = false;
   let parsedOptionCount = 0;
 
@@ -484,7 +484,7 @@ export function parseFromJSON(
     if (!optC) optC = String(item.option_c || item.optionC || item.opt_c || item.c || item.C || "").trim();
     if (!optD) optD = String(item.option_d || item.optionD || item.opt_d || item.d || item.D || "").trim();
 
-    let rawAns = String(
+    const rawAns = String(
       item.correct_option ||
       item.correctOption ||
       item.correct_answer ||

@@ -356,7 +356,7 @@ function FieldsForm({
             {f.type === "boolean" && (
               <div className="mt-2 flex items-center gap-2">
                 <Switch checked={Boolean(v)} onCheckedChange={(c) => set(f.name, c)} />
-                <span className="text-sm text-muted-foreground">{Boolean(v) ? "Yes" : "No"}</span>
+                <span className="text-sm text-muted-foreground">{v ? "Yes" : "No"}</span>
               </div>
             )}
             {(f.type === "text" || f.type === "url" || f.type === "array") && (
@@ -485,7 +485,6 @@ function ImageUploadField({
     <div className="space-y-2">
       {value ? (
         <div className="relative overflow-hidden rounded-2xl border border-border/60">
-          {/* eslint-disable-next-line jsx-a11y/img-redundant-alt */}
           <img src={value} alt="Cover preview" className="h-40 w-full object-cover" />
           <Button
             type="button"
