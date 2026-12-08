@@ -67,12 +67,12 @@ export function SiteFooter() {
             <div>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <span>Founded by <strong className="font-semibold text-foreground">{SITE.owner}</strong> · Co-founded by <strong className="font-semibold text-foreground">{SITE.coFounder}</strong></span>
+              <span>·</span>
               <Link
                 to="/himanshu-rajput"
-                className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-amber-500/10 px-3 py-1 text-[11px] font-semibold text-foreground shadow-xs hover:border-amber-500/50 transition"
+                className="hover:text-foreground transition-colors"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                Architected &amp; Engineered by <span className="bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text font-bold text-transparent dark:from-indigo-400 dark:to-purple-400">{SITE.techLead}</span> →
+                Architected &amp; Engineered by <strong className="font-semibold text-foreground">{SITE.techLead}</strong>
               </Link>
             </div>
           </div>

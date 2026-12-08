@@ -707,7 +707,7 @@ function Index() {
                 initials: "DS",
                 desc: "Deepak Sir joined hands with Ravindra Sir as Co-Founder to build a disciplined, result-oriented academic culture. Together they shaped structured batches, daily practice sheets, and personal mentorship for every aspirant.",
                 penNote:
-                  "“Har student humare liye sirf ek roll number nahi, ek poore parivaar ka bharosa hota hai. Jab bachha thak jaaye ya marks kam aayein, tab uska haath tham kar aage badhana hi asli shikshak ka dharm hai — aur jab tak aapki manzil nahi mil jaati, hum aapke saath khade hain.”",
+                  "“Mehnat aur sahi direction mil jaaye toh koi bhi exam mushkil nahi hota. Humara focus sirf syllabus khatam karwana nahi, balki har student ke doubts clear karke unhe selection ke liye taiyaar karna hai.”",
               },
             ].map((leader) => (
               <div
