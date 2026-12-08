@@ -43,6 +43,7 @@ export function SiteFooter() {
               <h4 className="text-sm font-semibold">Explore</h4>
               <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                 <li><Link to="/" className="hover:text-primary">Home</Link></li>
+                <li><Link to="/about" className="hover:text-primary">About &amp; Founders</Link></li>
                 <li><Link to="/batches" className="hover:text-primary">Batches</Link></li>
                 <li><Link to="/mock-tests" className="hover:text-primary">Free Mock Tests</Link></li>
                 <li><Link to="/results" className="hover:text-primary">Results</Link></li>

@@ -662,6 +662,74 @@ function Index() {
         </section>
       )}
 
+      {/* ABOUT FOUNDER, CO-FOUNDER & ORIGIN STORY */}
+      <section className="py-16 sm:py-20 bg-white border-t border-slate-100">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-indigo-600">
+              Leadership &amp; Origin Story
+            </div>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold text-slate-900">
+              Meet the Founders Behind {SITE.name}
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-slate-600">
+              How an offline classroom in Kasganj transformed into a modern digital learning ecosystem.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {[
+              {
+                role: "Founder",
+                name: faculty.find((f) => f.name.toLowerCase().includes("ravind"))?.name || SITE.owner,
+                photo: faculty.find((f) => f.name.toLowerCase().includes("ravind"))?.photo_url || null,
+                desc: "Ravindra Sir taught offline in Kasganj for years and always dreamed of taking his classes online for students across India — even though building tech wasn't his background.",
+              },
+              {
+                role: "Co-Founder",
+                name: faculty.find((f) => f.name.toLowerCase().includes("deepak"))?.name || SITE.coFounder,
+                photo: faculty.find((f) => f.name.toLowerCase().includes("deepak"))?.photo_url || null,
+                desc: "Deepak Sir co-founded Sarvodaya Adhyeta with Ravindra Sir to drive structured batch mentorship, daily practice discipline, and student-first guidance.",
+              },
+            ].map((leader) => (
+              <div
+                key={leader.role}
+                className="flex flex-col sm:flex-row items-center sm:items-start gap-5 rounded-3xl border border-slate-200 bg-slate-50/60 p-6 shadow-2xs"
+              >
+                <FacultyAvatar name={leader.name} photoUrl={leader.photo} />
+                <div className="text-center sm:text-left">
+                  <span className="inline-block rounded-full bg-indigo-100 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                    {leader.role}
+                  </span>
+                  <h3 className="mt-1.5 text-xl font-extrabold text-slate-900">{leader.name}</h3>
+                  <p className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-600">{leader.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-6 rounded-3xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/70 via-white to-amber-50/60 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed text-center sm:text-left">
+              <strong>The Digital Leap:</strong> {SITE.techLead} ({SITE.techAlias}) pitched the online platform idea to {SITE.owner} &amp; {SITE.coFounder}, earned their trust, and engineered the entire platform from scratch by hand.
+            </p>
+            <div className="flex shrink-0 gap-2.5">
+              <Link
+                to="/about"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              >
+                Read Full Story
+              </Link>
+              <Link
+                to="/himanshu-rajput"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-slate-800"
+              >
+                Meet {SITE.techLead} →
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* QUICK INQUIRY / ADMISSIONS FORM */}
       {pageConfig.inquiry_section_enabled && (
         <section className="py-16 sm:py-20 bg-slate-50/70">
