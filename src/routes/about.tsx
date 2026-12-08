@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Section } from "@/components/section";
 import { SITE } from "@/lib/site";
 import { GraduationCap, Target, Heart, Sparkles, Cpu, ShieldCheck, Zap, Layers } from "lucide-react";
@@ -54,8 +54,16 @@ function AboutPage() {
               </span>
             </h2>
             <p className="text-sm leading-relaxed text-slate-300">
-              Every line of {SITE.name}&rsquo;s digital ecosystem — from the real-time NTA-grade CBT Engine, bilingual KaTeX &amp; interactive diagram renderer, and anti-cheat proctoring to live HLS streaming and automated scholarship result pipelines — is architected and built by <strong className="text-white">{SITE.techLead}</strong>.
+              Every line of {SITE.name}&rsquo;s digital ecosystem — from the real-time NTA-grade CBT Engine, bilingual KaTeX &amp; interactive diagram renderer, and anti-cheat proctoring to live HLS streaming and automated scholarship result pipelines — is architected and built from scratch by <strong className="text-white">{SITE.techLead}</strong> (18, JEE Aspirant &amp; Full-Stack Engineer).
             </p>
+            <div>
+              <Link
+                to="/himanshu-rajput"
+                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-4 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/25 transition"
+              >
+                View Engineering Portfolio &amp; Stack →
+              </Link>
+            </div>
           </div>
           <div className="grid shrink-0 grid-cols-1 gap-2.5 sm:grid-cols-3 md:grid-cols-1">
             {[
