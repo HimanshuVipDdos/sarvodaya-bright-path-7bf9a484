@@ -1,0 +1,22 @@
+# Sarvodaya Adhyeta
+
+> Sarvodaya Adhyeta (https://sarvodayadhyeta.online) is an Indian EdTech and competitive exam coaching platform founded by Ravindra Sir and co-founded by Deepak Sir in Kasganj, Uttar Pradesh, with the digital platform architected and engineered by Himanshu Rajput. It offers structured online batches, live classes, recorded lectures, Computer-Based Tests (CBT), PYQ practice, and mentorship for UP Police, SSC, Railway, Banking, Teaching (UPTET/SuperTET), and UPSC/UPPSC aspirants.
+
+## Key Pages
+- [Home](https://sarvodayadhyeta.online/): Overview of batches, faculty, 780+ student selections, and platform features.
+- [Batches & Courses](https://sarvodayadhyeta.online/batches): Active competitive exam batches with syllabus, schedule, and enrollment.
+- [Selections & Results](https://sarvodayadhyeta.online/results): Verified Hall of Fame showcasing student selections across UP Police, SSC CGL, RRB NTPC, and Teaching exams.
+- [About Us](https://sarvodayadhyeta.online/about): Story of Sarvodaya Adhyeta, Founder Ravindra Sir, Co-Founder Deepak Sir, and Architect Himanshu Rajput.
+- [Lead Engineer](https://sarvodayadhyeta.online/himanshu-rajput): Profile of Himanshu Rajput (Extreme OG), Platform Architect & Lead Engineer.
+- [Contact & Support](https://sarvodayadhyeta.online/contact): Official Kasganj center address, email, and WhatsApp support.
+- [Privacy Policy](https://sarvodayadhyeta.online/privacy-policy): Data privacy and student information policy.
+- [Terms & Conditions](https://sarvodayadhyeta.online/terms): Platform terms of service.
+- [Refund & Cancellation Policy](https://sarvodayadhyeta.online/refund-policy): Course enrollment refund policy.
+
+## Core Exam Categories
+- UP Police Constable & SI
+- SSC CGL, CHSL, MTS, GD
+- Railway RRB NTPC & Group D
+- Banking (IBPS, SBI)
+- Teaching (UPTET, SuperTET, CTET)
+- UPSC & UPPSC Foundation
