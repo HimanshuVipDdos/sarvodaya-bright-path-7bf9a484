@@ -16,7 +16,7 @@ function getSupabaseAdmin() {
   });
 }
 
-const MAIN_ADMIN_EMAIL = "hr152830@gmail.com";
+const MAIN_ADMIN_EMAIL = "info.vertexsupport@gmail.com";
 
 function generateTicketCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
