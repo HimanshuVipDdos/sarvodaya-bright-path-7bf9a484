@@ -119,9 +119,9 @@ export const updateSupportTicketStatus = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
-    // Automatically send a warm 40-50 word email to the student when resolved or updated
+    // Automatically send a warm 40-50 word email to the student on status update
     const resendKey = process.env.RESEND_API_KEY;
-    if (resendKey && updated?.user_email && (data.status === "resolved" || data.status === "open")) {
+    if (resendKey && updated?.user_email) {
       const fromEmail =
         process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
       const studentName = updated.user_name || "Aspirant";
