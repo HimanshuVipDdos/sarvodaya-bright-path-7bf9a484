@@ -104,7 +104,7 @@ export const listAllSupportTickets = createServerFn({ method: "GET" }).handler(a
 
 export const updateSupportTicketStatus = createServerFn({ method: "POST" })
   .inputValidator(
-    (d: { id: string; status: "open" | "in_review" | "resolved"; admin_reply?: string }) => d,
+    (d: { id: string; status: "open" | "in_review" | "resolved" | "not_resolved"; admin_reply?: string }) => d,
   )
   .handler(async ({ data }) => {
     const admin = getSupabaseAdmin();

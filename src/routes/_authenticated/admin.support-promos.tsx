@@ -59,7 +59,7 @@ function AdminSupportPromosPage() {
   });
 
   const updateTicketMutation = useMutation({
-    mutationFn: (vars: { id: string; status: "open" | "in_review" | "resolved"; admin_reply?: string }) =>
+    mutationFn: (vars: { id: string; status: "open" | "in_review" | "resolved" | "not_resolved"; admin_reply?: string }) =>
       updateSupportTicketStatus({ data: vars }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-support-tickets"] });
@@ -388,7 +388,7 @@ function AdminSupportPromosPage() {
                       onClick={() =>
                         updateTicketMutation.mutate({
                           id: t.id,
-                          status: "open",
+                          status: "not_resolved",
                           admin_reply: replyMap[t.id] ?? t.admin_reply,
                         })
                       }
