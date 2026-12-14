@@ -1615,8 +1615,8 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               </div>
             </div>
 
-            {/* Interactive Options Cards */}
-            <div className="space-y-3 pt-2 min-w-0">
+            {/* Interactive Options Cards (2-col grid on desktop so diagram options fit without scrolling) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 min-w-0">
               {(["a", "b", "c", "d"] as const).map((opt) => {
                 const optText = currentQ[`option_${opt}`];
                 if (!optText) return null;

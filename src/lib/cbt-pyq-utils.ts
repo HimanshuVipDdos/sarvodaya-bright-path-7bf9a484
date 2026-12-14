@@ -259,22 +259,28 @@ export function parseQuestionRichContent(
   let hint = "";
 
   // 1. Extract Solution block (must come before Hint if placed after, or split cleanly)
-  const solSplit = work.split(/<!--\s*SOLUTION\s*-->|\[SOLUTION\]:|---SOLUTION---/i);
+  const solSplit = work.split(/<!--\s*SOLUTION\s*-->|\[SOLUTION\]:?|---SOLUTION---/i);
   if (solSplit.length > 1) {
     work = solSplit[0];
     explanation = solSplit.slice(1).join("\n").trim();
   }
 
-  // 2. Extract Hint block (<!-- HINT -->...<!-- /HINT --> or [HINT]: ...)
+  // 2. Extract Hint block (<!-- HINT -->...<!-- /HINT -->, [Hint (...): ...], or [HINT]: ...)
   const hintBlockMatch = work.match(/<!--\s*HINT\s*-->([\s\S]*?)<!--\s*\/HINT\s*-->/i);
   if (hintBlockMatch) {
     hint = hintBlockMatch[1].trim();
     work = work.replace(hintBlockMatch[0], "");
   } else {
-    const hintBracket = work.match(/\[HINT\]:([\s\S]*)$/i);
-    if (hintBracket) {
-      hint = hintBracket[1].trim();
-      work = work.replace(hintBracket[0], "");
+    const hintInlineBracket = work.match(/\[Hint\s*\([^)]*\):\s*([^\]]+)\]/i);
+    if (hintInlineBracket) {
+      hint = hintInlineBracket[1].trim();
+      work = work.replace(hintInlineBracket[0], "");
+    } else {
+      const hintBracket = work.match(/\[HINT\]:([\s\S]*)$/i);
+      if (hintBracket) {
+        hint = hintBracket[1].trim();
+        work = work.replace(hintBracket[0], "");
+      }
     }
   }
 

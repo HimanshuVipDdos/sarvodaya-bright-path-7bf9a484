@@ -415,15 +415,18 @@ export function MathText({
         if (diagMatch) {
           const diagUrl = diagMatch[1].trim();
           return (
-            <span key={`diag-${segIdx}`} className="relative my-2 inline-block overflow-hidden rounded-lg shadow-sm bg-white">
+            <span key={`diag-${segIdx}`} className="relative my-1.5 inline-block overflow-hidden rounded-lg shadow-sm bg-white">
               <img
                 src={diagUrl}
                 alt="Diagram"
                 loading="lazy"
-                className="max-w-full max-h-[320px] object-contain block"
+                className={cn(
+                  "max-w-full object-contain block",
+                  inline ? "max-h-36" : "max-h-[260px]",
+                )}
               />
-              <span className="pointer-events-none absolute bottom-1 right-1.5 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-600 shadow-2xs">
-                Sarvodaya Adhyeta
+              <span className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[11px] font-bold tracking-[0.22em] uppercase text-slate-600/20">
+                © Sarvodaya Adhyeta
               </span>
             </span>
           );
