@@ -36,6 +36,22 @@ const FAQ_ITEMS = [
     q: "Notes or DPP PDF not downloading?",
     a: "Ensure pop-ups/downloads are allowed in your browser for sarvodayadhyeta.online, or try opening the PDF in a new tab.",
   },
+  {
+    q: "Promo code not applying at checkout?",
+    a: "Make sure you type the promo code in UPPERCASE without extra spaces. Some creator codes have a usage limit or expiry date.",
+  },
+  {
+    q: "Paid twice or transaction failed during UPI payment?",
+    a: "Keep your 12-digit UTR/reference number ready and raise a complaint below or email info.vertexsupport@gmail.com. Verified duplicate payments are refunded within 5–7 business days.",
+  },
+  {
+    q: "How to switch my exam goal (JEE Main / UP Police / SSC)?",
+    a: "Go to Test Series or Practice and use the 'Select Your Exam' bar at the top to filter only your target exam's papers.",
+  },
+  {
+    q: "How do I update my name or mobile number?",
+    a: "You can update your Full Name and Mobile Number right above on this My Profile page and click 'Save changes'.",
+  },
 ];
 
 export function SupportCenter({
