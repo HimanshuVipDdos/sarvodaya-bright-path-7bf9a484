@@ -445,7 +445,7 @@ function Index() {
                 <Sparkles className="h-3.5 w-3.5" /> JEE Main 2027 Target Pack
               </span>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Unique 1,000 PYQs — Zero-Duplicate High-Yield Bank
+                Unique 1,500 PYQs — Zero-Duplicate High-Yield Bank
               </h2>
               <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
                 Curated from 164 JEE Main papers (2019–2026) using newest-first priority, stem deduplication, and chapter-wise round-robin selection — so every repeated NTA concept feels familiar in the exam hall.
@@ -453,7 +453,7 @@ function Index() {
               <div className="grid gap-2.5 sm:grid-cols-2 pt-2 text-xs text-slate-200">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>Physics (334) · Chemistry (333) · Maths (333)</span>
+                  <span>Physics (500) · Chemistry (500) · Maths (500)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -473,7 +473,7 @@ function Index() {
             <div className="rounded-3xl border border-white/15 bg-white/5 p-6 sm:p-7 backdrop-blur-sm space-y-4">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">Complete 1,000 PYQs Pack</div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">Complete 1,500 PYQs Pack</div>
                   <div className="mt-1 flex items-baseline gap-2.5">
                     <span className="text-3xl font-black text-white">₹199</span>
                     <span className="text-sm text-slate-400 line-through">₹999</span>
@@ -482,14 +482,14 @@ function Index() {
                 </div>
               </div>
               <p className="text-xs text-slate-300">
-                Includes full access to Physics Top 334, Chemistry Top 333, and Mathematics Top 333 Practice Sets until JEE Main 2027.
+                Includes full access to Physics Top 500, Chemistry Top 500, and Mathematics Top 500 Practice Sets until JEE Main 2027.
               </p>
               <Link
                 to="/batches/$slug"
                 params={{ slug: "unique-1000-pyqs-jee-main-2027" }}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-sm font-extrabold text-slate-950 transition shadow-md"
               >
-                Unlock Unique 1,000 PYQs for ₹199 <ArrowRight className="h-4 w-4" />
+                Unlock Unique 1,500 PYQs for ₹199 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>

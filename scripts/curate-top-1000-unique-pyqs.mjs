@@ -94,27 +94,33 @@ async function main() {
 
   const specs = [
     {
-      title: "Unique PYQs — Physics Top 334 (JEE Main 2027 Target)",
+      title: "Unique PYQs — Physics Top 500 (JEE Main 2027 Target)",
       sub: "physics",
-      count: 334,
-      desc: "[TYPE:practice] Curated 334 high-yield unique Physics PYQs across every repeated JEE Main pattern & chapter (2019–2026) with Solutions & Hints.",
+      count: 500,
+      desc: "[TYPE:practice] Curated 500 high-yield unique Physics PYQs across every repeated JEE Main pattern & chapter (2019–2026) with Solutions & Hints.",
     },
     {
-      title: "Unique PYQs — Chemistry Top 333 (JEE Main 2027 Target)",
+      title: "Unique PYQs — Chemistry Top 500 (JEE Main 2027 Target)",
       sub: "chemistry",
-      count: 333,
-      desc: "[TYPE:practice] Curated 333 high-yield unique Chemistry PYQs across Organic, Inorganic & Physical repeated JEE Main patterns (2019–2026) with Solutions & Hints.",
+      count: 500,
+      desc: "[TYPE:practice] Curated 500 high-yield unique Chemistry PYQs across Organic, Inorganic & Physical repeated JEE Main patterns (2019–2026) with Solutions & Hints.",
     },
     {
-      title: "Unique PYQs — Mathematics Top 333 (JEE Main 2027 Target)",
+      title: "Unique PYQs — Mathematics Top 500 (JEE Main 2027 Target)",
       sub: "mathematics",
-      count: 333,
-      desc: "[TYPE:practice] Curated 333 high-yield unique Mathematics PYQs across Calculus, Algebra, Vectors/3D & Conics repeated JEE Main patterns (2019–2026) with Solutions & Hints.",
+      count: 500,
+      desc: "[TYPE:practice] Curated 500 high-yield unique Mathematics PYQs across Calculus, Algebra, Vectors/3D & Conics repeated JEE Main patterns (2019–2026) with Solutions & Hints.",
     },
   ];
 
-  // Clean up any older Unique PYQs sets before inserting fresh 1000
+  // Clean up any older Unique PYQs sets before inserting fresh 1500
   await supabase.from("cbt_tests").delete().ilike("title", "Unique PYQs%");
+
+  const { data: batchRow } = await supabase
+    .from("batches")
+    .select("id")
+    .eq("slug", "unique-1000-pyqs-jee-main-2027")
+    .maybeSingle();
 
   let totalInserted = 0;
   for (const s of specs) {
@@ -129,7 +135,8 @@ async function main() {
         negative_marking: true,
         negative_marks: 1,
         is_published: true,
-        access_mode: "free",
+        access_mode: batchRow?.id ? "batch" : "free",
+        batch_id: batchRow?.id || null,
         results_published: true,
       })
       .select("id")

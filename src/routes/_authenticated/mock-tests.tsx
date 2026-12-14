@@ -242,7 +242,7 @@ function MockTestsPage() {
                   Unique PYQs · JEE Main 2027 Target
                 </span>
                 <h2 className="text-xl font-extrabold">
-                  Unique 1,000 PYQs — Physics (334) · Chemistry (333) · Maths (333)
+                  Unique 1,500 PYQs — Physics (500) · Chemistry (500) · Maths (500)
                 </h2>
                 <p className="text-xs text-slate-300 max-w-2xl">
                   Zero-duplicate high-yield questions curated across every repeated chapter (2019–2026) with step-by-step solutions, smart hints &amp; watermark-free diagrams.

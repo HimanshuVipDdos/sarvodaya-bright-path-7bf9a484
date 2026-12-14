@@ -221,6 +221,56 @@ function BatchDetail() {
           )}
           <p className="mt-3 text-base text-muted-foreground">{b.description}</p>
 
+          {b.slug === "unique-1000-pyqs-jee-main-2027" && (
+            <div className="mt-6 space-y-5">
+              <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-lg border border-indigo-500/30">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  Kam Time · Zyada Score Strategy
+                </div>
+                <h2 className="mt-2 text-xl sm:text-2xl font-extrabold">
+                  12,000+ Questions Nahi, Sirf Top 1,500 High-Yield PYQs!
+                </h2>
+                <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  Har repeated NTA concept ko ek baar pakad kar master karo — taaki JEE Main 2027 mein kam time mein +40 se +60 marks boost ho sakein.
+                </p>
+                <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {[
+                    { k: "1,500", v: "Unique Questions" },
+                    { k: "88%", v: "Time Saved" },
+                    { k: "2019–26", v: "All NTA Shifts" },
+                    { k: "0%", v: "Duplicate Noise" },
+                  ].map((s) => (
+                    <div key={s.v} className="rounded-2xl bg-white/10 px-3 py-2.5 text-center">
+                      <div className="text-lg font-black text-amber-300">{s.k}</div>
+                      <div className="text-[11px] text-slate-200">{s.v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4">
+                  <div className="text-xs font-bold uppercase text-indigo-700">Physics · 500 Qs</div>
+                  <div className="mt-1 text-xs text-slate-600">
+                    Mechanics, Electrostatics, Current, Magnetism, Optics &amp; Modern Physics ke exact repeated numerical &amp; graph patterns.
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                  <div className="text-xs font-bold uppercase text-emerald-700">Chemistry · 500 Qs</div>
+                  <div className="mt-1 text-xs text-slate-600">
+                    GOC, Named Reactions, Coordination, Chemical Kinetics, Electrochemistry &amp; NCERT statement traps.
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+                  <div className="text-xs font-bold uppercase text-amber-700">Mathematics · 500 Qs</div>
+                  <div className="mt-1 text-xs text-slate-600">
+                    Vectors &amp; 3D, Definite Integration, Differential Eqns, Matrices, Conics &amp; Probability ke scoring patterns.
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="glass-strong rounded-2xl p-4">
               <Clock className="h-5 w-5 text-primary" />
