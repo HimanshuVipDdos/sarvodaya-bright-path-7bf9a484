@@ -223,28 +223,31 @@ function BatchDetail() {
 
           {b.slug === "unique-1000-pyqs-jee-main-2027" && (
             <div className="mt-6 space-y-5">
-              <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-lg border border-indigo-500/30">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  Less Time · Maximum Score Strategy
-                </div>
-                <h2 className="mt-2 text-xl sm:text-2xl font-extrabold">
-                  Skip 12,000+ Repetitive Questions — Master Only the Top 1,500 High-Yield PYQs
-                </h2>
-                <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Every repeated NTA concept from 2019–2026 across all Physics, Chemistry &amp; Mathematics chapters — filtered for zero duplicates and built for chapter-wise practice to boost your JEE Main 2027 score by +40 to +60 marks.
-                </p>
-                <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {[
-                    { k: "1,500", v: "Unique Questions" },
-                    { k: "88%", v: "Time Saved" },
-                    { k: "All Chapters", v: "Chapter-Wise Mode" },
-                    { k: "0%", v: "Duplicate Noise" },
-                  ].map((s) => (
-                    <div key={s.v} className="rounded-2xl bg-white/10 px-3 py-2.5 text-center">
-                      <div className="text-lg font-black text-amber-300">{s.k}</div>
-                      <div className="text-[11px] text-slate-200">{s.v}</div>
-                    </div>
-                  ))}
+              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#120D04] via-[#1F1606] to-[#0B0B10] p-6 sm:p-7 text-white shadow-[0_12px_40px_rgba(245,158,11,0.16)] border border-amber-400/40">
+                <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-amber-400/15 blur-2xl" />
+                <div className="relative">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-200">
+                    Less Time · Maximum Score Strategy
+                  </div>
+                  <h2 className="mt-2.5 text-xl sm:text-2xl font-black bg-gradient-to-r from-amber-100 via-yellow-300 to-amber-200 bg-clip-text text-transparent">
+                    Skip 12,000+ Repetitive Questions — Master Only the Top 1,500 High-Yield PYQs
+                  </h2>
+                  <p className="mt-1.5 text-xs sm:text-sm text-amber-100/80 leading-relaxed">
+                    Every repeated NTA concept from 2019–2026 across all Physics, Chemistry &amp; Mathematics chapters — filtered for zero duplicates and built for chapter-wise practice to boost your JEE Main 2027 score by +40 to +60 marks.
+                  </p>
+                  <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {[
+                      { k: "1,500", v: "Unique Questions" },
+                      { k: "88%", v: "Time Saved" },
+                      { k: "All Chapters", v: "Chapter-Wise Mode" },
+                      { k: "0%", v: "Duplicate Noise" },
+                    ].map((s) => (
+                      <div key={s.v} className="rounded-2xl border border-amber-400/25 bg-white/5 px-3 py-2.5 text-center">
+                        <div className="text-lg font-black text-amber-300">{s.k}</div>
+                        <div className="text-[11px] text-amber-100/80">{s.v}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -291,6 +294,7 @@ function BatchDetail() {
             </div>
           )}
 
+          {b.slug !== "unique-1000-pyqs-jee-main-2027" && (
           <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="glass-strong rounded-2xl p-4">
               <Clock className="h-5 w-5 text-primary" />
@@ -310,6 +314,7 @@ function BatchDetail() {
               </div>
             </div>
           </div>
+          )}
 
           {b.subjects && b.subjects.length > 0 && (
             <div className="mt-8">
