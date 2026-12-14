@@ -1,4 +1,4 @@
-const CACHE_NAME = "sarvodaya-static-v4";
+const CACHE_NAME = "sarvodaya-static-v5";
 // Do not pre-cache authenticated or HTML routes. A cached /dashboard document
 // can reference an older JS build after deployment, which causes a blank page
 // until the user refreshes.
