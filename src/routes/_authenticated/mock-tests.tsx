@@ -336,7 +336,47 @@ function MockTestsPage() {
              </p>
           </div>
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10 space-y-8">
+            {(() => {
+              const topJanPyqs = visibleTests
+                .filter((t: any) => /JEE Main (2025|2024)/i.test(t.title || ""))
+                .slice(0, 6);
+              if (topJanPyqs.length === 0) return null;
+              return (
+                <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50/60 p-6 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <span className="inline-block rounded-full bg-amber-500/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                        Recommended
+                      </span>
+                      <h2 className="mt-1 text-xl font-extrabold text-slate-900">
+                        Top PYQs Paper for 2026 JEE January Attempt
+                      </h2>
+                    </div>
+                    <span className="text-xs font-medium text-slate-500">
+                      High-yield 2024–2025 shifts with Solutions &amp; Hints
+                    </span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {topJanPyqs.map((t: any) => (
+                      <Link
+                        key={t.id}
+                        to="/cbt/$testId"
+                        params={{ testId: t.id }}
+                        className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-white p-4 shadow-2xs hover:border-indigo-400 hover:shadow-md transition"
+                      >
+                        <div className="text-sm font-bold text-slate-900 line-clamp-2">{t.title}</div>
+                        <div className="mt-3 flex items-center justify-between text-xs font-semibold text-indigo-600">
+                          <span>{t.duration_minutes || 180} mins</span>
+                          <span>Attempt Now →</span>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             <div className="grid md:grid-cols-2 gap-6">
               {visibleTests.map((t: any) => {
                 const { cleanDescription, showSyllabus, syllabus, scheduledAt } = parseCbtTestMeta(t.description);
