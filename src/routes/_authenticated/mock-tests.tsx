@@ -137,11 +137,14 @@ function MockTestsPage() {
 
   const visibleTests = (data.tests ?? []).filter((t: any) => {
     const { testType } = parseCbtTestMeta(t.description);
-    return isPracticeMode ? testType === "practice" : testType !== "practice";
+    if (isPracticeMode) {
+      return testType === "practice" || /JEE Main/i.test(t.title || "");
+    }
+    return testType !== "practice";
   });
 
   if (isPracticeMode) {
-    const EXAMS = ["All", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
+    const EXAMS = ["All", "JEE Main", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
     const SUBJECTS = ["All", "Reasoning", "Quantitative Aptitude", "General Awareness", "Hindi / English"];
 
     const filteredPractice = visibleTests.filter((t: any) => {
