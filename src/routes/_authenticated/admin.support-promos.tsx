@@ -22,6 +22,7 @@ export const Route = createFileRoute("/_authenticated/admin/support-promos")({
 function AdminSupportPromosPage() {
   const qc = useQueryClient();
   const [replyMap, setReplyMap] = useState<Record<string, string>>({});
+  const [ticketQuery, setTicketQuery] = useState("");
   const [promoCode, setPromoCode] = useState("");
   const [discountType, setDiscountType] = useState<"percent" | "flat">("percent");
   const [discountValue, setDiscountValue] = useState("10");
@@ -164,12 +165,30 @@ function AdminSupportPromosPage() {
 
         {/* Support Complaints Management */}
         <div className="glass-strong rounded-3xl p-6 space-y-4">
-          <div className="flex items-center gap-2 text-lg font-bold">
-            <Ticket className="h-5 w-5 text-amber-600" />
-            <span>Student Complaints ({(tickets as any[]).length})</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-lg font-bold">
+              <Ticket className="h-5 w-5 text-amber-600" />
+              <span>Student Complaints ({(tickets as any[]).length})</span>
+            </div>
+            <Input
+              value={ticketQuery}
+              onChange={(e) => setTicketQuery(e.target.value)}
+              placeholder="Track by Ticket ID (SA-CMP-...)"
+              className="h-9 w-full sm:w-64 text-xs"
+            />
           </div>
           <div className="space-y-4">
-            {(tickets as any[]).map((t) => (
+            {(tickets as any[])
+              .filter((t) => {
+                const q = ticketQuery.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  (t.ticket_code || "").toLowerCase().includes(q) ||
+                  (t.user_email || "").toLowerCase().includes(q) ||
+                  (t.subject || "").toLowerCase().includes(q)
+                );
+              })
+              .map((t) => (
               <div key={t.id} className="rounded-2xl border border-border/60 bg-background/70 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
