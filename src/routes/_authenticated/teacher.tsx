@@ -461,9 +461,9 @@ function TeacherWalletOtpCard({ walletBalance, totalEarned }: { walletBalance: n
   if (unlocked) {
     return (
       <div className="mt-2 space-y-1">
-        <div className="text-sm font-bold text-emerald-700">✓ Earnings Sent to Your Email</div>
+        <div className="text-sm font-bold text-emerald-700">✓ Only Sent to Your Email</div>
         <div className="text-[11px] text-slate-500">
-          Your confidential earnings statement has been delivered to your inbox. Thank you for inspiring students at Sarvodaya Adhyeta!
+          Your confidential earnings statement has been delivered directly to your inbox.
         </div>
       </div>
     );

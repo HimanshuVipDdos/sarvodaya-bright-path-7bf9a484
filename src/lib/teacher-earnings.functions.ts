@@ -413,15 +413,16 @@ export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
         body: JSON.stringify({
           from: "Sarvodaya Adhyeta <onboarding@resend.dev>",
           to: [email],
-          subject: "Your Sarvodaya Adhyeta Teacher Earnings Statement",
-          html: `<div style="font-family:sans-serif;max-width:520px;line-height:1.6;color:#1e293b;">
-                   <h2 style="color:#4f46e5;">Thank You for Shaping Futures at Sarvodaya Adhyeta!</h2>
-                   <p>Your dedication and teaching make a real difference in every student&apos;s journey. Here is your confidential earnings statement:</p>
+          subject: "With Gratitude — Your Sarvodaya Adhyeta Earnings Statement",
+          html: `<div style="font-family:sans-serif;max-width:540px;line-height:1.65;color:#1e293b;">
+                   <h2 style="color:#4f46e5;">With Deepest Gratitude from Sarvodaya Adhyeta</h2>
+                   <p>Respected Teacher,</p>
+                   <p>Every concept you simplify and every doubt you clear changes a student&apos;s life forever. We are truly grateful for your dedication, patience, and the pride you bring to Sarvodaya Adhyeta.</p>
                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
                      <p style="margin:4px 0;"><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
                      <p style="margin:4px 0;"><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
                    </div>
-                   <p style="color:#64748b;font-size:13px;">We are proud to have you on the Sarvodaya Adhyeta faculty team.</p>
+                   <p style="color:#475569;font-size:13px;">Thank you for being the backbone of our students&apos; success.</p>
                  </div>`,
         }),
       }).catch(() => {});
