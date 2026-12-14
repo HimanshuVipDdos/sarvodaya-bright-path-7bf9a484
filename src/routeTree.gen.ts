@@ -58,6 +58,7 @@ import { Route as AuthenticatedAdminPayoutsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminPdfsRouteImport } from './routes/_authenticated/admin.pdfs'
 import { Route as AuthenticatedAdminResultsRouteImport } from './routes/_authenticated/admin.results'
 import { Route as AuthenticatedAdminStudentsRouteImport } from './routes/_authenticated/admin.students'
+import { Route as AuthenticatedAdminSupportPromosRouteImport } from './routes/_authenticated/admin.support-promos'
 import { Route as AuthenticatedCbtTestIdRouteImport } from './routes/_authenticated/cbt.$testId'
 import { Route as AuthenticatedMyBatchSlugRouteImport } from './routes/_authenticated/my-batch.$slug'
 import { Route as AuthenticatedAdminBatchesIndexRouteImport } from './routes/_authenticated/admin.batches.index'
@@ -331,6 +332,12 @@ const AuthenticatedAdminStudentsRoute =
     path: '/students',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminSupportPromosRoute =
+  AuthenticatedAdminSupportPromosRouteImport.update({
+    id: '/support-promos',
+    path: '/support-promos',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedCbtTestIdRoute = AuthenticatedCbtTestIdRouteImport.update({
   id: '/cbt/$testId',
   path: '/cbt/$testId',
@@ -445,6 +452,7 @@ export interface FileRoutesByFullPath {
   '/admin/pdfs': typeof AuthenticatedAdminPdfsRoute
   '/admin/results': typeof AuthenticatedAdminResultsRoute
   '/admin/students': typeof AuthenticatedAdminStudentsRoute
+  '/admin/support-promos': typeof AuthenticatedAdminSupportPromosRoute
   '/cbt/$testId': typeof AuthenticatedCbtTestIdRouteWithChildren
   '/my-batch/$slug': typeof AuthenticatedMyBatchSlugRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
@@ -503,6 +511,7 @@ export interface FileRoutesByTo {
   '/admin/pdfs': typeof AuthenticatedAdminPdfsRoute
   '/admin/results': typeof AuthenticatedAdminResultsRoute
   '/admin/students': typeof AuthenticatedAdminStudentsRoute
+  '/admin/support-promos': typeof AuthenticatedAdminSupportPromosRoute
   '/my-batch/$slug': typeof AuthenticatedMyBatchSlugRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/admin/batches/$batchId': typeof AuthenticatedAdminBatchesBatchIdRoute
@@ -565,6 +574,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/pdfs': typeof AuthenticatedAdminPdfsRoute
   '/_authenticated/admin/results': typeof AuthenticatedAdminResultsRoute
   '/_authenticated/admin/students': typeof AuthenticatedAdminStudentsRoute
+  '/_authenticated/admin/support-promos': typeof AuthenticatedAdminSupportPromosRoute
   '/_authenticated/cbt/$testId': typeof AuthenticatedCbtTestIdRouteWithChildren
   '/_authenticated/my-batch/$slug': typeof AuthenticatedMyBatchSlugRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/admin/pdfs'
     | '/admin/results'
     | '/admin/students'
+    | '/admin/support-promos'
     | '/cbt/$testId'
     | '/my-batch/$slug'
     | '/admin/'
@@ -686,6 +697,7 @@ export interface FileRouteTypes {
     | '/admin/pdfs'
     | '/admin/results'
     | '/admin/students'
+    | '/admin/support-promos'
     | '/my-batch/$slug'
     | '/admin'
     | '/admin/batches/$batchId'
@@ -747,6 +759,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/pdfs'
     | '/_authenticated/admin/results'
     | '/_authenticated/admin/students'
+    | '/_authenticated/admin/support-promos'
     | '/_authenticated/cbt/$testId'
     | '/_authenticated/my-batch/$slug'
     | '/_authenticated/admin/'
@@ -1128,6 +1141,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminStudentsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/support-promos': {
+      id: '/_authenticated/admin/support-promos'
+      path: '/support-promos'
+      fullPath: '/admin/support-promos'
+      preLoaderRoute: typeof AuthenticatedAdminSupportPromosRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/cbt/$testId': {
       id: '/_authenticated/cbt/$testId'
       path: '/cbt/$testId'
@@ -1265,6 +1285,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminPdfsRoute: typeof AuthenticatedAdminPdfsRoute
   AuthenticatedAdminResultsRoute: typeof AuthenticatedAdminResultsRoute
   AuthenticatedAdminStudentsRoute: typeof AuthenticatedAdminStudentsRoute
+  AuthenticatedAdminSupportPromosRoute: typeof AuthenticatedAdminSupportPromosRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
@@ -1291,6 +1312,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminPdfsRoute: AuthenticatedAdminPdfsRoute,
   AuthenticatedAdminResultsRoute: AuthenticatedAdminResultsRoute,
   AuthenticatedAdminStudentsRoute: AuthenticatedAdminStudentsRoute,
+  AuthenticatedAdminSupportPromosRoute: AuthenticatedAdminSupportPromosRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
 

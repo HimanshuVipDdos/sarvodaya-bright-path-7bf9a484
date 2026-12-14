@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyBatchEnrollmentStatus, submitUpiEnrollment } from "@/lib/upi-enrollment.functions";
+import { validatePromoCode } from "@/lib/support-promo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -109,9 +110,34 @@ function BatchDetail() {
     (import.meta.env.VITE_MERCHANT_UPI_ID as string | undefined)?.trim() || "9286094427@fam";
   const merchantName =
     (import.meta.env.VITE_MERCHANT_NAME as string | undefined)?.trim() || SITE.name;
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountAmount: number;
+    finalAmount: number;
+  } | null>(null);
+  const validatePromo = useServerFn(validatePromoCode);
+  const applyPromoMutation = useMutation({
+    mutationFn: () =>
+      validatePromo({
+        data: { code: promoInput, originalAmount: Number(b.fees_inr) || 0 },
+      }),
+    onSuccess: (res) => {
+      setAppliedPromo({
+        code: res.code,
+        discountAmount: res.discountAmount,
+        finalAmount: res.finalAmount,
+      });
+      toast.success(`Promo ${res.code} applied! Saved ₹${res.discountAmount}`);
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "Invalid promo code");
+    },
+  });
+  const payableAmount = appliedPromo ? appliedPromo.finalAmount : Number(b.fees_inr) || 0;
   const upiDeepLink = `upi://pay?pa=${encodeURIComponent(merchantUpiId)}&pn=${encodeURIComponent(
     merchantName,
-  )}&am=${Number(b.fees_inr) || 0}&cu=INR&tn=${encodeURIComponent(b.title)}`;
+  )}&am=${payableAmount}&cu=INR&tn=${encodeURIComponent(b.title)}`;
 
   useEffect(() => {
     if (!upiModalOpen) return;
@@ -438,6 +464,36 @@ function BatchDetail() {
                     >
                       <ExternalLink className="h-3.5 w-3.5" /> Open UPI App
                     </a>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                    <span>Use Promo Code</span>
+                    {appliedPromo ? (
+                      <span className="text-emerald-600 font-bold">
+                        {appliedPromo.code} (-₹{appliedPromo.discountAmount}) · Pay ₹{payableAmount}
+                      </span>
+                    ) : (
+                      <span>Payable: ₹{payableAmount}</span>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder="Enter creator/teacher code"
+                      className="h-9 bg-white text-xs uppercase"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!promoInput.trim() || applyPromoMutation.isPending}
+                      onClick={() => applyPromoMutation.mutate()}
+                      className="h-9 shrink-0"
+                    >
+                      {applyPromoMutation.isPending ? "..." : "Apply"}
+                    </Button>
                   </div>
                 </div>
 

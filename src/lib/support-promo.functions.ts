@@ -1,0 +1,217 @@
+import { createServerFn } from "@tanstack/react-start";
+import { createClient } from "@supabase/supabase-js";
+
+function getSupabaseAdmin() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) {
+    throw new Error("Supabase environment configuration is missing.");
+  }
+  return createClient(url, key, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+}
+
+const MAIN_ADMIN_EMAIL = "hr152830@gmail.com";
+
+function generateTicketCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `SA-CMP-${suffix}`;
+}
+
+export const createSupportTicket = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: {
+      userId: string;
+      userEmail: string;
+      userName?: string;
+      category: string;
+      subject: string;
+      description: string;
+    }) => d,
+  )
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const ticket_code = generateTicketCode();
+    const { data: inserted, error } = await (admin.from("support_tickets" as any) as any)
+      .insert({
+        ticket_code,
+        user_id: data.userId,
+        user_email: data.userEmail,
+        user_name: data.userName || null,
+        category: data.category || "General",
+        subject: data.subject.trim(),
+        description: data.description.trim(),
+        status: "open",
+      })
+      .select("*")
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    // Optional email trigger to Main Admin (hr152830@gmail.com) if RESEND_API_KEY is configured
+    const resendKey = process.env.RESEND_API_KEY;
+    if (resendKey) {
+      void fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "Sarvodaya Support <onboarding@resend.dev>",
+          to: [MAIN_ADMIN_EMAIL],
+          subject: `[New Complaint ${ticket_code}] ${data.subject.trim()}`,
+          html: `<p><strong>Ticket ID:</strong> ${ticket_code}</p>
+                 <p><strong>Student:</strong> ${data.userName || "Student"} (${data.userEmail})</p>
+                 <p><strong>Category:</strong> ${data.category}</p>
+                 <p><strong>Description:</strong><br/>${data.description.trim()}</p>`,
+        }),
+      }).catch(() => {});
+    }
+
+    return inserted;
+  });
+
+export const getMySupportTickets = createServerFn({ method: "POST" })
+  .inputValidator((d: { userId: string }) => d)
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const { data: rows, error } = await (admin.from("support_tickets" as any) as any)
+      .select("*")
+      .eq("user_id", data.userId)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const listAllSupportTickets = createServerFn({ method: "GET" }).handler(async () => {
+  const admin = getSupabaseAdmin();
+  const { data: rows, error } = await (admin.from("support_tickets" as any) as any)
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return rows ?? [];
+});
+
+export const updateSupportTicketStatus = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: { id: string; status: "open" | "in_review" | "resolved"; admin_reply?: string }) => d,
+  )
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const { data: updated, error } = await (admin.from("support_tickets" as any) as any)
+      .update({
+        status: data.status,
+        admin_reply: data.admin_reply ?? null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return updated;
+  });
+
+export const validatePromoCode = createServerFn({ method: "POST" })
+  .inputValidator((d: { code: string; originalAmount: number }) => d)
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const normalized = data.code.trim().toUpperCase();
+    if (!normalized) throw new Error("Please enter a promo code.");
+
+    const { data: promo, error } = await (admin.from("promo_codes" as any) as any)
+      .select("*")
+      .eq("code", normalized)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (error || !promo) {
+      throw new Error("Invalid or inactive promo code.");
+    }
+    if (promo.expires_at && new Date(promo.expires_at).getTime() < Date.now()) {
+      throw new Error("This promo code has expired.");
+    }
+    if (promo.max_uses && promo.used_count >= promo.max_uses) {
+      throw new Error("This promo code has reached its usage limit.");
+    }
+
+    const base = Math.max(0, Number(data.originalAmount) || 0);
+    const discountAmount =
+      promo.discount_type === "percent"
+        ? Math.min(base, Math.round((base * promo.discount_value) / 100))
+        : Math.min(base, promo.discount_value);
+    const finalAmount = Math.max(1, base - discountAmount);
+
+    return {
+      valid: true,
+      code: promo.code as string,
+      discount_type: promo.discount_type as "percent" | "flat",
+      discount_value: promo.discount_value as number,
+      discountAmount,
+      finalAmount,
+    };
+  });
+
+export const listPromoCodes = createServerFn({ method: "GET" }).handler(async () => {
+  const admin = getSupabaseAdmin();
+  const { data: rows, error } = await (admin.from("promo_codes" as any) as any)
+    .select("*")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return rows ?? [];
+});
+
+export const createPromoCode = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: {
+      code: string;
+      discount_type: "percent" | "flat";
+      discount_value: number;
+      max_uses?: number | null;
+      created_by?: string;
+      created_by_email?: string;
+    }) => d,
+  )
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const code = data.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!code) throw new Error("Promo code is required.");
+
+    const { data: inserted, error } = await (admin.from("promo_codes" as any) as any)
+      .insert({
+        code,
+        discount_type: data.discount_type,
+        discount_value: Math.max(1, Math.round(data.discount_value)),
+        max_uses: data.max_uses && data.max_uses > 0 ? data.max_uses : null,
+        created_by: data.created_by || null,
+        created_by_email: data.created_by_email || null,
+        is_active: true,
+      })
+      .select("*")
+      .single();
+
+    if (error) throw new Error(error.message);
+    return inserted;
+  });
+
+export const togglePromoCode = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string; is_active: boolean }) => d)
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const { data: updated, error } = await (admin.from("promo_codes" as any) as any)
+      .update({ is_active: data.is_active })
+      .eq("id", data.id)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+    return updated;
+  });

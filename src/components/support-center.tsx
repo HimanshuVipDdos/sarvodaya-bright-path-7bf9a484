@@ -1,0 +1,312 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  LifeBuoy,
+  ChevronDown,
+  ChevronUp,
+  Ticket,
+  CheckCircle2,
+  Clock,
+  Search,
+  Copy,
+  Send,
+  AlertCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { createSupportTicket, getMySupportTickets } from "@/lib/support-promo.functions";
+
+const FAQ_ITEMS = [
+  {
+    q: "Batch not unlocked after UPI payment?",
+    a: "After submitting your 12-digit UTR number, verification usually takes 5–15 minutes. Check 'My Batches' or refresh the page. If it's been over 30 minutes, submit a complaint below with your UTR.",
+  },
+  {
+    q: "Video lecture or Live class not playing / buffering?",
+    a: "Check your internet connection, try switching video quality (720p/480p), or click 'Direct Stream' if available. Clearing browser cache or reloading also resolves most playback issues.",
+  },
+  {
+    q: "CBT Mock Test or Rank not showing?",
+    a: "Some scheduled CBT tests publish results after the admin release window closes. Once published, your full scorecard, AIR, and solutions appear in your Test Series dashboard.",
+  },
+  {
+    q: "Notes or DPP PDF not downloading?",
+    a: "Ensure pop-ups/downloads are allowed in your browser for sarvodayadhyeta.online, or try opening the PDF in a new tab.",
+  },
+];
+
+export function SupportCenter({
+  userId,
+  userEmail,
+  userName,
+}: {
+  userId: string;
+  userEmail: string;
+  userName?: string;
+}) {
+  const qc = useQueryClient();
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [showComplaintForm, setShowComplaintForm] = useState(false);
+  const [category, setCategory] = useState("Payment / Batch");
+  const [subject, setSubject] = useState("");
+  const [description, setDescription] = useState("");
+  const [trackQuery, setTrackQuery] = useState("");
+  const [latestTicketCode, setLatestTicketCode] = useState<string | null>(null);
+
+  const { data: tickets = [], isLoading } = useQuery({
+    queryKey: ["my-support-tickets", userId],
+    queryFn: () => getMySupportTickets({ data: { userId } }),
+    enabled: Boolean(userId),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createSupportTicket({
+        data: {
+          userId,
+          userEmail,
+          userName,
+          category,
+          subject,
+          description,
+        },
+      }),
+    onSuccess: (created: any) => {
+      setLatestTicketCode(created.ticket_code);
+      setSubject("");
+      setDescription("");
+      setShowComplaintForm(false);
+      qc.invalidateQueries({ queryKey: ["my-support-tickets", userId] });
+      toast.success(`Complaint registered! Ticket ID: ${created.ticket_code}`);
+    },
+    onError: (e: any) => toast.error(e?.message || "Could not submit complaint."),
+  });
+
+  const filteredTickets = trackQuery.trim()
+    ? (tickets as any[]).filter((t) =>
+        t.ticket_code.toLowerCase().includes(trackQuery.trim().toLowerCase()) ||
+        t.subject.toLowerCase().includes(trackQuery.trim().toLowerCase()),
+      )
+    : (tickets as any[]);
+
+  const statusBadge = (status: string) => {
+    if (status === "resolved") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="h-3 w-3" /> Resolved
+        </span>
+      );
+    }
+    if (status === "in_review") {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+          <Clock className="h-3 w-3" /> In Review
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+        <AlertCircle className="h-3 w-3" /> Open
+      </span>
+    );
+  };
+
+  return (
+    <div className="mt-6 space-y-6">
+      {/* Need Support Trigger & Self-Service FAQs */}
+      <div className="glass-strong rounded-3xl p-6 sm:p-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-600/10 text-indigo-600">
+              <LifeBuoy className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-foreground">Need Support?</h2>
+              <p className="text-xs text-muted-foreground">
+                Quick answers to common issues, or raise a tracked complaint ticket.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant={supportOpen ? "outline" : "default"}
+            onClick={() => setSupportOpen((v) => !v)}
+            className="gap-2 rounded-xl"
+          >
+            <LifeBuoy className="h-4 w-4" />
+            {supportOpen ? "Hide Support" : "Need Support"}
+          </Button>
+        </div>
+
+        {supportOpen && (
+          <div className="mt-6 space-y-3 border-t border-border/60 pt-5">
+            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Common Questions
+            </div>
+            {FAQ_ITEMS.map((item, idx) => (
+              <div key={item.q} className="rounded-2xl border border-border/60 bg-background/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted/40 transition"
+                >
+                  <span>{item.q}</span>
+                  {openFaq === idx ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+                </button>
+                {openFaq === idx && (
+                  <div className="border-t border-border/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                    {item.a}
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {/* Final Step: Make a Complaint */}
+            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-sm font-bold text-foreground">Still didn&apos;t solve your issue?</div>
+                <div className="text-xs text-muted-foreground">
+                  Raise a direct complaint to our Admin team and get an instant Ticket ID.
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowComplaintForm((v) => !v)}
+                className="shrink-0 gap-2 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+              >
+                <Ticket className="h-4 w-4" />
+                {showComplaintForm ? "Close Form" : "Make a Complaint"}
+              </Button>
+            </div>
+
+            {showComplaintForm && (
+              <div className="mt-4 space-y-4 rounded-2xl border border-border/60 bg-background/80 p-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label className="mb-1.5 block text-xs">Category</Label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="Payment / Batch">Payment / Batch</option>
+                      <option value="Video / Live Class">Video / Live Class</option>
+                      <option value="CBT / Test Series">CBT / Test Series</option>
+                      <option value="Notes / PDF">Notes / PDF</option>
+                      <option value="Account / Other">Account / Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <Label className="mb-1.5 block text-xs">Subject *</Label>
+                    <Input
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      placeholder="Short summary of your issue"
+                      maxLength={120}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label className="mb-1.5 block text-xs">Describe your issue *</Label>
+                  <Textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Include batch name, UTR number, or test name if applicable..."
+                    rows={3}
+                    maxLength={1000}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  disabled={!subject.trim() || !description.trim() || createMutation.isPending}
+                  onClick={() => createMutation.mutate()}
+                  className="gap-2 rounded-xl"
+                >
+                  <Send className="h-4 w-4" />
+                  {createMutation.isPending ? "Generating Ticket ID..." : "Get Your Ticket ID"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {latestTicketCode && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+            <div className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-200">
+              Your Ticket ID is <strong className="font-mono text-sm">{latestTicketCode}</strong>. Track its live status below.
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                navigator.clipboard.writeText(latestTicketCode);
+                toast.success("Ticket ID copied!");
+              }}
+              className="gap-1.5"
+            >
+              <Copy className="h-3.5 w-3.5" /> Copy ID
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Live Ticket Tracking List */}
+      <div className="glass-strong rounded-3xl p-6 sm:p-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+          <div>
+            <h3 className="text-base font-bold text-foreground">My Complaints &amp; Ticket Tracking</h3>
+            <p className="text-xs text-muted-foreground">Track real-time resolution status of your tickets.</p>
+          </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={trackQuery}
+              onChange={(e) => setTrackQuery(e.target.value)}
+              placeholder="Track by Ticket ID (SA-CMP-...)"
+              className="pl-8 h-9 text-xs"
+            />
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="text-xs text-muted-foreground py-4">Loading your tickets...</div>
+        ) : filteredTickets.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border/70 p-6 text-center text-xs text-muted-foreground">
+            No complaints found. Use &ldquo;Need Support&rdquo; above if you ever need help.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredTickets.map((t: any) => (
+              <div key={t.id} className="rounded-2xl border border-border/60 bg-background/70 p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                      {t.ticket_code}
+                    </span>
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                      {t.category}
+                    </span>
+                  </div>
+                  {statusBadge(t.status)}
+                </div>
+                <div className="text-sm font-semibold text-foreground">{t.subject}</div>
+                <p className="text-xs text-muted-foreground">{t.description}</p>
+                {t.admin_reply && (
+                  <div className="mt-2 rounded-xl bg-indigo-500/10 p-3 text-xs text-foreground">
+                    <strong className="text-indigo-600 dark:text-indigo-400">Admin Reply:</strong> {t.admin_reply}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

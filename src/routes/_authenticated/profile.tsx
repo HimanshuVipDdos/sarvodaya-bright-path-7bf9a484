@@ -6,6 +6,7 @@ import { Loader2, Save, User, Phone, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
+import { SupportCenter } from "@/components/support-center";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -181,6 +182,14 @@ function ProfilePage() {
             </div>
           </div>
         </motion.div>
+
+        {!mustComplete && (
+          <SupportCenter
+            userId={data.userId}
+            userEmail={data.email}
+            userName={fullName}
+          />
+        )}
       </div>
     </Section>
   );

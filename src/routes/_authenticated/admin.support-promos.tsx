@@ -1,0 +1,238 @@
+import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Ticket, Tag, Plus, CheckCircle2, Clock, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Section } from "@/components/section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  listAllSupportTickets,
+  updateSupportTicketStatus,
+  listPromoCodes,
+  createPromoCode,
+  togglePromoCode,
+} from "@/lib/support-promo.functions";
+
+export const Route = createFileRoute("/_authenticated/admin/support-promos")({
+  component: AdminSupportPromosPage,
+});
+
+function AdminSupportPromosPage() {
+  const qc = useQueryClient();
+  const [replyMap, setReplyMap] = useState<Record<string, string>>({});
+  const [promoCode, setPromoCode] = useState("");
+  const [discountType, setDiscountType] = useState<"percent" | "flat">("percent");
+  const [discountValue, setDiscountValue] = useState("10");
+  const [maxUses, setMaxUses] = useState("");
+
+  const { data: tickets = [] } = useQuery({
+    queryKey: ["admin-support-tickets"],
+    queryFn: () => listAllSupportTickets(),
+  });
+
+  const { data: promos = [] } = useQuery({
+    queryKey: ["admin-promo-codes"],
+    queryFn: () => listPromoCodes(),
+  });
+
+  const updateTicketMutation = useMutation({
+    mutationFn: (vars: { id: string; status: "open" | "in_review" | "resolved"; admin_reply?: string }) =>
+      updateSupportTicketStatus({ data: vars }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-support-tickets"] });
+      toast.success("Ticket status updated!");
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to update ticket"),
+  });
+
+  const createPromoMutation = useMutation({
+    mutationFn: () =>
+      createPromoCode({
+        data: {
+          code: promoCode,
+          discount_type: discountType,
+          discount_value: Number(discountValue) || 10,
+          max_uses: maxUses ? Number(maxUses) : null,
+        },
+      }),
+    onSuccess: () => {
+      setPromoCode("");
+      setMaxUses("");
+      qc.invalidateQueries({ queryKey: ["admin-promo-codes"] });
+      toast.success("Promo code created!");
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to create promo code"),
+  });
+
+  const togglePromoMutation = useMutation({
+    mutationFn: (vars: { id: string; is_active: boolean }) => togglePromoCode({ data: vars }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-promo-codes"] });
+    },
+  });
+
+  return (
+    <Section>
+      <div className="space-y-8">
+        <div>
+          <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">Admin &amp; Teachers</div>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">Support Tickets &amp; Promo Codes</h1>
+        </div>
+
+        {/* Promo Code Creator */}
+        <div className="glass-strong rounded-3xl p-6 space-y-4">
+          <div className="flex items-center gap-2 text-lg font-bold">
+            <Tag className="h-5 w-5 text-indigo-600" />
+            <span>Creator / Teacher Promo Codes</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-4 items-end">
+            <div>
+              <Label className="text-xs">Promo Code *</Label>
+              <Input
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                placeholder="e.g. RAVIN20"
+                className="uppercase"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Discount Type</Label>
+              <select
+                value={discountType}
+                onChange={(e) => setDiscountType(e.target.value as "percent" | "flat")}
+                className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              >
+                <option value="percent">Percent (%)</option>
+                <option value="flat">Flat (₹)</option>
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs">Value *</Label>
+              <Input
+                type="number"
+                min={1}
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2">
+              <div className="flex-1">
+                <Label className="text-xs">Max Uses (opt)</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={maxUses}
+                  onChange={(e) => setMaxUses(e.target.value)}
+                  placeholder="Unlimited"
+                />
+              </div>
+              <Button
+                type="button"
+                disabled={!promoCode.trim() || createPromoMutation.isPending}
+                onClick={() => createPromoMutation.mutate()}
+                className="mt-5 gap-1.5"
+              >
+                <Plus className="h-4 w-4" /> Create
+              </Button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-border/50 pt-2">
+            {(promos as any[]).map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono font-bold text-indigo-600">{p.code}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {p.discount_type === "percent" ? `${p.discount_value}% OFF` : `₹${p.discount_value} OFF`}
+                    {p.max_uses ? ` · Used ${p.used_count}/${p.max_uses}` : ""}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={p.is_active ? "outline" : "default"}
+                  onClick={() => togglePromoMutation.mutate({ id: p.id, is_active: !p.is_active })}
+                >
+                  {p.is_active ? "Disable" : "Enable"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Support Complaints Management */}
+        <div className="glass-strong rounded-3xl p-6 space-y-4">
+          <div className="flex items-center gap-2 text-lg font-bold">
+            <Ticket className="h-5 w-5 text-amber-600" />
+            <span>Student Complaints ({(tickets as any[]).length})</span>
+          </div>
+          <div className="space-y-4">
+            {(tickets as any[]).map((t) => (
+              <div key={t.id} className="rounded-2xl border border-border/60 bg-background/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-indigo-600">{t.ticket_code}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t.user_name || "Student"} ({t.user_email}) · {t.category}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">
+                    {t.status === "resolved" ? (
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                    ) : t.status === "in_review" ? (
+                      <Clock className="h-3 w-3 text-amber-600" />
+                    ) : (
+                      <AlertCircle className="h-3 w-3 text-indigo-600" />
+                    )}
+                    {t.status}
+                  </span>
+                </div>
+                <div className="font-semibold text-sm">{t.subject}</div>
+                <p className="text-xs text-muted-foreground">{t.description}</p>
+                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                  <Input
+                    value={replyMap[t.id] ?? t.admin_reply ?? ""}
+                    onChange={(e) => setReplyMap((m) => ({ ...m, [t.id]: e.target.value }))}
+                    placeholder="Write admin reply for student..."
+                    className="h-9 text-xs"
+                  />
+                  <div className="flex gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        updateTicketMutation.mutate({
+                          id: t.id,
+                          status: "in_review",
+                          admin_reply: replyMap[t.id] ?? t.admin_reply,
+                        })
+                      }
+                    >
+                      In Review
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        updateTicketMutation.mutate({
+                          id: t.id,
+                          status: "resolved",
+                          admin_reply: replyMap[t.id] ?? t.admin_reply,
+                        })
+                      }
+                    >
+                      Resolve
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
+}
