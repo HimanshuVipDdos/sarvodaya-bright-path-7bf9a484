@@ -59,7 +59,7 @@ function AdminSupportPromosPage() {
   });
 
   const updateTicketMutation = useMutation({
-    mutationFn: (vars: { id: string; status: "open" | "in_review" | "resolved" | "not_resolved"; admin_reply?: string }) =>
+    mutationFn: (vars: { id: string; status: "open" | "in_review" | "resolved" | "not_resolved" | "closed"; admin_reply?: string }) =>
       updateSupportTicketStatus({ data: vars }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-support-tickets"] });
@@ -331,7 +331,14 @@ function AdminSupportPromosPage() {
                     {t.status}
                   </span>
                 </div>
-                <div className="font-semibold text-sm">{t.subject}</div>
+                <div className="font-semibold text-sm flex flex-wrap items-center gap-2">
+                  <span>{t.subject}</span>
+                  {String(t.description || "").includes("[REOPENED BY STUDENT]") && (
+                    <span className="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      Reopened by Student
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-muted-foreground">{t.description}</p>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {[
@@ -394,6 +401,21 @@ function AdminSupportPromosPage() {
                       }
                     >
                       Not Resolved
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-slate-300 text-slate-700 hover:bg-slate-100"
+                      onClick={() =>
+                        updateTicketMutation.mutate({
+                          id: t.id,
+                          status: "closed",
+                          admin_reply: replyMap[t.id] ?? t.admin_reply,
+                        })
+                      }
+                    >
+                      Final Close
                     </Button>
                     <Button
                       type="button"

@@ -13,6 +13,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { reopenSupportTicket } from "@/lib/support-promo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -391,6 +392,27 @@ export function SupportCenter({
                 {t.admin_reply && (
                   <div className="mt-2 rounded-xl bg-indigo-500/10 p-3 text-xs text-foreground">
                     <strong className="text-indigo-600 dark:text-indigo-400">Admin Reply:</strong> {t.admin_reply}
+                  </div>
+                )}
+                {t.status === "not_resolved" && (
+                  <div className="pt-2 flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-red-300 text-red-700 hover:bg-red-50 text-xs"
+                      onClick={async () => {
+                        try {
+                          await reopenSupportTicket({ data: { id: t.id } });
+                          toast.success("Ticket reopened! Our team will review it again.");
+                          qc.invalidateQueries({ queryKey: ["my-support-tickets"] });
+                        } catch (e: any) {
+                          toast.error(e?.message || "Could not reopen ticket");
+                        }
+                      }}
+                    >
+                      Reopen Ticket
+                    </Button>
                   </div>
                 )}
               </div>

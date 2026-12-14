@@ -104,7 +104,7 @@ export const listAllSupportTickets = createServerFn({ method: "GET" }).handler(a
 
 export const updateSupportTicketStatus = createServerFn({ method: "POST" })
   .inputValidator(
-    (d: { id: string; status: "open" | "in_review" | "resolved" | "not_resolved"; admin_reply?: string }) => d,
+    (d: { id: string; status: "open" | "in_review" | "resolved" | "not_resolved" | "closed"; admin_reply?: string }) => d,
   )
   .handler(async ({ data }) => {
     const admin = getSupabaseAdmin();
@@ -155,6 +155,32 @@ export const updateSupportTicketStatus = createServerFn({ method: "POST" })
       }).catch(() => {});
     }
 
+    return updated;
+  });
+
+export const reopenSupportTicket = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string }) => d)
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const { data: existing } = await (admin.from("support_tickets" as any) as any)
+      .select("description")
+      .eq("id", data.id)
+      .single();
+    const prevDesc = existing?.description || "";
+    const nextDesc = prevDesc.includes("[REOPENED BY STUDENT]")
+      ? prevDesc
+      : `${prevDesc}\n[REOPENED BY STUDENT]`.trim();
+
+    const { data: updated, error } = await (admin.from("support_tickets" as any) as any)
+      .update({
+        status: "open",
+        description: nextDesc,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
     return updated;
   });
 
