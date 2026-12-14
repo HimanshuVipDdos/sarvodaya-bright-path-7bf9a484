@@ -285,8 +285,9 @@ function Index() {
                 </div>
 
                 <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-indigo-600" /> Bilingual EN/हिंदी
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                    <span>Bilingual EN/हिंदी</span>
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
                     <Trophy className="h-3.5 w-3.5 text-amber-500" /> Instant AIR Rank

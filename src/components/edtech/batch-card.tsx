@@ -164,7 +164,7 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
             to="/batches/$slug"
             params={{ slug: batch.slug }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors",
+              "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors",
               batch._isLive
                 ? "bg-red-600 hover:bg-red-700 text-white"
                 : "bg-slate-900 hover:bg-indigo-600 text-white",
