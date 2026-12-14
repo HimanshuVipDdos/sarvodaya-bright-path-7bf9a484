@@ -65,6 +65,7 @@ export function SupportCenter({
 }) {
   const qc = useQueryClient();
   const [supportOpen, setSupportOpen] = useState(false);
+  const [trackerOpen, setTrackerOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showComplaintForm, setShowComplaintForm] = useState(false);
   const [category, setCategory] = useState("Payment / Batch");
@@ -133,29 +134,35 @@ export function SupportCenter({
 
   return (
     <div className="mt-6 space-y-6">
-      {/* Need Support Trigger & Self-Service FAQs */}
-      <div className="glass-strong rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-600/10 text-indigo-600">
-              <LifeBuoy className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-foreground">Need Support?</h2>
-              <p className="text-xs text-muted-foreground">
-                Quick answers to common issues, or raise a tracked complaint ticket.
-              </p>
-            </div>
+      {/* Compact Support & Check Ticket Status Bar */}
+      <div className="glass-strong rounded-2xl px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
+            <LifeBuoy className="h-4 w-4 text-indigo-600" />
+            <span>Help &amp; Support</span>
           </div>
-          <Button
-            type="button"
-            variant={supportOpen ? "outline" : "default"}
-            onClick={() => setSupportOpen((v) => !v)}
-            className="gap-2 rounded-xl"
-          >
-            <LifeBuoy className="h-4 w-4" />
-            {supportOpen ? "Hide Support" : "Need Support"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={supportOpen ? "default" : "outline"}
+              onClick={() => setSupportOpen((v) => !v)}
+              className="gap-1.5 rounded-xl text-xs"
+            >
+              <LifeBuoy className="h-3.5 w-3.5" />
+              {supportOpen ? "Hide Support" : "Need Support"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={trackerOpen ? "default" : "outline"}
+              onClick={() => setTrackerOpen((v) => !v)}
+              className="gap-1.5 rounded-xl text-xs"
+            >
+              <Ticket className="h-3.5 w-3.5" />
+              Check Your Ticket Status
+            </Button>
+          </div>
         </div>
 
         {supportOpen && (
@@ -273,6 +280,7 @@ export function SupportCenter({
       </div>
 
       {/* Live Ticket Tracking List */}
+      {(trackerOpen || latestTicketCode || trackQuery.trim().length > 0) && (
       <div className="glass-strong rounded-3xl p-6 sm:p-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
           <div>
@@ -372,6 +380,7 @@ export function SupportCenter({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

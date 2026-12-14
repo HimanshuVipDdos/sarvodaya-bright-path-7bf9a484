@@ -111,7 +111,7 @@ function EnrollmentsAdmin() {
   });
 
   const reviewUpiMutation = useMutation({
-    mutationFn: (vars: { enrollment_id: string; decision: "approve" | "reject" }) =>
+    mutationFn: (vars: { enrollment_id: string; decision: "approve" | "reject"; rejection_reason?: string }) =>
       reviewUpi({ data: vars }),
     onSuccess: (res) => {
       toast.success(
@@ -269,9 +269,18 @@ function EnrollmentsAdmin() {
                           size="sm"
                           variant="outline"
                           disabled={reviewUpiMutation.isPending}
-                          onClick={() =>
-                            reviewUpiMutation.mutate({ enrollment_id: item.id, decision: "reject" })
-                          }
+                          onClick={() => {
+                            const reason = window.prompt(
+                              "Enter rejection reason (e.g., Fake UTR / Payment not received):",
+                              "Invalid or unverified UTR number",
+                            );
+                            if (!reason || !reason.trim()) return;
+                            reviewUpiMutation.mutate({
+                              enrollment_id: item.id,
+                              decision: "reject",
+                              rejection_reason: reason.trim(),
+                            });
+                          }}
                           className="h-8 border-rose-200 text-rose-700 hover:bg-rose-50 text-xs px-3"
                         >
                           <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
