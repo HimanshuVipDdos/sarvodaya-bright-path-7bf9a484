@@ -365,22 +365,30 @@ export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
     walletOtpStore.set(context.userId, { otp, expiresAt: Date.now() + 10 * 60 * 1000 });
 
     const resendKey = process.env.RESEND_API_KEY;
-    if (resendKey) {
-      await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: "Sarvodaya Adhyeta <onboarding@resend.dev>",
-          to: [email],
-          subject: "Your Teacher Wallet Verification OTP",
-          html: `<p>Your 6-digit OTP to unlock your Teacher Wallet is:</p>
-                 <h2 style="letter-spacing:4px;">${otp}</h2>
-                 <p>This OTP is valid for 10 minutes.</p>`,
-        }),
-      });
+    if (!resendKey) {
+      throw new Error("RESEND_API_KEY is not configured on the server.");
+    }
+    const fromEmail =
+      process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
+
+    const otpResp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [email],
+        subject: "Your Teacher Wallet Verification OTP",
+        html: `<p>Your 6-digit OTP to unlock your Teacher Wallet is:</p>
+               <h2 style="letter-spacing:4px;">${otp}</h2>
+               <p>This OTP is valid for 10 minutes.</p>`,
+      }),
+    });
+    if (!otpResp.ok) {
+      const errText = await otpResp.text().catch(() => "");
+      throw new Error(`Failed to send OTP email (${otpResp.status}): ${errText || "Check Resend domain/API key."}`);
     }
 
     return { ok: true, emailMasked: email.replace(/(.{2}).+(@.+)/, "$1***$2") };
@@ -403,29 +411,40 @@ export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const email = userRes?.user?.email;
     const resendKey = process.env.RESEND_API_KEY;
-    if (email && resendKey) {
-      void fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: "Sarvodaya Adhyeta <onboarding@resend.dev>",
-          to: [email],
-          subject: "With Gratitude — Your Sarvodaya Adhyeta Earnings Statement",
-          html: `<div style="font-family:sans-serif;max-width:540px;line-height:1.65;color:#1e293b;">
-                   <h2 style="color:#4f46e5;">With Deepest Gratitude from Sarvodaya Adhyeta</h2>
-                   <p>Respected Teacher,</p>
-                   <p>Every concept you simplify and every doubt you clear changes a student&apos;s life forever. We are truly grateful for your dedication, patience, and the pride you bring to Sarvodaya Adhyeta.</p>
-                   <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
-                     <p style="margin:4px 0;"><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
-                     <p style="margin:4px 0;"><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
-                   </div>
-                   <p style="color:#475569;font-size:13px;">Thank you for being the backbone of our students&apos; success.</p>
-                 </div>`,
-        }),
-      }).catch(() => {});
+    if (!email) {
+      throw new Error("No email found on your teacher account.");
+    }
+    if (!resendKey) {
+      throw new Error("RESEND_API_KEY is not configured on the server.");
+    }
+    const fromEmail =
+      process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
+
+    const emailResp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [email],
+        subject: "With Gratitude — Your Sarvodaya Adhyeta Earnings Statement",
+        html: `<div style="font-family:sans-serif;max-width:540px;line-height:1.65;color:#1e293b;">
+                 <h2 style="color:#4f46e5;">With Deepest Gratitude from Sarvodaya Adhyeta</h2>
+                 <p>Respected Teacher,</p>
+                 <p>Every concept you simplify and every doubt you clear changes a student&apos;s life forever. We are truly grateful for your dedication, patience, and the pride you bring to Sarvodaya Adhyeta.</p>
+                 <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
+                   <p style="margin:4px 0;"><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
+                   <p style="margin:4px 0;"><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
+                 </div>
+                 <p style="color:#475569;font-size:13px;">Thank you for being the backbone of our students&apos; success.</p>
+               </div>`,
+      }),
+    });
+    if (!emailResp.ok) {
+      const errText = await emailResp.text().catch(() => "");
+      throw new Error(`Failed to send earnings email (${emailResp.status}): ${errText || "Check Resend domain/API key."}`);
     }
 
     return { unlocked: true };

@@ -438,15 +438,36 @@ function Index() {
 
       {/* DEDICATED UNIQUE 1,500 PYQS SECTION — PURE METALLIC GOLD SHINE */}
       <section className="relative overflow-hidden py-14 sm:py-20 bg-[radial-gradient(ellipse_at_top,#3A2504_0%,#1A1103_45%,#090601_100%)] text-white border-y-2 border-amber-400/60">
-        <div className="pointer-events-none absolute -top-28 left-1/3 h-80 w-80 rounded-full bg-yellow-400/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-1/4 h-80 w-80 rounded-full bg-amber-500/25 blur-3xl" />
+        <style>{`
+          @keyframes goldSweep {
+            0% { transform: translateX(-140%) skewX(-20deg); }
+            55%, 100% { transform: translateX(260%) skewX(-20deg); }
+          }
+          @keyframes goldTextShimmer {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+          }
+          @keyframes goldOrbFloat {
+            0%, 100% { opacity: 0.25; transform: scale(1); }
+            50% { opacity: 0.48; transform: scale(1.12); }
+          }
+          .animate-gold-sweep { animation: goldSweep 3.8s ease-in-out infinite; }
+          .animate-gold-sweep-fast { animation: goldSweep 2.8s ease-in-out infinite; }
+          .animate-gold-text { background-size: 220% 220%; animation: goldTextShimmer 4.5s ease-in-out infinite; }
+          .animate-gold-orb { animation: goldOrbFloat 5s ease-in-out infinite; }
+        `}</style>
+        <div className="pointer-events-none absolute -top-28 left-1/3 h-80 w-80 rounded-full bg-yellow-400/30 blur-3xl animate-gold-orb" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/4 h-80 w-80 rounded-full bg-amber-500/30 blur-3xl animate-gold-orb" style={{ animationDelay: "2.2s" }} />
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-[1.35fr_0.9fr] items-center">
             <div className="space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300/30 via-yellow-400/30 to-amber-300/30 border border-yellow-300/70 px-4 py-1 text-xs font-black uppercase tracking-wider text-yellow-200 shadow-[0_0_25px_rgba(250,204,21,0.45)]">
-                <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-pulse" /> JEE Main 2027 · Pure Gold Edition
+              <span className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300/30 via-yellow-400/35 to-amber-300/30 border border-yellow-300/75 px-4 py-1 text-xs font-black uppercase tracking-wider text-yellow-200 shadow-[0_0_28px_rgba(250,204,21,0.5)]">
+                <span className="pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-yellow-100/45 to-transparent animate-gold-sweep" />
+                <Sparkles className="relative h-3.5 w-3.5 text-yellow-300 animate-pulse" />
+                <span className="relative">JEE Main 2027 · Pure Gold Edition</span>
               </span>
-              <h2 className="text-2xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-yellow-100 via-amber-300 to-yellow-100 bg-clip-text text-transparent drop-shadow-[0_2px_18px_rgba(250,204,21,0.35)]">
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-yellow-100 via-amber-300 via-yellow-50 to-amber-400 bg-clip-text text-transparent animate-gold-text drop-shadow-[0_2px_20px_rgba(250,204,21,0.45)]">
                 Unique 1,500 PYQs — Zero-Duplicate High-Yield Bank
               </h2>
               <p className="text-sm text-amber-100/90 leading-relaxed max-w-2xl">
@@ -472,13 +493,14 @@ function Index() {
               </div>
             </div>
 
-            <div className="relative overflow-hidden rounded-3xl border-2 border-yellow-300/70 bg-gradient-to-br from-amber-400/25 via-yellow-500/10 to-amber-900/40 p-6 sm:p-7 backdrop-blur-md space-y-4 shadow-[0_0_60px_rgba(250,204,21,0.35)]">
-              <div className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-yellow-300/25 blur-2xl" />
+            <div className="relative overflow-hidden rounded-3xl border-2 border-yellow-300/75 bg-gradient-to-br from-amber-400/25 via-yellow-500/10 to-amber-900/40 p-6 sm:p-7 backdrop-blur-md space-y-4 shadow-[0_0_65px_rgba(250,204,21,0.4)]">
+              <div className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-yellow-200/15 to-transparent animate-gold-sweep" />
+              <div className="pointer-events-none absolute -top-20 -right-20 h-44 w-44 rounded-full bg-yellow-300/30 blur-2xl animate-gold-orb" />
               <div className="relative flex items-baseline justify-between">
                 <div>
                   <div className="text-xs font-extrabold uppercase tracking-wider text-yellow-200">Complete 1,500 PYQs Pack</div>
                   <div className="mt-1 flex items-baseline gap-2.5">
-                    <span className="text-4xl font-black bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-400 bg-clip-text text-transparent drop-shadow-[0_0_16px_rgba(250,204,21,0.5)]">₹199</span>
+                    <span className="text-4xl font-black bg-gradient-to-r from-yellow-100 via-yellow-300 to-amber-400 bg-clip-text text-transparent animate-gold-text drop-shadow-[0_0_18px_rgba(250,204,21,0.55)]">₹199</span>
                     <span className="text-sm text-amber-200/60 line-through">₹999</span>
                     <span className="rounded-full bg-yellow-300/25 border border-yellow-300/60 px-2.5 py-0.5 text-[11px] font-extrabold text-yellow-100">80% OFF</span>
                   </div>
@@ -490,9 +512,12 @@ function Index() {
               <Link
                 to="/batches/$slug"
                 params={{ slug: "unique-1000-pyqs-jee-main-2027" }}
-                className="relative inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-yellow-200 via-amber-300 to-yellow-400 hover:from-yellow-100 hover:to-amber-300 px-5 py-3.5 text-sm font-black text-slate-950 transition shadow-[0_8px_30px_rgba(250,204,21,0.55)] ring-1 ring-yellow-100/80"
+                className="relative overflow-hidden inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-yellow-200 via-amber-300 to-yellow-400 hover:from-yellow-100 hover:to-amber-300 px-5 py-3.5 text-sm font-black text-slate-950 transition shadow-[0_8px_32px_rgba(250,204,21,0.6)] ring-1 ring-yellow-100/80"
               >
-                Unlock Unique 1,500 PYQs for ₹199 <ArrowRight className="h-4 w-4" />
+                <span className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent animate-gold-sweep-fast" />
+                <span className="relative inline-flex items-center gap-2">
+                  Unlock Unique 1,500 PYQs for ₹199 <ArrowRight className="h-4 w-4" />
+                </span>
               </Link>
             </div>
           </div>
