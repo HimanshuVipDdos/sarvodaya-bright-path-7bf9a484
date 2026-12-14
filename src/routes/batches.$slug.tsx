@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyBatchEnrollmentStatus, submitUpiEnrollment } from "@/lib/upi-enrollment.functions";
-import { validatePromoCode } from "@/lib/support-promo.functions";
+import { validatePromoCode, logStudentActivity } from "@/lib/support-promo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -190,6 +190,18 @@ function BatchDetail() {
       toast.error("Could not copy UPI ID");
     }
   };
+
+  useEffect(() => {
+    if (!currentUser?.id || !b?.id) return;
+    void logStudentActivity({
+      data: {
+        userId: currentUser.id,
+        activityType: "batch_view",
+        targetId: b.id,
+        targetTitle: b.title,
+      },
+    }).catch(() => {});
+  }, [currentUser?.id, b?.id, b?.title]);
 
   const isEnrolledActive = myEnrollment?.status === "active";
   const isEnrollmentPending = myEnrollment?.status === "pending";

@@ -15,6 +15,7 @@ import {
   createPromoCode,
   togglePromoCode,
   adminUpdateStudentEmail,
+  listStudentActivityLogs,
 } from "@/lib/support-promo.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/support-promos")({
@@ -50,6 +51,11 @@ function AdminSupportPromosPage() {
   const { data: promos = [] } = useQuery({
     queryKey: ["admin-promo-codes"],
     queryFn: () => listPromoCodes(),
+  });
+
+  const { data: activityLogs = [] } = useQuery({
+    queryKey: ["admin-student-activity"],
+    queryFn: () => listStudentActivityLogs(),
   });
 
   const updateTicketMutation = useMutation({
@@ -250,6 +256,33 @@ function AdminSupportPromosPage() {
             >
               {recoverEmailMutation.isPending ? "Updating..." : "Update Email"}
             </Button>
+          </div>
+        </div>
+
+        {/* Student Activity & Counseling Leads */}
+        <div className="glass-strong rounded-3xl p-6 space-y-3">
+          <div className="text-base font-bold">Student Activity &amp; Counseling Leads ({(activityLogs as any[]).length})</div>
+          <p className="text-xs text-muted-foreground">
+            Logged-in students who explored batches — call or email them directly for counseling.
+          </p>
+          <div className="divide-y divide-border/50 max-h-72 overflow-y-auto">
+            {(activityLogs as any[]).map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                <div>
+                  <span className="font-bold text-foreground">{a.user_name || "Student"}</span>
+                  <span className="text-muted-foreground"> explored </span>
+                  <span className="font-semibold text-indigo-600">{a.target_title}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
+                  {a.user_phone && (
+                    <a href={`tel:${a.user_phone}`} className="font-semibold text-emerald-600 hover:underline">
+                      📞 {a.user_phone}
+                    </a>
+                  )}
+                  {a.user_email && <span>{a.user_email}</span>}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 

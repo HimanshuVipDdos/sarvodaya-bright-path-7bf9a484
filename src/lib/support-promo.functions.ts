@@ -255,3 +255,36 @@ export const adminUpdateStudentEmail = createServerFn({ method: "POST" })
     await (admin.from("profiles") as any).update({ email: newEmail }).eq("id", prof.id);
     return { ok: true, userId: prof.id, newEmail };
   });
+
+export const logStudentActivity = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: { userId: string; activityType: string; targetId?: string; targetTitle: string }) => d,
+  )
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const { data: prof } = await (admin.from("profiles") as any)
+      .select("full_name, email, phone")
+      .eq("id", data.userId)
+      .maybeSingle();
+
+    await (admin.from("student_activity_logs") as any).insert({
+      user_id: data.userId,
+      user_name: prof?.full_name || "Student",
+      user_email: prof?.email || null,
+      user_phone: prof?.phone || null,
+      activity_type: data.activityType,
+      target_id: data.targetId || null,
+      target_title: data.targetTitle,
+    });
+    return { ok: true };
+  });
+
+export const listStudentActivityLogs = createServerFn({ method: "GET" }).handler(async () => {
+  const admin = getSupabaseAdmin();
+  const { data: rows, error } = await (admin.from("student_activity_logs") as any)
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) return [];
+  return rows ?? [];
+});
