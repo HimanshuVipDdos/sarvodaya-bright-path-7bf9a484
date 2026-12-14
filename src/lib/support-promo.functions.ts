@@ -289,6 +289,55 @@ export const togglePromoCode = createServerFn({ method: "POST" })
     return updated;
   });
 
+export const sendAdminSupportEmail = createServerFn({ method: "POST" })
+  .inputValidator(
+    (d: { toEmail: string; studentName?: string; subject: string; message: string; ticketId?: string }) => d,
+  )
+  .handler(async ({ data }) => {
+    const resendKey = process.env.RESEND_API_KEY;
+    if (!resendKey) {
+      throw new Error("RESEND_API_KEY is not configured on the server.");
+    }
+    const fromEmail =
+      process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
+
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        reply_to: "info.vertexsupport@gmail.com",
+        to: [data.toEmail],
+        subject: data.subject,
+        html: `<div style="font-family:sans-serif;max-width:540px;line-height:1.65;color:#1e293b;">
+                 <p>Dear ${data.studentName || "Aspirant"},</p>
+                 <p>${data.message.replace(/\n/g, "<br/>")}</p>
+                 <p style="margin-top:16px;font-size:12px;color:#64748b;">Team Sarvodaya Adhyeta · info.vertexsupport@gmail.com</p>
+               </div>`,
+      }),
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => "");
+      throw new Error(`Failed to send email (${resp.status}): ${errText || "Check Resend configuration."}`);
+    }
+
+    if (data.ticketId) {
+      const admin = getSupabaseAdmin();
+      await (admin.from("support_tickets" as any) as any)
+        .update({
+          admin_reply: data.message,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", data.ticketId);
+    }
+
+    return { ok: true };
+  });
+
 export const adminUpdateStudentEmail = createServerFn({ method: "POST" })
   .inputValidator((d: { oldEmail: string; newEmail: string }) => d)
   .handler(async ({ data }) => {

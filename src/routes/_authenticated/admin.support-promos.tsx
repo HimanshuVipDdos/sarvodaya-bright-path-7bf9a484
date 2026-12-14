@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import {
   listAllSupportTickets,
   updateSupportTicketStatus,
+  sendAdminSupportEmail,
   listPromoCodes,
   createPromoCode,
   togglePromoCode,
@@ -401,6 +402,40 @@ function AdminSupportPromosPage() {
                       }
                     >
                       Not Resolved
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                      onClick={async () => {
+                        const msg = (replyMap[t.id] ?? t.admin_reply ?? "").trim();
+                        if (!msg) {
+                          toast.error("Please select a template or type a message first.");
+                          return;
+                        }
+                        if (!t.user_email) {
+                          toast.error("No email found for this student.");
+                          return;
+                        }
+                        try {
+                          await sendAdminSupportEmail({
+                            data: {
+                              toEmail: t.user_email,
+                              studentName: t.user_name,
+                              subject: `Re: ${t.subject} (${t.ticket_code}) — Sarvodaya Adhyeta`,
+                              message: msg,
+                              ticketId: t.id,
+                            },
+                          });
+                          qc.invalidateQueries({ queryKey: ["admin-support-tickets"] });
+                          toast.success(`Email sent to ${t.user_email}!`);
+                        } catch (e: any) {
+                          toast.error(e?.message || "Failed to send email");
+                        }
+                      }}
+                    >
+                      Send Email
                     </Button>
                     <Button
                       type="button"
