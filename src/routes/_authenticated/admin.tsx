@@ -41,6 +41,7 @@ const ADMIN_SECTIONS = [
       { to: "/admin/enrollments", label: "Enrollments", icon: CreditCard },
       { to: "/admin/faculty", label: "Faculty", icon: Award },
       { to: "/admin/broadcast", label: "Broadcast & Mail", icon: Megaphone },
+      { to: "/admin/support-promos", label: "Support & Promos", icon: Megaphone },
       { to: "/admin/landing-settings", label: "Site Settings", icon: Settings },
     ],
   },
