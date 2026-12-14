@@ -48,15 +48,15 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
   return (
     <div
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-white transition-all duration-200",
+        "group relative flex h-full flex-col overflow-hidden rounded-3xl border bg-white transition-all duration-300 hover:-translate-y-1",
         batch._isLive
-          ? "border-red-300 shadow-sm ring-1 ring-red-200"
+          ? "border-red-300 shadow-md ring-1 ring-red-200"
           : featured
-            ? "border-indigo-200 shadow-xs hover:shadow-md hover:border-indigo-300"
-            : "border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300",
+            ? "border-indigo-200/90 shadow-sm hover:shadow-xl hover:border-indigo-300"
+            : "border-slate-200 shadow-sm hover:shadow-xl hover:border-slate-300",
       )}
     >
-      {/* Thumbnail / Exam-Specific Gradient Header (16:9) */}
+      {/* Thumbnail / Exam-Specific Gradient Header (16:9) — clean & unobstructed */}
       <div className="relative aspect-video w-full overflow-hidden border-b border-slate-100 bg-slate-950">
         {batch.thumbnail_url && !imgFailed ? (
           <img
@@ -88,67 +88,65 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
           </div>
         )}
 
-        {/* Top Badges */}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-2.5 pointer-events-none">
+      </div>
+
+      {/* Card Body */}
+      <div className="flex flex-1 flex-col p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {batch._isLive ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-xs">
+              <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-xs">
                 <Radio className="h-3 w-3" /> Live
               </span>
             ) : batch.is_featured ? (
-              <span className="inline-flex items-center rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-900 shadow-xs">
+              <span className="inline-flex items-center rounded-md bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-900 shadow-xs">
                 Popular
               </span>
             ) : null}
-
-            <span className="rounded-md bg-white/95 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 shadow-2xs">
+            <span className="rounded-md bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
               {batch.language || "Hinglish"}
             </span>
           </div>
-
           {discount > 0 && (
-            <span className="rounded-md bg-emerald-600 text-white px-2 py-0.5 text-[10px] font-bold shadow-xs">
+            <span className="rounded-md bg-emerald-600 text-white px-2.5 py-0.5 text-[11px] font-bold shadow-xs">
               {discount}% OFF
             </span>
           )}
         </div>
-      </div>
 
-      {/* Card Body */}
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2 mb-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
             {batch.exam_category}
           </span>
-          <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
-            <Clock className="h-3 w-3 text-slate-400" />
+          <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
+            <Clock className="h-3.5 w-3.5 text-slate-400" />
             {batch.validity || "Full Validity"}
           </span>
         </div>
 
-        <h3 className="line-clamp-2 text-base font-bold text-slate-900 leading-snug mb-3 group-hover:text-indigo-700 transition-colors">
+        <h3 className="text-lg font-extrabold text-slate-900 leading-snug mb-4 group-hover:text-indigo-700 transition-colors">
           {batch.title}
         </h3>
 
-        <ul className="mb-4 space-y-1.5 text-xs text-slate-600">
-          <li className="flex items-center gap-2">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+        <ul className="mb-6 space-y-2.5 text-sm text-slate-600">
+          <li className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>Live Classes + HD Recordings</span>
           </li>
-          <li className="flex items-center gap-2">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+          <li className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>DPPs & Chapter PDF Notes</span>
           </li>
-          <li className="flex items-center gap-2">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+          <li className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
             <span>Full CBT Test Series + Solutions</span>
           </li>
         </ul>
 
-        <div className="mt-auto pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+        <div className="mt-auto pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
           <div className="flex flex-col">
             <div className="flex items-baseline gap-2">
-              <span className="text-lg sm:text-xl font-extrabold text-slate-900">
+              <span className="text-xl sm:text-2xl font-black text-slate-900">
                 {isFree ? "FREE" : `₹${batch.fees_inr.toLocaleString("en-IN")}`}
               </span>
               {batch.original_fees_inr && batch.original_fees_inr > batch.fees_inr && (
@@ -157,21 +155,22 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
                 </span>
               )}
             </div>
-            <span className="text-[10px] text-slate-400">Complete Batch Fee</span>
+            <span className="text-[11px] text-slate-400">Complete Batch Fee</span>
           </div>
 
           <Link
             to="/batches/$slug"
             params={{ slug: batch.slug }}
             className={cn(
-              "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors",
+              "relative overflow-hidden inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs sm:text-sm font-bold transition-all shadow-sm",
               batch._isLive
                 ? "bg-red-600 hover:bg-red-700 text-white"
                 : "bg-slate-900 hover:bg-indigo-600 text-white",
             )}
           >
-            <span>{batch._isLive ? "Join Live" : "Explore"}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <span className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent -translate-x-full group-hover:translate-x-[350%] transition-transform duration-1000 ease-in-out" />
+            <span className="relative">{batch._isLive ? "Join Live" : "Explore"}</span>
+            <ArrowRight className="relative h-4 w-4" />
           </Link>
         </div>
       </div>

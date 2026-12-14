@@ -90,12 +90,37 @@ function BatchesCatalog() {
     };
   }, [queryClient]);
 
-  const categories = ["All", ...Array.from(new Set(batches.map((b) => b.exam_category)))];
-  const filtered = batches.filter((b) => {
-    const matchesCat = cat === "All" || b.exam_category === cat;
-    const matchesQ = !q || b.title.toLowerCase().includes(q.toLowerCase()) || b.exam_category.toLowerCase().includes(q.toLowerCase());
-    return matchesCat && matchesQ;
+  const [examGoal, setExamGoal] = useState<string>(() => {
+    if (typeof window === "undefined") return "All";
+    return localStorage.getItem("sarvodaya_exam_goal") || "All";
   });
+
+  useEffect(() => {
+    const syncGoal = () => {
+      setExamGoal(localStorage.getItem("sarvodaya_exam_goal") || "All");
+    };
+    window.addEventListener("storage", syncGoal);
+    return () => window.removeEventListener("storage", syncGoal);
+  }, []);
+
+  const categories = ["All", ...Array.from(new Set(batches.map((b) => b.exam_category)))];
+  const filtered = useMemo(() => {
+    const list = batches.filter((b) => {
+      const matchesCat = cat === "All" || b.exam_category === cat;
+      const matchesQ = !q || b.title.toLowerCase().includes(q.toLowerCase()) || b.exam_category.toLowerCase().includes(q.toLowerCase());
+      return matchesCat && matchesQ;
+    });
+    if (examGoal && examGoal !== "All") {
+      const goalLower = examGoal.toLowerCase();
+      return [...list].sort((a, b) => {
+        const aMatch = a.exam_category.toLowerCase() === goalLower || a.title.toLowerCase().includes(goalLower);
+        const bMatch = b.exam_category.toLowerCase() === goalLower || b.title.toLowerCase().includes(goalLower);
+        if (aMatch === bMatch) return 0;
+        return aMatch ? -1 : 1;
+      });
+    }
+    return list;
+  }, [batches, cat, q, examGoal]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -163,7 +188,7 @@ function BatchesCatalog() {
         </div>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((b, i) => (
           <BatchCard key={b.id} batch={b} index={i} featured={b.is_featured} />
         ))}

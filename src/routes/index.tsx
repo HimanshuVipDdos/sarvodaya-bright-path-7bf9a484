@@ -425,7 +425,7 @@ function Index() {
             </div>
 
             {/* Batch Cards: PW-style 85% width horizontal peeking carousel on mobile, responsive grid on desktop */}
-            <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:overflow-visible sm:grid sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredBatches.map((b, i) => (
                 <div key={b.id} className="w-[84vw] max-w-[330px] shrink-0 snap-start sm:w-auto sm:max-w-none">
                   <BatchCard batch={b} index={i} featured={b.is_featured} />
@@ -683,6 +683,23 @@ function Index() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="mt-10 rounded-2xl border border-indigo-200/80 bg-white p-6 sm:p-8 text-center shadow-xs">
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900">
+              Studying with Sarvodaya Adhyeta?
+            </h3>
+            <p className="mt-2 mx-auto max-w-2xl text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Share your experience along with your result proof, photo, exam name, and city. Once verified and approved by our admin team, your review and result will be showcased here.
+            </p>
+            <div className="mt-4">
+              <a
+                href="mailto:info.vertexsupport@gmail.com?subject=Sarvodaya%20Adhyeta%20-%20Student%20Review%20%26%20Result%20Verification"
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm transition"
+              >
+                Add Your Review <ArrowRight className="h-4 w-4" />
+              </a>
+            </div>
           </div>
         </div>
       </section>
