@@ -392,8 +392,8 @@ export function MathText({
     );
   }
 
-  // Split markdown images ![alt](url) first, then split math blocks ($$...$$, \[...\], \(...\), $...$)
-  const imgSegments = text.split(/(!\[[^\]]*\]\([^)]+\))/g);
+  // Split markdown images ![alt](url) or [Diagram: url] first, then split math blocks
+  const imgSegments = text.split(/(!\[[^\]]*\]\([^)]+\)|\[Diagram:\s*https?:\/\/[^\]]+\])/gi);
   const Wrapper = inline ? "span" : "div";
 
   return (
@@ -407,6 +407,19 @@ export function MathText({
               src={imgMatch[2]}
               alt={imgMatch[1] || "Question image"}
               className="max-w-full max-h-[320px] object-contain rounded-lg shadow-sm my-2 inline-block"
+            />
+          );
+        }
+
+        const diagMatch = seg.match(/^\[Diagram:\s*(https?:\/\/[^\]]+)\]$/i);
+        if (diagMatch) {
+          return (
+            <img
+              key={`diag-${segIdx}`}
+              src={diagMatch[1].trim()}
+              alt="Diagram"
+              loading="lazy"
+              className="max-w-full max-h-[320px] object-contain rounded-lg shadow-sm my-2 inline-block bg-white"
             />
           );
         }
