@@ -14,6 +14,7 @@ import {
   listPromoCodes,
   createPromoCode,
   togglePromoCode,
+  adminUpdateStudentEmail,
 } from "@/lib/support-promo.functions";
 
 export const Route = createFileRoute("/_authenticated/admin/support-promos")({
@@ -30,6 +31,8 @@ function AdminSupportPromosPage() {
   const [maxUses, setMaxUses] = useState("");
   const [allBatches, setAllBatches] = useState(true);
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+  const [oldEmail, setOldEmail] = useState("");
+  const [newEmail, setNewEmail] = useState("");
 
   const { data: batches = [] } = useQuery({
     queryKey: ["admin-promo-batches"],
@@ -86,6 +89,16 @@ function AdminSupportPromosPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-promo-codes"] });
     },
+  });
+
+  const recoverEmailMutation = useMutation({
+    mutationFn: () => adminUpdateStudentEmail({ data: { oldEmail, newEmail } }),
+    onSuccess: (res) => {
+      setOldEmail("");
+      setNewEmail("");
+      toast.success(`Email updated to ${res.newEmail}! All test scores & batches preserved.`);
+    },
+    onError: (e: any) => toast.error(e?.message || "Could not update student email"),
   });
 
   return (
@@ -212,6 +225,31 @@ function AdminSupportPromosPage() {
                 </Button>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Recover Student Email (Zero Data Loss) */}
+        <div className="glass-strong rounded-3xl p-6 space-y-3">
+          <div className="text-base font-bold">Recover / Update Student Email (Keeps All Test Scores &amp; Batches)</div>
+          <p className="text-xs text-muted-foreground">
+            Updates the email on the student&apos;s existing account UUID so zero CBT scores, ranks, or enrollments are lost.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3 items-end">
+            <div>
+              <Label className="text-xs">Old Lost Email *</Label>
+              <Input value={oldEmail} onChange={(e) => setOldEmail(e.target.value)} placeholder="old@gmail.com" />
+            </div>
+            <div>
+              <Label className="text-xs">New Verified Email *</Label>
+              <Input value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="new@gmail.com" />
+            </div>
+            <Button
+              type="button"
+              disabled={!oldEmail.trim() || !newEmail.trim() || recoverEmailMutation.isPending}
+              onClick={() => recoverEmailMutation.mutate()}
+            >
+              {recoverEmailMutation.isPending ? "Updating..." : "Update Email"}
+            </Button>
           </div>
         </div>
 

@@ -225,3 +225,33 @@ export const togglePromoCode = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return updated;
   });
+
+export const adminUpdateStudentEmail = createServerFn({ method: "POST" })
+  .inputValidator((d: { oldEmail: string; newEmail: string }) => d)
+  .handler(async ({ data }) => {
+    const admin = getSupabaseAdmin();
+    const oldEmail = data.oldEmail.trim().toLowerCase();
+    const newEmail = data.newEmail.trim().toLowerCase();
+    if (!oldEmail || !newEmail || !newEmail.includes("@")) {
+      throw new Error("Please enter valid old and new email addresses.");
+    }
+
+    const { data: prof, error: pErr } = await (admin.from("profiles") as any)
+      .select("id, email")
+      .ilike("email", oldEmail)
+      .maybeSingle();
+
+    if (pErr) throw new Error(pErr.message);
+    if (!prof?.id) {
+      throw new Error("No student account found with that old email.");
+    }
+
+    const { error: authErr } = await admin.auth.admin.updateUserById(prof.id, {
+      email: newEmail,
+      email_confirm: true,
+    });
+    if (authErr) throw new Error(authErr.message);
+
+    await (admin.from("profiles") as any).update({ email: newEmail }).eq("id", prof.id);
+    return { ok: true, userId: prof.id, newEmail };
+  });
