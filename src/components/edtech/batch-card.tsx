@@ -57,14 +57,14 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
       )}
     >
       {/* Thumbnail / Exam-Specific Gradient Header (16:9) */}
-      <div className="relative aspect-video w-full overflow-hidden border-b border-slate-100">
+      <div className="relative aspect-video w-full overflow-hidden border-b border-slate-100 bg-slate-950">
         {batch.thumbnail_url && !imgFailed ? (
           <img
             src={getStorageUrl(batch.thumbnail_url) || batch.thumbnail_url}
             alt={batch.title}
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
           />
         ) : (
           <div className={cn("relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br p-5 text-center text-white", grad)}>
