@@ -7,6 +7,7 @@ export interface BatchCardData {
   id: string;
   slug: string;
   title: string;
+  description?: string | null;
   exam_category: string;
   fees_inr: number;
   original_fees_inr?: number | null;
@@ -124,9 +125,15 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
           </span>
         </div>
 
-        <h3 className="text-lg font-extrabold text-slate-900 leading-snug mb-4 group-hover:text-indigo-700 transition-colors">
+        <h3 className="text-lg font-extrabold text-slate-900 leading-snug mb-2 group-hover:text-indigo-700 transition-colors">
           {batch.title}
         </h3>
+
+        {batch.description && (
+          <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 mb-3.5">
+            {batch.description}
+          </p>
+        )}
 
         <ul className="mb-6 space-y-2.5 text-sm text-slate-600">
           <li className="flex items-center gap-2.5">
