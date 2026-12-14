@@ -122,7 +122,7 @@ export const updateSupportTicketStatus = createServerFn({ method: "POST" })
   });
 
 export const validatePromoCode = createServerFn({ method: "POST" })
-  .inputValidator((d: { code: string; originalAmount: number }) => d)
+  .inputValidator((d: { code: string; originalAmount: number; batchId?: string }) => d)
   .handler(async ({ data }) => {
     const admin = getSupabaseAdmin();
     const normalized = data.code.trim().toUpperCase();
@@ -142,6 +142,14 @@ export const validatePromoCode = createServerFn({ method: "POST" })
     }
     if (promo.max_uses && promo.used_count >= promo.max_uses) {
       throw new Error("This promo code has reached its usage limit.");
+    }
+    if (
+      Array.isArray(promo.batch_ids) &&
+      promo.batch_ids.length > 0 &&
+      data.batchId &&
+      !promo.batch_ids.includes(data.batchId)
+    ) {
+      throw new Error("This promo code is not valid for this batch.");
     }
 
     const base = Math.max(0, Number(data.originalAmount) || 0);
@@ -177,6 +185,7 @@ export const createPromoCode = createServerFn({ method: "POST" })
       discount_type: "percent" | "flat";
       discount_value: number;
       max_uses?: number | null;
+      batch_ids?: string[] | null;
       created_by?: string;
       created_by_email?: string;
     }) => d,
@@ -192,6 +201,7 @@ export const createPromoCode = createServerFn({ method: "POST" })
         discount_type: data.discount_type,
         discount_value: Math.max(1, Math.round(data.discount_value)),
         max_uses: data.max_uses && data.max_uses > 0 ? data.max_uses : null,
+        batch_ids: data.batch_ids && data.batch_ids.length > 0 ? data.batch_ids : null,
         created_by: data.created_by || null,
         created_by_email: data.created_by_email || null,
         is_active: true,

@@ -120,7 +120,7 @@ function BatchDetail() {
   const applyPromoMutation = useMutation({
     mutationFn: () =>
       validatePromo({
-        data: { code: promoInput, originalAmount: Number(b.fees_inr) || 0 },
+        data: { code: promoInput, originalAmount: Number(b.fees_inr) || 0, batchId: b.id },
       }),
     onSuccess: (res) => {
       setAppliedPromo({

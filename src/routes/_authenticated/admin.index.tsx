@@ -244,6 +244,7 @@ function AdminPage() {
     { icon: Video, label: "Live Classes", desc: "Schedule live classes for each batch", to: "/admin/live-classes" },
     { icon: MessageSquare, label: "Live Comments", desc: "Watch & moderate live class comments", to: "/admin/live-chat" },
     { icon: Users, label: "Grant Batch Access", desc: "Enroll students free / discount / paid", to: "/admin/enrollments" },
+    { icon: ListChecks, label: "Support Tickets & Promo Codes", desc: "Track/resolve student complaints & create batch promo codes", to: "/admin/support-promos" },
     { icon: ListChecks, label: "CBT Tests", desc: "Create tests, questions, and view rankings", to: "/admin/cbt" },
     { icon: Sparkles, label: "Practice Sets", desc: "Upload chapter-wise practice sets with instant solutions & hints", to: "/admin/cbt?type=practice" },
     { icon: FileText, label: "PDFs & Notes", desc: "PDFs, notes, PYQs, answer keys", to: "/admin/pdfs" },

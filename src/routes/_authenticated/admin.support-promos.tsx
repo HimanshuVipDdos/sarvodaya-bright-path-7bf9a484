@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ticket, Tag, Plus, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Section } from "@/components/section";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +28,16 @@ function AdminSupportPromosPage() {
   const [discountType, setDiscountType] = useState<"percent" | "flat">("percent");
   const [discountValue, setDiscountValue] = useState("10");
   const [maxUses, setMaxUses] = useState("");
+  const [allBatches, setAllBatches] = useState(true);
+  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
+
+  const { data: batches = [] } = useQuery({
+    queryKey: ["admin-promo-batches"],
+    queryFn: async () => {
+      const { data } = await supabase.from("batches").select("id, title, exam_category").eq("is_active", true).order("title");
+      return data ?? [];
+    },
+  });
 
   const { data: tickets = [] } = useQuery({
     queryKey: ["admin-support-tickets"],
@@ -56,11 +67,14 @@ function AdminSupportPromosPage() {
           discount_type: discountType,
           discount_value: Number(discountValue) || 10,
           max_uses: maxUses ? Number(maxUses) : null,
+          batch_ids: allBatches ? null : selectedBatchIds,
         },
       }),
     onSuccess: () => {
       setPromoCode("");
       setMaxUses("");
+      setSelectedBatchIds([]);
+      setAllBatches(true);
       qc.invalidateQueries({ queryKey: ["admin-promo-codes"] });
       toast.success("Promo code created!");
     },
@@ -140,14 +154,52 @@ function AdminSupportPromosPage() {
             </div>
           </div>
 
+          <div className="space-y-2 pt-2">
+            <Label className="text-xs font-semibold">Apply Promo Code To:</Label>
+            <div className="flex flex-wrap gap-2">
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-background px-3 py-1.5 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={allBatches}
+                  onChange={(e) => {
+                    setAllBatches(e.target.checked);
+                    if (e.target.checked) setSelectedBatchIds([]);
+                  }}
+                />
+                All Batches
+              </label>
+              {!allBatches &&
+                (batches as any[]).map((b) => (
+                  <label
+                    key={b.id}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-border/60 bg-background px-3 py-1.5 text-xs cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedBatchIds.includes(b.id)}
+                      onChange={(e) => {
+                        setSelectedBatchIds((prev) =>
+                          e.target.checked ? [...prev, b.id] : prev.filter((id) => id !== b.id),
+                        );
+                      }}
+                    />
+                    <span>{b.title}</span>
+                  </label>
+                ))}
+            </div>
+          </div>
+
           <div className="divide-y divide-border/50 pt-2">
             {(promos as any[]).map((p) => (
               <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <span className="font-mono font-bold text-indigo-600">{p.code}</span>
                   <span className="text-xs text-muted-foreground">
                     {p.discount_type === "percent" ? `${p.discount_value}% OFF` : `₹${p.discount_value} OFF`}
-                    {p.max_uses ? ` · Used ${p.used_count}/${p.max_uses}` : ""}
+                    {` · Batches Purchased: ${p.used_count ?? 0}${p.max_uses ? ` / ${p.max_uses} seats` : ""}`}
+                    {Array.isArray(p.batch_ids) && p.batch_ids.length > 0
+                      ? ` · ${p.batch_ids.length} specific batch(es)`
+                      : " · All Batches"}
                   </span>
                 </div>
                 <Button

@@ -35,6 +35,7 @@ create table if not exists public.promo_codes (
   is_active boolean not null default true,
   created_by uuid references auth.users(id) on delete set null,
   created_by_email text,
+  batch_ids text[],
   expires_at timestamptz,
   created_at timestamptz not null default now()
 );
