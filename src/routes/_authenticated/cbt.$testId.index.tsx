@@ -560,7 +560,15 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     const map = new Map<string, any[]>();
     for (const q of questions) {
       const rawTopic = q.topic?.trim() || "General Section";
-      const sName = rawTopic.split(/\s+[-–:]\s+/)[0].trim() || rawTopic;
+      const basePart = rawTopic.split(/\s+[·\-–:]\s+/)[0].trim() || rawTopic;
+      const sName =
+        basePart.toLowerCase() === "physics"
+          ? "Physics"
+          : basePart.toLowerCase() === "chemistry"
+            ? "Chemistry"
+            : basePart.toLowerCase().startsWith("math")
+              ? "Mathematics"
+              : basePart;
       if (!map.has(sName)) {
         map.set(sName, []);
       }
@@ -1609,7 +1617,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               fontSize === "normal" && "text-[16px] sm:text-[17px]",
               fontSize === "large" && "text-[18px] sm:text-[19px]"
             )}>
-              <PyqBadge rawText={currentQ.question_text} topic={currentQ.topic} mode="compact" />
+              <PyqBadge rawText={currentQ.question_text} topic={null} mode="compact" />
               <div className="min-w-0">
                 {renderContent(bilingualSplit(currentQ.question_text, langMode).replace(/\n*\[Hint[\s\S]*$/i, "").replace(/\n*\[Solution\][\s\S]*$/i, "").trim())}
               </div>
