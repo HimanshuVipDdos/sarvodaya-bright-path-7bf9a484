@@ -392,6 +392,10 @@ function loadYouTubeIframeApi(): Promise<void> {
   return w.__ytApiPromise;
 }
 
+if (typeof window !== "undefined") {
+  void loadYouTubeIframeApi();
+}
+
 /**
  * Custom YouTube Player matching the reference screenshot:
  * - Direct iframe with controls=0 (native YouTube controls can never bleed through)
@@ -456,6 +460,7 @@ function CustomYouTubePlayer({
 
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -481,6 +486,7 @@ function CustomYouTubePlayer({
     hasSeekedLiveRef.current = false;
     setReady(false);
     setPlaying(false);
+    setBuffering(false);
     setHasStarted(false);
     setCurrentTime(0);
     setDuration(0);
@@ -652,6 +658,7 @@ function CustomYouTubePlayer({
             // 1 = playing, 2 = paused, 0 = ended, 3 = buffering
             const isP = d.info.playerState === 1;
             setPlaying(isP);
+            setBuffering(d.info.playerState === 3);
             if (isP) {
               setReady(true);
               setHasStarted(true);
@@ -720,6 +727,7 @@ function CustomYouTubePlayer({
           onStateChange: (e: any) => {
             const isP = e.data === 1;
             setPlaying(isP);
+            setBuffering(e.data === 3);
             if (isP) {
               setReady(true);
               setHasStarted(true);
@@ -1276,6 +1284,7 @@ function CustomYouTubePlayer({
         ref={iframeRef}
         src={embedSrc}
         title={title || "Video Lecture"}
+        loading="eager"
         onLoad={handleIframeLoad}
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
         allowFullScreen
@@ -1490,7 +1499,7 @@ function CustomYouTubePlayer({
       </AnimatePresence>
 
       {/* Loading Spinner & Stalled-Player Safety Recovery */}
-      {!ready && playing && (
+      {((!ready && (hasStarted || playing)) || buffering) && (
         <div className="absolute inset-0 z-25 flex flex-col items-center justify-center gap-3 pointer-events-none">
           <div className="h-10 w-10 animate-spin rounded-full border-3 border-white/20 border-t-red-600" />
           {ytApiStalled && (onSwitchStandard || onToggleSourceMode) && (
@@ -1536,7 +1545,7 @@ function CustomYouTubePlayer({
       {/* Bottom Control Bar */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-30 px-3 pb-2.5 pt-4 sm:px-5 transition-opacity duration-200",
+          "absolute inset-x-0 bottom-0 z-30 px-3 pb-3 pt-4 sm:px-5 transition-opacity duration-200",
           controlsVisible || !playing ? "opacity-100" : "opacity-0 pointer-events-none"
         )}
         onClick={(e) => e.stopPropagation()}
