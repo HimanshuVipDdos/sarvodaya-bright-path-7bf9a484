@@ -12,11 +12,13 @@ const submitUpiSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{12}$/, "Please enter a valid 12-digit UPI UTR / Reference Number."),
+  promo_code: z.string().trim().optional(),
 });
 
 const reviewUpiSchema = z.object({
   enrollment_id: z.string().uuid("Invalid enrollment ID"),
   decision: z.enum(["approve", "reject"]),
+  rejection_reason: z.string().trim().optional(),
 });
 
 export const getMyBatchEnrollmentStatus = createServerFn({ method: "GET" })
@@ -25,7 +27,7 @@ export const getMyBatchEnrollmentStatus = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("enrollments")
-      .select("id, status, payment_status, payment_provider, utr_number, enrolled_at")
+      .select("id, status, payment_status, payment_provider, payment_ref, utr_number, enrolled_at")
       .eq("user_id", context.userId)
       .eq("batch_id", data.batch_id)
       .maybeSingle();
@@ -72,6 +74,30 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
       throw new Error("This UTR number has already been submitted. Please check your transaction reference.");
     }
 
+    let finalAmount = Number(batch.fees_inr) || 0;
+    let appliedPromoRow: any = null;
+    if (data.promo_code) {
+      const codeUpper = data.promo_code.trim().toUpperCase();
+      const { data: promo } = await (supabaseAdmin as any)
+        .from("promo_codes")
+        .select("*")
+        .eq("code", codeUpper)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (
+        promo &&
+        (!promo.max_uses || promo.used_count < promo.max_uses) &&
+        (!Array.isArray(promo.batch_ids) || promo.batch_ids.length === 0 || promo.batch_ids.includes(data.batch_id))
+      ) {
+        appliedPromoRow = promo;
+        const disc =
+          promo.discount_type === "percent"
+            ? Math.min(finalAmount, Math.round((finalAmount * promo.discount_value) / 100))
+            : Math.min(finalAmount, promo.discount_value);
+        finalAmount = Math.max(1, finalAmount - disc);
+      }
+    }
+
     // 4. Upsert pending UPI enrollment
     const { data: upserted, error: upErr } = await (supabaseAdmin.from("enrollments") as any)
       .upsert(
@@ -81,9 +107,9 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
           status: "pending",
           payment_status: "pending",
           payment_provider: "upi_direct",
-          payment_ref: data.utr_number,
+          payment_ref: appliedPromoRow ? `PROMO:${appliedPromoRow.code}` : data.utr_number,
           utr_number: data.utr_number,
-          amount_paid_inr: Number(batch.fees_inr) || 0,
+          amount_paid_inr: finalAmount,
           enrolled_at: new Date().toISOString(),
         },
         { onConflict: "user_id,batch_id" },
@@ -96,6 +122,13 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
         throw new Error("This UTR number has already been used.");
       }
       throw new Error(upErr.message);
+    }
+
+    if (appliedPromoRow) {
+      await (supabaseAdmin as any)
+        .from("promo_codes")
+        .update({ used_count: (appliedPromoRow.used_count || 0) + 1 })
+        .eq("id", appliedPromoRow.id);
     }
 
     return {
@@ -182,6 +215,7 @@ export const reviewUpiEnrollment = createServerFn({ method: "POST" })
         .update({
           status: "rejected",
           payment_status: "failed",
+          payment_ref: data.rejection_reason ? `REJECTED: ${data.rejection_reason}` : "REJECTED",
         })
         .eq("id", data.enrollment_id);
       if (rejErr) throw new Error(rejErr.message);
@@ -204,7 +238,16 @@ export const reviewUpiEnrollment = createServerFn({ method: "POST" })
       })
       .eq("id", data.enrollment_id);
 
-    if (appErr) throw new Error(appErr.message);
+    if (appErr) {
+      // Fallback if optional audit columns (enrolled_by) aren't migrated yet
+      const { error: fallbackErr } = await (supabaseAdmin.from("enrollments") as any)
+        .update({
+          status: "active",
+          payment_status: "paid",
+        })
+        .eq("id", data.enrollment_id);
+      if (fallbackErr) throw new Error(fallbackErr.message);
+    }
 
     const { recordEnrollmentTeacherSplitsHelper } = await import("@/lib/teacher-earnings.functions");
     await recordEnrollmentTeacherSplitsHelper(supabaseAdmin, {

@@ -920,7 +920,7 @@ function FacultyAvatar({ name, photoUrl }: { name: string; photoUrl?: string | n
         {photoUrl && !imgFailed ? (
           <img
             src={photoUrl}
-            alt=""
+            alt={name}
             loading="lazy"
             onError={() => setImgFailed(true)}
             className="h-full w-full object-cover object-top"

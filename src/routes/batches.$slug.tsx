@@ -158,6 +158,7 @@ function BatchDetail() {
         data: {
           batch_id: b.id,
           utr_number: utrInput.trim(),
+          promo_code: appliedPromo?.code,
         },
       }),
     onSuccess: () => {
@@ -389,6 +390,26 @@ function BatchDetail() {
                 >
                   <Clock className="mr-2 h-4 w-4 text-amber-600" />
                   View Pending Status
+                </Button>
+              </div>
+            ) : isEnrollmentRejected ? (
+              <div className="mt-4 space-y-2.5">
+                <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-left">
+                  <div className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                    Payment Failed / Rejected
+                  </div>
+                  <p className="mt-1 text-xs text-rose-700/90">
+                    {myEnrollment?.payment_ref?.replace(/^REJECTED:\s*/i, "") ||
+                      "Your previous UPI payment could not be verified. Please re-submit a valid 12-digit UTR."}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={handleOpenUpiCheckout}
+                  className="w-full rounded-2xl bg-gradient-to-br from-primary to-primary-glow py-5 text-sm font-semibold shadow-elegant"
+                >
+                  <QrCode className="mr-2 h-4 w-4" />
+                  Re-submit UPI Payment
                 </Button>
               </div>
             ) : (
