@@ -78,35 +78,60 @@ function ProfilePage() {
 
   return (
     <Section>
-      <div className="mb-6">
-        <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">Account</div>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">
-          {mustComplete ? "Complete your profile" : "My Profile"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {mustComplete
-            ? "Add your name and mobile number to continue."
-            : "This name shows on the leaderboard and on your live class comments."}
-        </p>
-      </div>
-
-      {mustComplete && (
-        <div className="mx-auto mb-4 flex max-w-lg items-start gap-2 rounded-2xl bg-primary/10 p-4 text-sm text-primary">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Name and mobile number are required before you can access batches, tests and lectures.</span>
+      <div className="max-w-4xl">
+        <div className="mb-6">
+          <div className="text-[11px] font-medium uppercase tracking-[0.18em] text-primary">Account</div>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            {mustComplete ? "Complete your profile" : "My Profile"}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {mustComplete
+              ? "Add your name and mobile number to continue."
+              : "This name shows on the leaderboard and on your live class comments."}
+          </p>
         </div>
-      )}
 
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-lg">
-        <div className="glass-strong rounded-3xl p-6 sm:p-8">
-          <div className="space-y-5">
-            <div>
-              <Label className="mb-1.5 flex items-center gap-1.5 text-xs">
-                <Mail className="h-3.5 w-3.5" /> Email
-              </Label>
-              <Input value={data.email} disabled className="bg-muted/50" />
-              <p className="mt-1 text-[11px] text-muted-foreground">Email can't be changed here.</p>
+        {mustComplete && (
+          <div className="mb-4 flex max-w-lg items-start gap-2 rounded-2xl bg-primary/10 p-4 text-sm text-primary">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Name and mobile number are required before you can access batches, tests and lectures.</span>
+          </div>
+        )}
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={mustComplete ? "max-w-lg" : "grid gap-6 md:grid-cols-[260px_1fr] items-start"}
+        >
+          {!mustComplete && (
+            <div className="glass-strong rounded-3xl p-6 text-center">
+              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-indigo-700 text-2xl font-extrabold text-white shadow-sm">
+                {(fullName || data.email || "S")
+                  .trim()
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((p) => p[0]?.toUpperCase() ?? "")
+                  .join("")}
+              </div>
+              <h2 className="mt-4 text-lg font-bold text-foreground truncate">{fullName || "Student"}</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground truncate">{data.email}</p>
+              {phone && <p className="mt-1 text-xs font-medium text-muted-foreground">{phone}</p>}
+              <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Verified Account
+              </div>
             </div>
+          )}
+
+          <div className="glass-strong rounded-3xl p-6 sm:p-8">
+            <div className="space-y-5">
+              <div>
+                <Label className="mb-1.5 flex items-center gap-1.5 text-xs">
+                  <Mail className="h-3.5 w-3.5" /> Email
+                </Label>
+                <Input value={data.email} disabled className="bg-muted/50" />
+                <p className="mt-1.5 text-xs text-muted-foreground">Email can&apos;t be changed here.</p>
+              </div>
 
             <div>
               <Label className="mb-1.5 flex items-center gap-1.5 text-xs">
@@ -153,9 +178,10 @@ function ProfilePage() {
                 Log out
               </Button>
             )}
+            </div>
           </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      </div>
     </Section>
   );
 }
