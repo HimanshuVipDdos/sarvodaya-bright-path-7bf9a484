@@ -77,7 +77,9 @@ async function main() {
   console.log(`Found ${allPapers.length} JEE Main papers (2019-2026).`);
 
   for (const paper of allPapers) {
-    const title = paper.title || paper.slug;
+    const slug = paper.slug || paper.key;
+    const title = paper.title || slug;
+    if (!slug) continue;
     const { data: existing } = await supabase
       .from("cbt_tests")
       .select("id")
@@ -90,7 +92,7 @@ async function main() {
     }
 
     console.log(`Importing: ${title}...`);
-    const paperJson = await fetchJson(`https://questions.examside.com/past-years/year-wise/jee/jee-main/${paper.slug}/__data.json`);
+    const paperJson = await fetchJson(`https://questions.examside.com/past-years/year-wise/jee/jee-main/${slug}/__data.json`);
     const pNode = decodeDevalue(paperJson.nodes?.[1]?.data);
     const subjectBuckets = pNode?.questions || [];
     const qIds = subjectBuckets.flatMap((b) => (b.questions || []).map((q) => q.question_id || q.id)).filter(Boolean);
@@ -102,7 +104,7 @@ async function main() {
     for (let i = 0; i < qIds.length; i += 4) {
       const qid = qIds[i];
       try {
-        const qJson = await fetchJson(`https://questions.examside.com/past-years/year-wise/jee/jee-main/${paper.slug}/${qid}/__data.json`);
+        const qJson = await fetchJson(`https://questions.examside.com/past-years/year-wise/jee/jee-main/${slug}/${qid}/__data.json`);
         const qNode = decodeDevalue(qJson.nodes?.[2]?.data);
         for (const q of qNode?.questions || []) {
           if (q?.question_id && !collected.has(q.question_id)) {
@@ -145,7 +147,7 @@ async function main() {
       const topicLabel = [q.subject, q.chapter].filter(Boolean).join(" · ");
       const hintText = buildHint(topicLabel, expText);
       const fullQuestion = `${stripHtmlKeepImages(en.content)}\n\n[${hintText}]\n\n[Solution]\n${expText}`;
-      const correct = (en.correct_options?.[0] || en.answer || "A").toString().toUpperCase().slice(0, 1);
+      const correct = (en.correct_options?.[0] || en.answer || "a").toString().toLowerCase().slice(0, 1);
 
       rows.push({
         test_id: createdTest.id,
@@ -154,7 +156,7 @@ async function main() {
         option_b: stripHtmlKeepImages(opts[1]?.content || "Option B"),
         option_c: stripHtmlKeepImages(opts[2]?.content || "Option C"),
         option_d: stripHtmlKeepImages(opts[3]?.content || "Option D"),
-        correct_option: ["A", "B", "C", "D"].includes(correct) ? correct : "A",
+        correct_option: ["a", "b", "c", "d"].includes(correct) ? correct : "a",
         marks: 4,
         sort_order: order++,
         topic: topicLabel || "JEE Main",
