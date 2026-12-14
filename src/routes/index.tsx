@@ -436,6 +436,66 @@ function Index() {
         </section>
       )}
 
+      {/* DEDICATED UNIQUE 1,000 PYQS SECTION */}
+      <section className="py-14 sm:py-18 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white border-b border-slate-800">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-8 lg:grid-cols-[1.35fr_0.9fr] items-center">
+            <div className="space-y-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
+                <Sparkles className="h-3.5 w-3.5" /> JEE Main 2027 Target Pack
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                Unique 1,000 PYQs — Zero-Duplicate High-Yield Bank
+              </h2>
+              <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                Curated from 164 JEE Main papers (2019–2026) using newest-first priority, stem deduplication, and chapter-wise round-robin selection — so every repeated NTA concept feels familiar in the exam hall.
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2 pt-2 text-xs text-slate-200">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>Physics (334) · Chemistry (333) · Maths (333)</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>100% Zero-Duplicate High-Yield Questions</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>Step-by-Step Solutions, Hints &amp; Clean Diagrams</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <span>Real NTA CBT Interface &amp; Unlimited Re-attempts</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-white/15 bg-white/5 p-6 sm:p-7 backdrop-blur-sm space-y-4">
+              <div className="flex items-baseline justify-between">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">Complete 1,000 PYQs Pack</div>
+                  <div className="mt-1 flex items-baseline gap-2.5">
+                    <span className="text-3xl font-black text-white">₹199</span>
+                    <span className="text-sm text-slate-400 line-through">₹999</span>
+                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">80% OFF</span>
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs text-slate-300">
+                Includes full access to Physics Top 334, Chemistry Top 333, and Mathematics Top 333 Practice Sets until JEE Main 2027.
+              </p>
+              <Link
+                to="/batches/$slug"
+                params={{ slug: "unique-1000-pyqs-jee-main-2027" }}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-sm font-extrabold text-slate-950 transition shadow-md"
+              >
+                Unlock Unique 1,000 PYQs for ₹199 <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* HALL OF FAME: TOPPERS & SELECTIONS */}
       {pageConfig.toppers_section_enabled && (
         <section className="py-16 sm:py-20 bg-white border-b border-slate-200">

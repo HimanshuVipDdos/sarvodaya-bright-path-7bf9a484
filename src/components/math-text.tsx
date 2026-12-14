@@ -392,8 +392,14 @@ export function MathText({
     );
   }
 
+  // Collapse excessive vertical blank lines from stripped HTML tables & format Match List rows
+  const normalizedText = text
+    .replace(/\r\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/(\([a-dA-D]\)|\(i{1,3}|iv\))\s*\n+\s*/g, "$1 ");
+
   // Split markdown images ![alt](url) or [Diagram: url] first, then split math blocks
-  const imgSegments = text.split(/(!\[[^\]]*\]\([^)]+\)|\[Diagram:\s*https?:\/\/[^\]]+\])/gi);
+  const imgSegments = normalizedText.split(/(!\[[^\]]*\]\([^)]+\)|\[Diagram:\s*https?:\/\/[^\]]+\])/gi);
   const Wrapper = inline ? "span" : "div";
 
   return (
@@ -422,7 +428,7 @@ export function MathText({
                 loading="lazy"
                 className={cn(
                   "max-w-full object-contain block",
-                  inline ? "max-h-36" : "max-h-[260px]",
+                  inline ? "max-h-48" : "max-h-[300px]",
                 )}
               />
               <span className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[11px] font-bold tracking-[0.22em] uppercase text-slate-600/20">
