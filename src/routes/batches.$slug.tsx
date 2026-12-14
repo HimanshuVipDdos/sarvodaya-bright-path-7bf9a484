@@ -225,19 +225,19 @@ function BatchDetail() {
             <div className="mt-6 space-y-5">
               <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-lg border border-indigo-500/30">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                  Kam Time · Zyada Score Strategy
+                  Less Time · Maximum Score Strategy
                 </div>
                 <h2 className="mt-2 text-xl sm:text-2xl font-extrabold">
-                  12,000+ Questions Nahi, Sirf Top 1,500 High-Yield PYQs!
+                  Skip 12,000+ Repetitive Questions — Master Only the Top 1,500 High-Yield PYQs
                 </h2>
                 <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Har repeated NTA concept ko ek baar pakad kar master karo — taaki JEE Main 2027 mein kam time mein +40 se +60 marks boost ho sakein.
+                  Every repeated NTA concept from 2019–2026 across all Physics, Chemistry &amp; Mathematics chapters — filtered for zero duplicates and built for chapter-wise practice to boost your JEE Main 2027 score by +40 to +60 marks.
                 </p>
                 <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[
                     { k: "1,500", v: "Unique Questions" },
                     { k: "88%", v: "Time Saved" },
-                    { k: "2019–26", v: "All NTA Shifts" },
+                    { k: "All Chapters", v: "Chapter-Wise Mode" },
                     { k: "0%", v: "Duplicate Noise" },
                   ].map((s) => (
                     <div key={s.v} className="rounded-2xl bg-white/10 px-3 py-2.5 text-center">
@@ -250,21 +250,41 @@ function BatchDetail() {
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4">
-                  <div className="text-xs font-bold uppercase text-indigo-700">Physics · 500 Qs</div>
+                  <div className="text-xs font-bold uppercase text-indigo-700">Physics · 500 Qs (All Chapters)</div>
                   <div className="mt-1 text-xs text-slate-600">
-                    Mechanics, Electrostatics, Current, Magnetism, Optics &amp; Modern Physics ke exact repeated numerical &amp; graph patterns.
+                    High-yield numerical &amp; graph patterns covering Mechanics, Electrostatics, Current Electricity, Magnetism, Optics &amp; Modern Physics with chapter-wise practice tabs.
                   </div>
                 </div>
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
-                  <div className="text-xs font-bold uppercase text-emerald-700">Chemistry · 500 Qs</div>
+                  <div className="text-xs font-bold uppercase text-emerald-700">Chemistry · 500 Qs (All Chapters)</div>
                   <div className="mt-1 text-xs text-slate-600">
-                    GOC, Named Reactions, Coordination, Chemical Kinetics, Electrochemistry &amp; NCERT statement traps.
+                    Complete chapter-wise coverage of GOC, Named Reactions, Coordination Compounds, Chemical Kinetics, Electrochemistry &amp; NCERT statement traps.
                   </div>
                 </div>
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-                  <div className="text-xs font-bold uppercase text-amber-700">Mathematics · 500 Qs</div>
+                  <div className="text-xs font-bold uppercase text-amber-700">Mathematics · 500 Qs (All Chapters)</div>
                   <div className="mt-1 text-xs text-slate-600">
-                    Vectors &amp; 3D, Definite Integration, Differential Eqns, Matrices, Conics &amp; Probability ke scoring patterns.
+                    Most-repeated scoring patterns across Vectors &amp; 3D, Definite Integration, Differential Equations, Matrices, Conics &amp; Probability.
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3">
+                  Why This Beats Traditional 12,000+ Question Banks
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+                    <div className="font-bold text-slate-500">Ordinary PYQ Apps &amp; PDFs</div>
+                    <p className="text-slate-500">• 12,000+ repetitive questions waste months of revision</p>
+                    <p className="text-slate-500">• Jumps straight to full solution — kills thinking ability</p>
+                    <p className="text-slate-500">• Cluttered watermarks &amp; constant vertical scrolling</p>
+                  </div>
+                  <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3.5 space-y-1.5">
+                    <div className="font-bold text-indigo-700">Sarvodaya Unique 1,500 Engine</div>
+                    <p className="text-slate-700">• Zero-duplicate archetypes across every NTA chapter (88% faster)</p>
+                    <p className="text-slate-700">• Smart Hint nudge before revealing step-by-step derivation</p>
+                    <p className="text-slate-700">• Clean diagrams, 2-column no-scroll options &amp; Mistake Tracker</p>
                   </div>
                 </div>
               </div>
