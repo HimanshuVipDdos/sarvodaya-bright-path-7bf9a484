@@ -313,6 +313,29 @@ export function SupportCenter({
                 </div>
                 <div className="text-sm font-semibold text-foreground">{t.subject}</div>
                 <p className="text-xs text-muted-foreground">{t.description}</p>
+                {/* 3-Step Visual Ticket Progress Tracker */}
+                <div className="pt-2">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    <span className="text-indigo-600 dark:text-indigo-400">1. Open</span>
+                    <span className={t.status === "in_review" || t.status === "resolved" ? "text-amber-600 dark:text-amber-400" : ""}>
+                      2. In Review
+                    </span>
+                    <span className={t.status === "resolved" ? "text-emerald-600 dark:text-emerald-400" : ""}>
+                      3. Resolved
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        t.status === "resolved"
+                          ? "w-full bg-emerald-500"
+                          : t.status === "in_review"
+                            ? "w-2/3 bg-amber-500"
+                            : "w-1/3 bg-indigo-500"
+                      }`}
+                    />
+                  </div>
+                </div>
                 {t.admin_reply && (
                   <div className="mt-2 rounded-xl bg-indigo-500/10 p-3 text-xs text-foreground">
                     <strong className="text-indigo-600 dark:text-indigo-400">Admin Reply:</strong> {t.admin_reply}
