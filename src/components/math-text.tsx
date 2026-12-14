@@ -413,17 +413,21 @@ export function MathText({
 
         const diagMatch = seg.match(/^\[Diagram:\s*(https?:\/\/[^\]]+)\]$/i);
         if (diagMatch) {
+          const diagUrl = diagMatch[1].trim();
+          const hasSourceWatermark = /examgoal\.net/i.test(diagUrl);
           return (
             <span key={`diag-${segIdx}`} className="relative my-2 inline-block overflow-hidden rounded-lg shadow-sm bg-white">
               <img
-                src={diagMatch[1].trim()}
+                src={diagUrl}
                 alt="Diagram"
                 loading="lazy"
                 className="max-w-full max-h-[320px] object-contain block"
               />
-              <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500">
-                Sarvodaya
-              </span>
+              {hasSourceWatermark && (
+                <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500">
+                  Sarvodaya
+                </span>
+              )}
             </span>
           );
         }
