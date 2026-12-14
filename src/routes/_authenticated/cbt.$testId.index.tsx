@@ -1076,7 +1076,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                       </span>
                     </div>
                     <div className="text-slate-900 font-medium">
-                      {renderContent(bilingualSplit(q.question_text, langMode))}
+                      {renderContent(bilingualSplit(q.question_text, langMode).replace(/\n*\[Hint[\s\S]*$/i, "").replace(/\n*\[Solution\][\s\S]*$/i, "").trim())}
                     </div>
                     {q.solution && (
                       <div className="rounded-xl bg-white border border-slate-200 p-3 text-xs text-slate-700">
@@ -1611,7 +1611,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             )}>
               <PyqBadge rawText={currentQ.question_text} topic={currentQ.topic} mode="compact" />
               <div className="min-w-0">
-                {renderContent(bilingualSplit(currentQ.question_text, langMode))}
+                {renderContent(bilingualSplit(currentQ.question_text, langMode).replace(/\n*\[Hint[\s\S]*$/i, "").replace(/\n*\[Solution\][\s\S]*$/i, "").trim())}
               </div>
             </div>
 
