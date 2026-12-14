@@ -383,6 +383,21 @@ function AdminSupportPromosPage() {
                     <Button
                       type="button"
                       size="sm"
+                      variant="outline"
+                      className="border-red-200 text-red-600 hover:bg-red-50"
+                      onClick={() =>
+                        updateTicketMutation.mutate({
+                          id: t.id,
+                          status: "open",
+                          admin_reply: replyMap[t.id] ?? t.admin_reply,
+                        })
+                      }
+                    >
+                      Not Resolved
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
                       onClick={() =>
                         updateTicketMutation.mutate({
                           id: t.id,
