@@ -350,3 +350,77 @@ export const markTeacherPayoutPaid = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+const walletOtpStore = new Map<string, { otp: string; expiresAt: number }>();
+
+export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const email = userRes?.user?.email;
+    if (!email) throw new Error("No email found on your teacher account.");
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    walletOtpStore.set(context.userId, { otp, expiresAt: Date.now() + 10 * 60 * 1000 });
+
+    const resendKey = process.env.RESEND_API_KEY;
+    if (resendKey) {
+      await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "Sarvodaya Adhyeta <onboarding@resend.dev>",
+          to: [email],
+          subject: "Your Teacher Wallet Verification OTP",
+          html: `<p>Your 6-digit OTP to unlock your Teacher Wallet is:</p>
+                 <h2 style="letter-spacing:4px;">${otp}</h2>
+                 <p>This OTP is valid for 10 minutes.</p>`,
+        }),
+      });
+    }
+
+    return { ok: true, emailMasked: email.replace(/(.{2}).+(@.+)/, "$1***$2") };
+  });
+
+export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ otp: z.string().trim().length(6), walletBalance: z.number(), totalEarned: z.number() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const entry = walletOtpStore.get(context.userId);
+    if (!entry || entry.expiresAt < Date.now()) {
+      throw new Error("OTP expired or not requested. Please request a new OTP.");
+    }
+    if (entry.otp !== data.otp) {
+      throw new Error("Invalid OTP. Please check your email and try again.");
+    }
+    walletOtpStore.delete(context.userId);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const email = userRes?.user?.email;
+    const resendKey = process.env.RESEND_API_KEY;
+    if (email && resendKey) {
+      void fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "Sarvodaya Adhyeta <onboarding@resend.dev>",
+          to: [email],
+          subject: "Your Sarvodaya Teacher Earnings Summary",
+          html: `<h3>Teacher Wallet & Earnings Summary</h3>
+                 <p><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
+                 <p><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
+                 <p>Thank you for teaching with Sarvodaya Adhyeta!</p>`,
+        }),
+      }).catch(() => {});
+    }
+
+    return { unlocked: true };
+  });

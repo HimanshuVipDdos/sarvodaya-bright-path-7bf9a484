@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { sendTeacherWalletOtp, verifyTeacherWalletOtp } from "@/lib/teacher-earnings.functions";
 
 export const Route = createFileRoute("/_authenticated/teacher")({
   beforeLoad: async () => {
@@ -226,12 +227,10 @@ function TeacherPortalPage() {
               <span>Teacher Wallet</span>
               <Wallet className="h-4 w-4 text-emerald-600" />
             </div>
-            <div className="mt-2 text-2xl font-extrabold text-slate-900">
-              ₹{(data?.walletBalance ?? 0).toLocaleString("en-IN")}
-            </div>
-            <div className="text-[11px] text-slate-500">
-              Total earned: ₹{(data?.totalEarned ?? 0).toLocaleString("en-IN")}
-            </div>
+            <TeacherWalletOtpCard
+              walletBalance={data?.walletBalance ?? 0}
+              totalEarned={data?.totalEarned ?? 0}
+            />
           </div>
         </div>
 
@@ -448,6 +447,86 @@ function TeacherPortalPage() {
           )}
         </section>
       </main>
+    </div>
+  );
+}
+
+function TeacherWalletOtpCard({ walletBalance, totalEarned }: { walletBalance: number; totalEarned: number }) {
+  const [unlocked, setUnlocked] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpInput, setOtpInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+
+  if (unlocked) {
+    return (
+      <>
+        <div className="mt-2 text-2xl font-extrabold text-slate-900">
+          ₹{walletBalance.toLocaleString("en-IN")}
+        </div>
+        <div className="text-[11px] text-slate-500">
+          Total earned: ₹{totalEarned.toLocaleString("en-IN")} · Summary emailed
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="text-lg font-extrabold tracking-widest text-slate-400">₹ ••••••</div>
+      {!otpSent ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={sending}
+          onClick={async () => {
+            setSending(true);
+            try {
+              const res = await sendTeacherWalletOtp();
+              setOtpSent(true);
+              toast.success(`OTP sent to ${res.emailMasked}`);
+            } catch (e: any) {
+              toast.error(e?.message || "Could not send OTP");
+            } finally {
+              setSending(false);
+            }
+          }}
+          className="h-7 text-[11px] rounded-lg"
+        >
+          {sending ? "Sending OTP..." : "Send Email OTP to View"}
+        </Button>
+      ) : (
+        <div className="flex gap-1.5">
+          <Input
+            value={otpInput}
+            onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="6-digit OTP"
+            className="h-7 text-xs"
+            maxLength={6}
+          />
+          <Button
+            type="button"
+            size="sm"
+            disabled={otpInput.length !== 6 || verifying}
+            onClick={async () => {
+              setVerifying(true);
+              try {
+                await verifyTeacherWalletOtp({ data: { otp: otpInput, walletBalance, totalEarned } });
+                setUnlocked(true);
+                toast.success("Wallet unlocked & earnings emailed!");
+              } catch (e: any) {
+                toast.error(e?.message || "Invalid OTP");
+              } finally {
+                setVerifying(false);
+              }
+            }}
+            className="h-7 text-[11px] shrink-0"
+          >
+            {verifying ? "..." : "Unlock"}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
