@@ -313,27 +313,53 @@ export function SupportCenter({
                 </div>
                 <div className="text-sm font-semibold text-foreground">{t.subject}</div>
                 <p className="text-xs text-muted-foreground">{t.description}</p>
-                {/* 3-Step Visual Ticket Progress Tracker */}
-                <div className="pt-2">
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
-                    <span className="text-indigo-600 dark:text-indigo-400">1. Open</span>
-                    <span className={t.status === "in_review" || t.status === "resolved" ? "text-amber-600 dark:text-amber-400" : ""}>
-                      2. In Review
-                    </span>
-                    <span className={t.status === "resolved" ? "text-emerald-600 dark:text-emerald-400" : ""}>
-                      3. Resolved
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                <div className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-foreground">
+                  {t.status === "resolved"
+                    ? "✅ Resolved: Your issue has been resolved by our support team."
+                    : t.status === "in_review"
+                      ? "⏳ In Review: Our Admin team is currently checking your complaint."
+                      : "📩 Open: Complaint received. Our team will review it shortly."}
+                </div>
+                {/* Courier-Style 4-Step Delivery Tracker */}
+                <div className="pt-3">
+                  <div className="relative flex items-start justify-between">
+                    <div className="absolute left-4 right-4 top-3.5 h-0.5 bg-muted" />
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        t.status === "resolved"
-                          ? "w-full bg-emerald-500"
-                          : t.status === "in_review"
-                            ? "w-2/3 bg-amber-500"
-                            : "w-1/3 bg-indigo-500"
-                      }`}
+                      className="absolute left-4 top-3.5 h-0.5 bg-emerald-500 transition-all duration-300"
+                      style={{
+                        width:
+                          t.status === "resolved"
+                            ? "calc(100% - 2rem)"
+                            : t.status === "in_review"
+                              ? "calc(66% - 1rem)"
+                              : "calc(33% - 0.5rem)",
+                      }}
                     />
+                    {[
+                      { label: "Submitted", done: true },
+                      { label: "Assigned", done: true },
+                      { label: "In Review", done: t.status === "in_review" || t.status === "resolved" },
+                      { label: "Resolved", done: t.status === "resolved" },
+                    ].map((step) => (
+                      <div key={step.label} className="relative z-10 flex flex-col items-center text-center w-1/4">
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-[11px] font-bold transition ${
+                            step.done
+                              ? "border-emerald-500 bg-emerald-500 text-white shadow-xs"
+                              : "border-border bg-background text-muted-foreground"
+                          }`}
+                        >
+                          {step.done ? "✓" : "•"}
+                        </div>
+                        <span
+                          className={`mt-1.5 text-[10px] font-semibold ${
+                            step.done ? "text-foreground" : "text-muted-foreground"
+                          }`}
+                        >
+                          {step.label}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
                 {t.admin_reply && (
