@@ -414,7 +414,6 @@ export function MathText({
         const diagMatch = seg.match(/^\[Diagram:\s*(https?:\/\/[^\]]+)\]$/i);
         if (diagMatch) {
           const diagUrl = diagMatch[1].trim();
-          const hasSourceWatermark = /examgoal\.net/i.test(diagUrl);
           return (
             <span key={`diag-${segIdx}`} className="relative my-2 inline-block overflow-hidden rounded-lg shadow-sm bg-white">
               <img
@@ -423,11 +422,9 @@ export function MathText({
                 loading="lazy"
                 className="max-w-full max-h-[320px] object-contain block"
               />
-              {hasSourceWatermark && (
-                <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl-md bg-white/95 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500">
-                  Sarvodaya
-                </span>
-              )}
+              <span className="pointer-events-none absolute bottom-1 right-1.5 rounded bg-white/85 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-600 shadow-2xs">
+                Sarvodaya Adhyeta
+              </span>
             </span>
           );
         }
