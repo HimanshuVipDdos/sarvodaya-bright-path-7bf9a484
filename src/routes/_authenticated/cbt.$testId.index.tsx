@@ -361,8 +361,8 @@ function TestTakingPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["cbt-start", testId, reattemptMode],
     queryFn: async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      if (userData?.user) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session?.user) {
         return start({ data: { test_id: testId, reattempt: reattemptMode } });
       }
       try {
