@@ -350,19 +350,6 @@ function MockTestsPage() {
                 { re: /2026.*6th April Morning/i, tag: "Physics-heavy · Tough" },
                 { re: /2026.*22nd January Morning/i, tag: "Chemistry-heavy · Tough" },
                 { re: /2026.*8th April Evening/i, tag: "All-round Tough" },
-                { re: /2025.*2nd April Evening/i, tag: "Score Booster · Easy" },
-                { re: /2025.*24th January Evening/i, tag: "Warm-up · Easy" },
-                { re: /2025.*8th April Evening/i, tag: "Critical Concepts · Moderate" },
-                { re: /2025.*23rd January Morning/i, tag: "Average · Moderate" },
-                { re: /2025.*4th April Evening/i, tag: "Maths-heavy · Tough" },
-                { re: /2025.*2nd April Morning/i, tag: "Chemistry-heavy · Tough" },
-                { re: /2025.*22nd January Morning/i, tag: "Physics-heavy · Tough" },
-                { re: /2025.*28th January Morning/i, tag: "Toughest · Tough" },
-                { re: /2024.*27th January Morning/i, tag: "Warm-up · Easy" },
-                { re: /2024.*6th April Morning/i, tag: "Chemistry Trap · Easy" },
-                { re: /2024.*31st January Morning/i, tag: "Critical Concepts · Moderate" },
-                { re: /2024.*1st February Morning/i, tag: "Maths-heavy · Tough" },
-                { re: /2024.*9th April Morning/i, tag: "Toughest April · Tough" },
               ];
               const topJanPyqs = RECOMMENDED_SHIFTS.map((item) => {
                 const match = visibleTests.find((t: any) => item.re.test(t.title || ""));
