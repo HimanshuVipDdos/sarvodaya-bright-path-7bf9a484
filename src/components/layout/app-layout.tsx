@@ -24,6 +24,7 @@ import {
   LogOut,
   Radio,
   BarChart3,
+  LifeBuoy,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SITE } from "@/lib/site";
@@ -317,6 +318,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <NavItem to="/results" icon={Trophy} label="Results" active={pathname.startsWith("/results")} onClick={() => setSidebarOpen(false)} />
               <NavItem to="/gallery" icon={ImageIcon} label="Gallery" active={pathname.startsWith("/gallery")} onClick={() => setSidebarOpen(false)} />
               <NavItem to="/contact" icon={MapPin} label="Centres" active={pathname.startsWith("/contact")} onClick={() => setSidebarOpen(false)} />
+              <NavItem to="/profile" icon={LifeBuoy} label="Support" active={pathname.startsWith("/profile")} onClick={() => setSidebarOpen(false)} />
             </nav>
           </div>
         </div>
