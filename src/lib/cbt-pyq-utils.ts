@@ -271,7 +271,7 @@ export function parseQuestionRichContent(
     hint = hintBlockMatch[1].trim();
     work = work.replace(hintBlockMatch[0], "");
   } else {
-    const hintInlineBracket = work.match(/\[Hint\s*\([^)]*\):\s*([^\]]+)\]/i);
+    const hintInlineBracket = work.match(/\[Hint\s*\([^)]*\):\s*([\s\S]*?)\](?=\s*(?:\n|$))/i);
     if (hintInlineBracket) {
       hint = hintInlineBracket[1].trim();
       work = work.replace(hintInlineBracket[0], "");
