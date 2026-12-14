@@ -158,7 +158,7 @@ function Index() {
 
   const categories = pageConfig.batches_categories && pageConfig.batches_categories.length > 0
     ? pageConfig.batches_categories
-    : ["All", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
+    : ["All", "JEE Main", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
 
   const [selectedExamCategory, setSelectedExamCategory] = useState<string>("All");
 
@@ -436,58 +436,60 @@ function Index() {
         </section>
       )}
 
-      {/* DEDICATED UNIQUE 1,000 PYQS SECTION */}
-      <section className="py-14 sm:py-18 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white border-b border-slate-800">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* DEDICATED UNIQUE 1,500 PYQS SECTION — GOLDEN PREMIUM */}
+      <section className="relative overflow-hidden py-14 sm:py-20 bg-gradient-to-br from-[#120D04] via-[#1F1606] to-[#0B0B10] text-white border-y border-amber-500/30">
+        <div className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-amber-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-yellow-500/15 blur-3xl" />
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-[1.35fr_0.9fr] items-center">
             <div className="space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
-                <Sparkles className="h-3.5 w-3.5" /> JEE Main 2027 Target Pack
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400/25 to-yellow-500/20 border border-amber-300/50 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.25)]">
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" /> JEE Main 2027 · Golden Target Pack
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-amber-100 via-yellow-300 to-amber-200 bg-clip-text text-transparent">
                 Unique 1,500 PYQs — Zero-Duplicate High-Yield Bank
               </h2>
-              <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+              <p className="text-sm text-amber-100/80 leading-relaxed max-w-2xl">
                 Curated from 164 JEE Main papers (2019–2026) using newest-first priority, stem deduplication, and chapter-wise round-robin selection — so every repeated NTA concept feels familiar in the exam hall.
               </p>
-              <div className="grid gap-2.5 sm:grid-cols-2 pt-2 text-xs text-slate-200">
+              <div className="grid gap-2.5 sm:grid-cols-2 pt-2 text-xs text-amber-50">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
                   <span>Physics (500) · Chemistry (500) · Maths (500)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
                   <span>100% Zero-Duplicate High-Yield Questions</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>Step-by-Step Solutions, Hints &amp; Clean Diagrams</span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span>Step-by-Step Solutions, Smart Hints &amp; Clean Diagrams</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                  <span>Real NTA CBT Interface &amp; Unlimited Re-attempts</span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-400" />
+                  <span>All Chapters · Chapter-Wise Mode &amp; Mistake Tracker</span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-3xl border border-white/15 bg-white/5 p-6 sm:p-7 backdrop-blur-sm space-y-4">
+            <div className="rounded-3xl border border-amber-400/50 bg-gradient-to-b from-amber-500/15 via-black/40 to-black/60 p-6 sm:p-7 backdrop-blur-md space-y-4 shadow-[0_0_50px_rgba(251,191,36,0.2)]">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">Complete 1,500 PYQs Pack</div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300">Complete 1,500 PYQs Pack</div>
                   <div className="mt-1 flex items-baseline gap-2.5">
-                    <span className="text-3xl font-black text-white">₹199</span>
-                    <span className="text-sm text-slate-400 line-through">₹999</span>
-                    <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">80% OFF</span>
+                    <span className="text-4xl font-black text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]">₹199</span>
+                    <span className="text-sm text-amber-200/50 line-through">₹999</span>
+                    <span className="rounded-full bg-amber-400/20 border border-amber-300/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">80% OFF</span>
                   </div>
                 </div>
               </div>
-              <p className="text-xs text-slate-300">
-                Includes full access to Physics Top 500, Chemistry Top 500, and Mathematics Top 500 Practice Sets until JEE Main 2027.
+              <p className="text-xs text-amber-100/80">
+                Includes full access to Physics Top 500, Chemistry Top 500, and Mathematics Top 500 Chapter-Wise Practice Sets until JEE Main 2027.
               </p>
               <Link
                 to="/batches/$slug"
                 params={{ slug: "unique-1000-pyqs-jee-main-2027" }}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 px-5 py-3 text-sm font-extrabold text-slate-950 transition shadow-md"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 px-5 py-3.5 text-sm font-black text-slate-950 transition shadow-[0_6px_25px_rgba(251,191,36,0.4)]"
               >
                 Unlock Unique 1,500 PYQs for ₹199 <ArrowRight className="h-4 w-4" />
               </Link>
