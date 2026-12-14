@@ -10,7 +10,7 @@ export const SITE = {
   phoneDigits: "919354049870",
   supportPhone: "+91 97190 78038",
   supportPhoneDigits: "919719078038",
-  email: "info@sarvodayadhyeta.online",
+  email: "info.vertexsupport@gmail.com",
   address: "Near Sri Ganesh Inter College, Amanpur Road, Kasganj, Uttar Pradesh, India",
   mapsQuery: "Sri Ganesh Inter College, Amanpur Road, Kasganj, Uttar Pradesh",
   whatsappMessage: "Hello Sarvodaya Adhyeta, I would like to know more about your batches.",

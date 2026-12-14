@@ -1,4 +1,4 @@
-Contact: mailto:info@sarvodayadhyeta.online
+Contact: mailto:info.vertexsupport@gmail.com
 Preferred-Languages: en, hi
 Canonical: https://sarvodayadhyeta.online/.well-known/security.txt
 Policy: https://sarvodayadhyeta.online/privacy-policy
