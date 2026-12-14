@@ -460,14 +460,12 @@ function TeacherWalletOtpCard({ walletBalance, totalEarned }: { walletBalance: n
 
   if (unlocked) {
     return (
-      <>
-        <div className="mt-2 text-2xl font-extrabold text-slate-900">
-          ₹{walletBalance.toLocaleString("en-IN")}
-        </div>
+      <div className="mt-2 space-y-1">
+        <div className="text-sm font-bold text-emerald-700">✓ Earnings Sent to Your Email</div>
         <div className="text-[11px] text-slate-500">
-          Total earned: ₹{totalEarned.toLocaleString("en-IN")} · Summary emailed
+          Your confidential earnings statement has been delivered to your inbox. Thank you for inspiring students at Sarvodaya Adhyeta!
         </div>
-      </>
+      </div>
     );
   }
 

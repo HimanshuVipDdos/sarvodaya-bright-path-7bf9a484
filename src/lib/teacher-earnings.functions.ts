@@ -413,11 +413,16 @@ export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
         body: JSON.stringify({
           from: "Sarvodaya Adhyeta <onboarding@resend.dev>",
           to: [email],
-          subject: "Your Sarvodaya Teacher Earnings Summary",
-          html: `<h3>Teacher Wallet & Earnings Summary</h3>
-                 <p><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
-                 <p><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
-                 <p>Thank you for teaching with Sarvodaya Adhyeta!</p>`,
+          subject: "Your Sarvodaya Adhyeta Teacher Earnings Statement",
+          html: `<div style="font-family:sans-serif;max-width:520px;line-height:1.6;color:#1e293b;">
+                   <h2 style="color:#4f46e5;">Thank You for Shaping Futures at Sarvodaya Adhyeta!</h2>
+                   <p>Your dedication and teaching make a real difference in every student&apos;s journey. Here is your confidential earnings statement:</p>
+                   <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
+                     <p style="margin:4px 0;"><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
+                     <p style="margin:4px 0;"><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
+                   </div>
+                   <p style="color:#64748b;font-size:13px;">We are proud to have you on the Sarvodaya Adhyeta faculty team.</p>
+                 </div>`,
         }),
       }).catch(() => {});
     }
