@@ -736,9 +736,9 @@ function Index() {
                   <p className="text-xs sm:text-sm leading-relaxed text-slate-600">{leader.desc}</p>
                   <blockquote className="rounded-2xl border-l-4 border-indigo-500 bg-white/90 px-3.5 py-2.5 text-xs italic leading-relaxed text-slate-700">
                     {leader.penNote}
-                    <footer className="mt-1 not-italic font-bold text-indigo-700">
+                    <div className="mt-1 not-italic font-bold text-indigo-700">
                       — {leader.name} ({leader.role})
-                    </footer>
+                    </div>
                   </blockquote>
                 </div>
               </div>
