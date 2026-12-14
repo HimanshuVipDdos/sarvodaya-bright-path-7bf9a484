@@ -2158,7 +2158,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                         </div>
 
                         <div className="text-sm text-slate-800 font-medium">
-                          {renderContent(q.question_text)}
+                          {renderContent((q.question_text || "").replace(/\n*\[Hint[\s\S]*$/i, "").replace(/\n*\[Solution\][\s\S]*$/i, "").trim())}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 pt-1">

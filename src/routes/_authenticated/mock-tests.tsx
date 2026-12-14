@@ -132,19 +132,35 @@ function MockTestsPage() {
   const isPracticeMode =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("mode") === "practice";
-  const [examFilter, setExamFilter] = useState("All");
+  const [examFilter, setExamFilter] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("sarvodaya_exam_goal") || "All";
+    }
+    return "All";
+  });
+  const handleSelectExam = (ex: string) => {
+    setExamFilter(ex);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("sarvodaya_exam_goal", ex);
+    }
+  };
   const [subjectFilter, setSubjectFilter] = useState("All");
 
   const visibleTests = (data.tests ?? []).filter((t: any) => {
     const { testType } = parseCbtTestMeta(t.description);
-    if (isPracticeMode) {
-      return testType === "practice" || /JEE Main/i.test(t.title || "");
+    const matchesMode = isPracticeMode
+      ? testType === "practice" || /JEE Main/i.test(t.title || "")
+      : testType !== "practice";
+    if (!matchesMode) return false;
+    if (examFilter !== "All") {
+      const text = `${t.title || ""} ${t.description || ""}`.toLowerCase();
+      if (!text.includes(examFilter.toLowerCase())) return false;
     }
-    return testType !== "practice";
+    return true;
   });
 
   if (isPracticeMode) {
-    const EXAMS = ["All", "JEE Main", "UP Police", "SSC", "Railway", "UPPSC", "Teaching"];
+    const EXAMS = ["All", "JEE Main", "UP Police", "SSC", "Railway", "Banking", "UPPSC", "Teaching"];
     const SUBJECTS = ["All", "Reasoning", "Quantitative Aptitude", "General Awareness", "Hindi / English"];
 
     const filteredPractice = visibleTests.filter((t: any) => {
@@ -188,7 +204,7 @@ function MockTestsPage() {
                 <button
                   key={ex}
                   type="button"
-                  onClick={() => setExamFilter(ex)}
+                  onClick={() => handleSelectExam(ex)}
                   className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
                     examFilter === ex
                       ? "bg-indigo-600 text-white shadow-xs"
@@ -340,6 +356,26 @@ function MockTestsPage() {
           </div>
 
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 pb-20 relative z-10 space-y-8">
+            {/* Exam Goal Selector (Test Mode) */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">
+                Select Your Exam:
+              </span>
+              {["All", "JEE Main", "UP Police", "SSC", "Railway", "Banking", "UPPSC", "Teaching"].map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  onClick={() => handleSelectExam(ex)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    examFilter === ex
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
+                >
+                  {ex === "All" ? "All Exams" : ex}
+                </button>
+              ))}
+            </div>
             {(() => {
               const RECOMMENDED_SHIFTS: Array<{ re: RegExp; tag: string }> = [
                 { re: /2026.*21st January Evening/i, tag: "Warm-up · Easy" },
