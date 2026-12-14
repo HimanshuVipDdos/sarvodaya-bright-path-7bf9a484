@@ -118,6 +118,43 @@ export const updateSupportTicketStatus = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+
+    // Automatically send a warm 40-50 word email to the student when resolved or updated
+    const resendKey = process.env.RESEND_API_KEY;
+    if (resendKey && updated?.user_email && (data.status === "resolved" || data.status === "open")) {
+      const fromEmail =
+        process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
+      const studentName = updated.user_name || "Aspirant";
+      const issueLabel = updated.subject || updated.category || "your support request";
+      const customReply = data.admin_reply?.trim();
+
+      const defaultResolvedMsg = `Dear ${studentName}, warm greetings from Sarvodaya Adhyeta! We are happy to inform you that your ticket (${updated.ticket_id}) regarding "${issueLabel}" has been resolved. Please refresh your dashboard to continue learning smoothly. Wishing you great success in your upcoming exams!`;
+      const defaultPendingMsg = `Dear ${studentName}, greetings from Sarvodaya Adhyeta! Your ticket (${updated.ticket_id}) regarding "${issueLabel}" could not be resolved yet as we need a bit more detail. Please reply to this email or contact info.vertexsupport@gmail.com so our team can assist you right away.`;
+
+      const messageBody =
+        customReply || (data.status === "resolved" ? defaultResolvedMsg : defaultPendingMsg);
+
+      await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [updated.user_email],
+          subject:
+            data.status === "resolved"
+              ? `Ticket Resolved (${updated.ticket_id}) — Sarvodaya Adhyeta`
+              : `Update on Your Ticket (${updated.ticket_id}) — Sarvodaya Adhyeta`,
+          html: `<div style="font-family:sans-serif;max-width:520px;line-height:1.6;color:#1e293b;">
+                   <p>${messageBody}</p>
+                   <p style="margin-top:16px;font-size:12px;color:#64748b;">Team Sarvodaya Adhyeta · info.vertexsupport@gmail.com</p>
+                 </div>`,
+        }),
+      }).catch(() => {});
+    }
+
     return updated;
   });
 

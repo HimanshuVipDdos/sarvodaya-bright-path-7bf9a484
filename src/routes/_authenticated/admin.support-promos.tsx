@@ -333,11 +333,36 @@ function AdminSupportPromosPage() {
                 </div>
                 <div className="font-semibold text-sm">{t.subject}</div>
                 <p className="text-xs text-muted-foreground">{t.description}</p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {[
+                    {
+                      label: "Batch Unlocked",
+                      text: "Warm greetings from Sarvodaya Adhyeta! Your payment has been verified and your batch is now unlocked. Please refresh My Batches to start learning. Best wishes!",
+                    },
+                    {
+                      label: "Video / CBT Fixed",
+                      text: "Greetings from Sarvodaya Adhyeta! We have fixed the playback/test issue on your account. Please refresh the page and continue your preparation smoothly!",
+                    },
+                    {
+                      label: "Need More Info",
+                      text: "Greetings from Sarvodaya Adhyeta! We could not resolve this yet. Please share your UTR/screenshot at info.vertexsupport@gmail.com so we can help you immediately.",
+                    },
+                  ].map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      onClick={() => setReplyMap((m) => ({ ...m, [t.id]: tpl.text }))}
+                      className="rounded-md border border-indigo-200 bg-indigo-50/70 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      + {tpl.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="flex flex-col sm:flex-row gap-2 pt-1">
                   <Input
                     value={replyMap[t.id] ?? t.admin_reply ?? ""}
                     onChange={(e) => setReplyMap((m) => ({ ...m, [t.id]: e.target.value }))}
-                    placeholder="Write admin reply for student..."
+                    placeholder="Write reply (or leave blank for auto 40-50 word email)..."
                     className="h-9 text-xs"
                   />
                   <div className="flex gap-2 shrink-0">
