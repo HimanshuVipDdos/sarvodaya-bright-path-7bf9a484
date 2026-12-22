@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { startCbtAttempt, submitCbtAttempt, syncCbtAttemptProgress, gradePracticeReattempt, getGuestFreeTestForAttempt } from "@/lib/cbt.functions";
 import { parseQuestionRichContent, parseBilingualText } from "@/lib/cbt-pyq-utils";
+import { fetchCbtHintSettings, shouldShowHintForQuestion, DEFAULT_CBT_HINT_SETTINGS } from "@/lib/cbt-hint-settings";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -447,7 +448,25 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       : "optional";
   const [hintFeatureOn, setHintFeatureOn] = useState<boolean>(() => hintPolicy !== "disabled");
   const [revealedHints, setRevealedHints] = useState<Set<string>>(() => new Set());
-  const effectiveHintOn = hintPolicy === "always" ? true : hintPolicy === "disabled" ? false : hintFeatureOn;
+  const { data: globalHintSettings = DEFAULT_CBT_HINT_SETTINGS } = useQuery({
+    queryKey: ["cbt-hint-settings"],
+    queryFn: fetchCbtHintSettings,
+  });
+  const isPracticeTest = Boolean(
+    data?.test?.title?.toLowerCase().includes("practice") ||
+    data?.test?.description?.toLowerCase().includes("practice"),
+  );
+  const effectiveHintOn =
+    hintPolicy === "always"
+      ? true
+      : hintPolicy === "disabled"
+        ? false
+        : hintFeatureOn &&
+          shouldShowHintForQuestion(
+            globalHintSettings,
+            isPracticeTest,
+            questions[0]?.topic || data?.test?.title,
+          );
   const questionsWithHintsCount = useMemo(() => questions.filter((q) => Boolean(q.hint)).length, [questions]);
 
   const [currentQIndex, setCurrentQIndex] = useState(0);

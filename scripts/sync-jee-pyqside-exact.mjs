@@ -146,10 +146,10 @@ function mapPyqItemToRow(item, testId, sortOrder, existingByNorm) {
     }
   }
 
-  // Preserve existing [Hint: ...] & [Solution] if present, otherwise generate clean hint/solution
+  // Preserve existing [Hint: ...] & [Solution] ONLY if it doesn't contain broken [math] placeholders
   let fullQuestionText = stem;
   const prevHintSol = prev?.question_text?.match(/(\n*\[Hint[\s\S]*)/i)?.[1];
-  if (prevHintSol) {
+  if (prevHintSol && !/\[math\]/i.test(prevHintSol)) {
     fullQuestionText = `${stem}\n\n${prevHintSol.trim()}`;
   } else {
     const cleanTopic = (item.topic || item.chapter || "Core Concept").trim();
@@ -211,7 +211,15 @@ async function main() {
       .order("sort_order");
 
     const currentCount = existingQs?.length || 0;
-    if (currentCount === 75) {
+    const hasBrokenMath = (existingQs || []).some(
+      (q) =>
+        /\[math\]/i.test(q.question_text || "") ||
+        /\[math\]/i.test(q.option_a || "") ||
+        /\[math\]/i.test(q.option_b || "") ||
+        /\[math\]/i.test(q.option_c || "") ||
+        /\[math\]/i.test(q.option_d || ""),
+    );
+    if (currentCount === 75 && !hasBrokenMath) {
       already75++;
       continue;
     }

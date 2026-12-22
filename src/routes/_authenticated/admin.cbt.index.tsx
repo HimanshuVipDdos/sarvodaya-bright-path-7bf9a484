@@ -10,6 +10,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminDeleteResource, adminSaveResource } from "@/lib/admin-resource.functions";
 import { buildCbtTestDescription, parseCbtTestMeta, type CbtHintPolicy, type CbtTestType } from "@/lib/cbt-pyq-utils";
+import {
+  fetchCbtHintSettings,
+  saveCbtHintSettings,
+  DEFAULT_CBT_HINT_SETTINGS,
+  type PracticeHintMode,
+} from "@/lib/cbt-hint-settings";
 import { Section } from "@/components/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -175,6 +181,20 @@ function CbtAdmin() {
   );
   const publishedCount = useMemo(() => tests.filter((t) => t.is_published).length, [tests]);
 
+  const { data: hintSettings = DEFAULT_CBT_HINT_SETTINGS } = useQuery({
+    queryKey: ["cbt-hint-settings"],
+    queryFn: fetchCbtHintSettings,
+  });
+
+  const saveHintMut = useMutation({
+    mutationFn: saveCbtHintSettings,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cbt-hint-settings"] });
+      toast.success("Hint policy updated across all tests & practice sets!");
+    },
+    onError: (e: any) => toast.error(e?.message || "Failed to save hint settings"),
+  });
+
   function openCreate() {
     setEditingId(null);
     const isSpecificBatch = batchFilter !== "ALL" && batchFilter !== "FREE" && batchFilter !== "PAID";
@@ -333,6 +353,49 @@ function CbtAdmin() {
         <div className="rounded-2xl border border-border/60 bg-card/70 px-4 py-3">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-amber-500" /> Drafts</div>
           <div className="mt-1 text-2xl font-bold">{tests.length - publishedCount}</div>
+        </div>
+      </div>
+
+      {/* Global Hint Controls */}
+      <div className="mb-6 rounded-2xl border border-amber-200/80 bg-amber-50/50 dark:bg-amber-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-2.5">
+          <Lightbulb className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white">Global Hint Controls</div>
+            <p className="text-xs text-muted-foreground">
+              Control hints for all Test Series in one click, and choose which Practice Sets show hints by default.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2">
+            <span className="text-xs font-semibold">Test Series Hints</span>
+            <Switch
+              checked={hintSettings.test_series_hints_enabled}
+              onCheckedChange={(checked) =>
+                saveHintMut.mutate({ ...hintSettings, test_series_hints_enabled: checked })
+              }
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Practice Sets:</span>
+            <Select
+              value={hintSettings.practice_hint_mode}
+              onValueChange={(v) =>
+                saveHintMut.mutate({ ...hintSettings, practice_hint_mode: v as PracticeHintMode })
+              }
+            >
+              <SelectTrigger className="h-9 w-[230px] text-xs bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="solving_subjects">Solving Subjects (Maths, Phy, Chem)</SelectItem>
+                <SelectItem value="all">All Practice Sets ON</SelectItem>
+                <SelectItem value="maths_only">Maths Only</SelectItem>
+                <SelectItem value="off">All Practice Sets OFF</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
