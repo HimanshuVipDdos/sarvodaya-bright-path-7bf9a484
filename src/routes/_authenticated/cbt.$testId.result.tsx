@@ -416,8 +416,8 @@ function ResultPage() {
           <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
           <div className="pointer-events-none absolute -left-20 -bottom-24 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl" />
 
-          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-3 max-w-xl">
+          <div className="relative grid gap-6 lg:grid-cols-[1.25fr_0.95fr] lg:items-center">
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
                   <Sparkles className="h-3 w-3 text-amber-400" /> Performance Report Card
@@ -465,13 +465,13 @@ function ResultPage() {
                 <span>Submitted: {new Date(a.submitted_at ?? Date.now()).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
               </p>
 
-              <div className="pt-2 flex flex-wrap items-center gap-2.5">
+              <div className="pt-2 flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   onClick={() => setActiveTab("solutions")}
-                  className="rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold"
+                  className="rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold shadow-md shadow-indigo-500/25"
                 >
-                  <BookOpen className="h-3.5 w-3.5 mr-1.5" /> View Detailed Solutions
+                  <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Solutions
                 </Button>
                 {Number(a.wrong_count ?? 0) > 0 && (
                   <Button
@@ -480,7 +480,7 @@ function ResultPage() {
                       setActiveTab("solutions");
                       setReviewFilter("wrong");
                     }}
-                    className="rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold"
+                    className="rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold shadow-md shadow-rose-500/25"
                   >
                     <XCircle className="h-3.5 w-3.5 mr-1.5" /> Review Wrong ({a.wrong_count})
                   </Button>
@@ -492,7 +492,7 @@ function ResultPage() {
                   className="rounded-xl border-white/25 bg-white/10 text-white hover:bg-white/20"
                 >
                   <Link to="/cbt/$testId" params={{ testId }}>
-                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Re-attempt Test
+                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Re-attempt
                   </Link>
                 </Button>
                 <Button
@@ -509,12 +509,12 @@ function ResultPage() {
                     }
                   }}
                 >
-                  <Share2 className="h-3.5 w-3.5 mr-1.5" /> Share Scorecard
+                  <Share2 className="h-3.5 w-3.5 mr-1.5" /> Share
                 </Button>
               </div>
             </div>
 
-            <div className="relative flex flex-wrap items-center gap-5 sm:gap-7">
+            <div className="relative flex flex-col sm:flex-row items-center gap-4 lg:justify-end">
               <div className="relative flex h-28 w-28 items-center justify-center">
                 <svg className="h-28 w-28 -rotate-90" viewBox="0 0 112 112">
                   <circle cx="56" cy="56" r={ringRadius} stroke="rgba(255,255,255,0.12)" strokeWidth="9" fill="none" />
@@ -667,25 +667,90 @@ function ResultPage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-3">
-                  <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">Fast &amp; Correct</div>
-                  <div className="mt-1 text-xl font-black text-emerald-600 tabular-nums">{fastCorrect}</div>
-                  <div className="text-[10px] text-muted-foreground">≤ 45s per question</div>
+                {[
+                  {
+                    label: "Fast & Correct",
+                    val: fastCorrect,
+                    sub: "≤ 45s per question",
+                    cls: "border-emerald-500/25 bg-emerald-500/10 hover:border-emerald-500/50",
+                    tCls: "text-emerald-700 dark:text-emerald-300",
+                    vCls: "text-emerald-600",
+                  },
+                  {
+                    label: "Slow & Correct",
+                    val: slowCorrect,
+                    sub: "> 45s (speed up)",
+                    cls: "border-sky-500/25 bg-sky-500/10 hover:border-sky-500/50",
+                    tCls: "text-sky-700 dark:text-sky-300",
+                    vCls: "text-sky-600",
+                  },
+                  {
+                    label: "Rush Mistakes",
+                    val: rushWrong,
+                    sub: "Wrong in ≤ 25s",
+                    cls: "border-amber-500/25 bg-amber-500/10 hover:border-amber-500/50",
+                    tCls: "text-amber-700 dark:text-amber-300",
+                    vCls: "text-amber-600",
+                  },
+                  {
+                    label: "Concept Gaps",
+                    val: conceptualWrong,
+                    sub: "Needs revision",
+                    cls: "border-rose-500/25 bg-rose-500/10 hover:border-rose-500/50",
+                    tCls: "text-rose-700 dark:text-rose-300",
+                    vCls: "text-rose-600",
+                  },
+                ].map((qCard) => {
+                  const attemptedTotal = Math.max(1, a.correct_count + a.wrong_count);
+                  const pctShare = Math.round((qCard.val / attemptedTotal) * 100);
+                  return (
+                    <div
+                      key={qCard.label}
+                      className={`rounded-2xl border p-3.5 transition-all hover:shadow-md ${qCard.cls}`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={`text-[11px] font-bold ${qCard.tCls}`}>{qCard.label}</span>
+                        <span className="rounded-full bg-background/70 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-muted-foreground">
+                          {pctShare}%
+                        </span>
+                      </div>
+                      <div className={`mt-1 text-2xl font-black tabular-nums ${qCard.vCls}`}>{qCard.val}</div>
+                      <div className="text-[10px] text-muted-foreground">{qCard.sub}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Rank-Booster Recovery Plan */}
+              <div className="grid gap-3 sm:grid-cols-3 pt-1">
+                <div className="rounded-2xl border border-indigo-200/70 bg-indigo-50/50 dark:bg-indigo-950/25 p-3.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Potential Score</div>
+                  <div className="mt-1 text-lg font-black text-slate-900 dark:text-white tabular-nums">
+                    {formatScore((analytics?.positive_marks ?? a.score) + rushWrong * (a.test?.marks_per_question ?? 1))}
+                    <span className="text-xs font-semibold text-muted-foreground"> / {a.max_score}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    If rush mistakes &amp; negative marks are avoided
+                  </p>
                 </div>
-                <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 p-3">
-                  <div className="text-[11px] font-bold text-sky-700 dark:text-sky-300">Slow &amp; Correct</div>
-                  <div className="mt-1 text-xl font-black text-sky-600 tabular-nums">{slowCorrect}</div>
-                  <div className="text-[10px] text-muted-foreground">&gt; 45s (speed up)</div>
+                <div className="rounded-2xl border border-rose-200/70 bg-rose-50/50 dark:bg-rose-950/25 p-3.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">Top Priority Topic</div>
+                  <div className="mt-1 text-sm font-black text-slate-900 dark:text-white truncate">
+                    {painTopics[0]?.topic || "Keep up great balance!"}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {painTopics[0] ? `Accuracy: ${painTopics[0].accuracy}% — revise formulas first` : "No weak topic below 60%"}
+                  </p>
                 </div>
-                <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3">
-                  <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">Rush Mistakes</div>
-                  <div className="mt-1 text-xl font-black text-amber-600 tabular-nums">{rushWrong}</div>
-                  <div className="text-[10px] text-muted-foreground">Wrong in ≤ 25s</div>
-                </div>
-                <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 p-3">
-                  <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">Concept Gaps</div>
-                  <div className="mt-1 text-xl font-black text-rose-600 tabular-nums">{conceptualWrong}</div>
-                  <div className="text-[10px] text-muted-foreground">Needs revision</div>
+                <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/50 dark:bg-emerald-950/25 p-3.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Coach Takeaway</div>
+                  <p className="mt-1 text-xs font-semibold text-slate-800 dark:text-slate-200 leading-snug">
+                    {rushWrong >= conceptualWrong && rushWrong > 0
+                      ? `Slow down slightly — ${rushWrong} wrong answers took ≤25s each.`
+                      : conceptualWrong > 0
+                        ? `Focus on revising core concepts for ${conceptualWrong} missed questions.`
+                        : "Great control! Now push attempt count for a higher rank."}
+                  </p>
                 </div>
               </div>
 
