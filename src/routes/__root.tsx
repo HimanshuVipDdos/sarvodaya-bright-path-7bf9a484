@@ -27,7 +27,7 @@ function NotFoundComponent() {
       <div className="glass-strong max-w-md rounded-3xl p-8 text-center">
         <h1 className="text-gradient text-7xl font-bold">404</h1>
         <h2 className="mt-4 text-xl font-semibold">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           The page you're looking for doesn't exist or has been moved.
         </p>
         <Link
@@ -75,6 +75,8 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
     errMessage.includes("dynamically imported module") ||
     errMessage.includes("Failed to fetch") ||
     errMessage.includes("Loading chunk") ||
+    errMessage.includes("reading 'component'") ||
+    errMessage.includes("Cannot read properties of undefined") ||
     errMessage.includes("error loading dynamically imported module");
 
   useEffect(() => {
@@ -110,7 +112,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
     <div className="flex min-h-screen items-center justify-center px-4">
       <div className="glass-strong max-w-md rounded-3xl p-8 text-center">
         <h1 className="text-xl font-semibold">This page didn't load</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {errMessage || "Something went wrong. Try again or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
