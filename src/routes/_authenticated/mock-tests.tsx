@@ -356,13 +356,28 @@ function MockTestsPage() {
                    ?
                  </div>
               </div>
-              <h2 className="text-xl font-bold text-slate-800 mb-2">No Test Pass Purchased!</h2>
+              <h2 className="text-xl font-bold text-slate-800 mb-2">
+                {examFilter !== "All" ? `No tests found for ${examFilter}` : "No Test Pass Purchased!"}
+              </h2>
               <p className="text-sm text-slate-500 mb-6 max-w-sm">
-                 Your purchased Test Pass will appear here. Start your prep by choosing one!
+                {examFilter !== "All"
+                  ? "Try switching back to All Exams to view all available mock tests and PYQs."
+                  : "Your purchased Test Pass will appear here. Start your prep by choosing one!"}
               </p>
-              <Button asChild className="bg-slate-900 hover:bg-slate-800 text-white rounded-md px-8 py-5 text-sm font-semibold shadow-md">
-                 <Link to="/batches">Explore Test Pass</Link>
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {examFilter !== "All" && (
+                  <Button
+                    type="button"
+                    onClick={() => handleSelectExam("All")}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md px-6 py-5 text-sm font-semibold shadow-md"
+                  >
+                    Show All Exams
+                  </Button>
+                )}
+                <Button asChild variant={examFilter !== "All" ? "outline" : "default"} className={examFilter !== "All" ? "rounded-md px-6 py-5 text-sm font-semibold" : "bg-slate-900 hover:bg-slate-800 text-white rounded-md px-8 py-5 text-sm font-semibold shadow-md"}>
+                   <Link to="/batches">Explore Test Pass</Link>
+                </Button>
+              </div>
            </div>
         </div>
       ) : (
@@ -502,7 +517,7 @@ function MockTestsPage() {
                             <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
                             <div>
                                <div className="text-sm font-bold text-slate-800">
-                                 {t.questionCount} Questions · {t.duration_minutes} min
+                                 {t.questionCount ?? t.question_count ?? t.question_limit ?? 0} Questions · {t.duration_minutes} min
                                </div>
                                <div className="text-xs text-slate-500 mt-1">
                                  {cleanDescription || "Section-wise accuracy, AIR rank, track record & step-by-step solutions"}
