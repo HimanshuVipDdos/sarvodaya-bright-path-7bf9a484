@@ -17,6 +17,7 @@ import { getGuestFreeTests } from "@/lib/cbt.functions";
 
 const mockTestsQuery = queryOptions({
   queryKey: ["mock-tests"],
+  staleTime: 60_000,
   queryFn: async () => {
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData.user?.id;
@@ -57,31 +58,15 @@ const mockTestsQuery = queryOptions({
     ]);
 
     const testIds = (tests ?? []).map((t) => t.id);
-    const [{ data: allAttempts }, qCountsMap] = await Promise.all([
-      supabase
-        .from("cbt_attempts")
-        .select("test_id, user_id, score, submitted_at")
-        .eq("status", "submitted")
-        .in("test_id", testIds),
-      (async () => {
-        const map = new Map<string, number>();
-        if (testIds.length === 0) return map;
-        const PAGE = 1000;
-        let offset = 0;
-        while (true) {
-          const { data: qRows } = await supabase
-            .from("cbt_questions")
-            .select("test_id")
-            .in("test_id", testIds)
-            .range(offset, offset + PAGE - 1);
-          if (!qRows || qRows.length === 0) break;
-          qRows.forEach((r) => map.set(r.test_id, (map.get(r.test_id) ?? 0) + 1));
-          if (qRows.length < PAGE) break;
-          offset += PAGE;
-        }
-        return map;
-      })(),
-    ]);
+    const { data: allAttempts } = await supabase
+      .from("cbt_attempts")
+      .select("test_id, user_id, score, submitted_at")
+      .eq("status", "submitted")
+      .in("test_id", testIds);
+    const qCountsMap = new Map<string, number>();
+    for (const t of tests ?? []) {
+      qCountsMap.set(t.id, (t as any).question_limit ?? 0);
+    }
 
     const attemptByTest = new Map<string, any>();
     for (const a of attempts ?? []) {
