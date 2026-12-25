@@ -151,7 +151,22 @@ function BatchesCatalog() {
       </div>
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Popular Courses</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Popular Courses</h2>
+          {cat === "All" && examGoal && examGoal !== "All" && (
+            <button
+              type="button"
+              onClick={() => {
+                setExamGoal("All");
+                localStorage.setItem("sarvodaya_exam_goal", "All");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+            >
+              <span>Showing: {examGoal}</span>
+              <span className="text-indigo-500">· Show All</span>
+            </button>
+          )}
+        </div>
         
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
           <div className="relative w-full sm:w-64">
