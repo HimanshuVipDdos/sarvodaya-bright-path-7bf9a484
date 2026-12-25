@@ -108,17 +108,13 @@ function BatchesCatalog() {
     const list = batches.filter((b) => {
       const matchesCat = cat === "All" || b.exam_category === cat;
       const matchesQ = !q || b.title.toLowerCase().includes(q.toLowerCase()) || b.exam_category.toLowerCase().includes(q.toLowerCase());
-      return matchesCat && matchesQ;
+      if (!matchesCat || !matchesQ) return false;
+      if (cat === "All" && examGoal && examGoal !== "All") {
+        const goalLower = examGoal.toLowerCase();
+        return b.exam_category.toLowerCase() === goalLower || b.title.toLowerCase().includes(goalLower);
+      }
+      return true;
     });
-    if (examGoal && examGoal !== "All") {
-      const goalLower = examGoal.toLowerCase();
-      return [...list].sort((a, b) => {
-        const aMatch = a.exam_category.toLowerCase() === goalLower || a.title.toLowerCase().includes(goalLower);
-        const bMatch = b.exam_category.toLowerCase() === goalLower || b.title.toLowerCase().includes(goalLower);
-        if (aMatch === bMatch) return 0;
-        return aMatch ? -1 : 1;
-      });
-    }
     return list;
   }, [batches, cat, q, examGoal]);
 

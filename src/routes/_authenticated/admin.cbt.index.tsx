@@ -9,7 +9,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminDeleteResource, adminSaveResource } from "@/lib/admin-resource.functions";
-import { buildCbtTestDescription, parseCbtTestMeta, type CbtHintPolicy, type CbtTestType } from "@/lib/cbt-pyq-utils";
+import { buildCbtTestDescription, parseCbtTestMeta, CBT_EXAM_CATEGORIES, type CbtHintPolicy, type CbtTestType } from "@/lib/cbt-pyq-utils";
 import {
   fetchCbtHintSettings,
   saveCbtHintSettings,
@@ -44,6 +44,7 @@ const emptyForm = {
   negative_marking: false, negative_marks: 0.25, question_limit: "" as string | number,
   hint_policy: "optional" as CbtHintPolicy,
   test_type: "test_series" as CbtTestType,
+  exam_category: "JEE Main" as string,
   show_syllabus: false,
   syllabus: "",
   scheduled_at: "",
@@ -88,6 +89,7 @@ function CbtAdmin() {
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
   const [batchFilter, setBatchFilter] = useState<string>("ALL");
+  const [examFilter, setExamFilter] = useState<string>("ALL");
   const [typeFilter, setTypeFilter] = useState<"ALL" | "test_series" | "practice">(() => {
     if (typeof window !== "undefined") {
       const t = new URLSearchParams(window.location.search).get("type");
@@ -144,8 +146,8 @@ function CbtAdmin() {
           sections[q.test_id] ??= {};
           sections[q.test_id][sec] = (sections[q.test_id][sec] ?? 0) + 1;
           const qt = q.question_text || "";
-          if (qt.includes("<!-- HINT")) hints[q.test_id] = (hints[q.test_id] ?? 0) + 1;
-          if (qt.includes("<!-- SOLUTION")) solutions[q.test_id] = (solutions[q.test_id] ?? 0) + 1;
+          if (/<!--\s*HINT|\[Hint/i.test(qt)) hints[q.test_id] = (hints[q.test_id] ?? 0) + 1;
+          if (/<!--\s*SOLUTION|\[Solution/i.test(qt)) solutions[q.test_id] = (solutions[q.test_id] ?? 0) + 1;
         }
         if (data.length < PAGE) break;
         offset += PAGE;
@@ -165,15 +167,19 @@ function CbtAdmin() {
         return false;
       }
       if (typeFilter !== "ALL") {
-        const { testType } = parseCbtTestMeta(t.description);
+        const { testType } = parseCbtTestMeta(t.description, t.title);
         if (testType !== typeFilter) return false;
+      }
+      if (examFilter !== "ALL") {
+        const { examCategory } = parseCbtTestMeta(t.description, t.title);
+        if ((examCategory || "Other") !== examFilter) return false;
       }
       if (batchFilter === "FREE") return t.access_mode === "free";
       if (batchFilter === "PAID") return t.access_mode === "paid";
       if (batchFilter !== "ALL") return t.batch_id === batchFilter;
       return true;
     });
-  }, [tests, search, batchFilter, typeFilter]);
+  }, [tests, search, batchFilter, typeFilter, examFilter]);
 
   const totalQuestionsAll = useMemo(
     () => Object.values(questionCounts).reduce((sum, n) => sum + n, 0),
@@ -220,7 +226,7 @@ function CbtAdmin() {
 
   function openEdit(t: TestRow) {
     setEditingId(t.id);
-    const { hintPolicy, testType, showSyllabus, syllabus, scheduledAt, cleanDescription } = parseCbtTestMeta(t.description);
+    const { hintPolicy, testType, examCategory, showSyllabus, syllabus, scheduledAt, cleanDescription } = parseCbtTestMeta(t.description, t.title);
     setForm({
       id: t.id, title: t.title, description: cleanDescription, access_mode: t.access_mode,
       batch_id: t.batch_id ?? "", duration_minutes: t.duration_minutes, marks_per_question: t.marks_per_question,
@@ -230,6 +236,7 @@ function CbtAdmin() {
       question_limit: t.question_limit ?? "",
       hint_policy: hintPolicy,
       test_type: testType,
+      exam_category: examCategory || "Other",
       show_syllabus: showSyllabus,
       syllabus,
       scheduled_at: scheduledAt ?? "",
@@ -245,6 +252,7 @@ function CbtAdmin() {
       const payload = {
         title: form.title.trim(),
         description: buildCbtTestDescription(form.description, form.hint_policy, form.test_type, {
+          examCategory: form.exam_category,
           showSyllabus: form.show_syllabus,
           syllabus: form.syllabus,
           scheduledAt: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null,
@@ -434,6 +442,19 @@ function CbtAdmin() {
             className="pl-9 h-9 rounded-xl"
           />
         </div>
+        <div className="w-full sm:w-48">
+          <Select value={examFilter} onValueChange={setExamFilter}>
+            <SelectTrigger className="h-9 rounded-xl text-xs">
+              <SelectValue placeholder="Filter by exam" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Exams</SelectItem>
+              {CBT_EXAM_CATEGORIES.map((ex) => (
+                <SelectItem key={ex} value={ex}>{ex}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="w-full sm:w-64">
           <Select value={batchFilter} onValueChange={setBatchFilter}>
             <SelectTrigger className="h-9 rounded-xl">
@@ -615,6 +636,19 @@ function CbtAdmin() {
             <div>
               <Label className="text-xs">Title *</Label>
               <Input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="e.g. UP Police Mock Test 1" />
+            </div>
+            <div>
+              <Label className="text-xs">Target Exam Category *</Label>
+              <Select value={form.exam_category} onValueChange={(v) => setForm((f) => ({ ...f, exam_category: v }))}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CBT_EXAM_CATEGORIES.map((ex) => (
+                    <SelectItem key={ex} value={ex}>{ex}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label className="text-xs">Description</Label>

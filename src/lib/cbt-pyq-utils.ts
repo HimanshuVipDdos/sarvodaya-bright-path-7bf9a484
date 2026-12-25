@@ -16,20 +16,51 @@ export interface PyqMeta {
 export type CbtHintPolicy = "optional" | "always" | "disabled";
 export type CbtTestType = "test_series" | "practice";
 
+export const CBT_EXAM_CATEGORIES = [
+  "JEE Main",
+  "JEE Advanced",
+  "NEET",
+  "SSC",
+  "UP Police",
+  "Teaching",
+  "Railway",
+  "Banking",
+  "UPPSC",
+  "Other",
+] as const;
+
+export type CbtExamCategory = (typeof CBT_EXAM_CATEGORIES)[number];
+
 export interface CbtTestMeta {
   hintPolicy: CbtHintPolicy;
   testType: CbtTestType;
+  examCategory: string | null;
   showSyllabus: boolean;
   syllabus: string;
   scheduledAt: string | null;
   cleanDescription: string;
 }
 
-export function parseCbtTestMeta(rawDescription: string | null | undefined): CbtTestMeta {
+export function inferExamCategory(title?: string | null, description?: string | null): string {
+  const s = `${title || ""} ${description || ""}`.toLowerCase();
+  if (/jee\s*adv/i.test(s)) return "JEE Advanced";
+  if (/jee\s*main|unique pyqs/i.test(s)) return "JEE Main";
+  if (/\bneet\b/i.test(s)) return "NEET";
+  if (/up\s*police|constable|up\s*si|sub-inspector/i.test(s)) return "UP Police";
+  if (/uptet|super\s*tet|\btet\b|ctet|teaching/i.test(s)) return "Teaching";
+  if (/\bssc\b|cgl|chsl|\bgd\b|mts/i.test(s)) return "SSC";
+  if (/\brrb\b|railway|ntpc|group\s*d/i.test(s)) return "Railway";
+  if (/bank|ibps|\bsbi\b/i.test(s)) return "Banking";
+  if (/uppsc|upsc|pcs|upsssc/i.test(s)) return "UPPSC";
+  return "Other";
+}
+
+export function parseCbtTestMeta(rawDescription: string | null | undefined, title?: string | null): CbtTestMeta {
   const raw = rawDescription ?? "";
   const match = raw.match(/<!--\s*CBT_META:\s*(\{[\s\S]*?\})\s*-->/i);
   let hintPolicy: CbtHintPolicy = "optional";
   let testType: CbtTestType = "test_series";
+  let examCategory: string | null = null;
   let showSyllabus = false;
   let syllabus = "";
   let scheduledAt: string | null = null;
@@ -41,6 +72,9 @@ export function parseCbtTestMeta(rawDescription: string | null | undefined): Cbt
       }
       if (parsed?.testType === "practice" || parsed?.testType === "test_series") {
         testType = parsed.testType;
+      }
+      if (typeof parsed?.examCategory === "string" && parsed.examCategory.trim()) {
+        examCategory = parsed.examCategory.trim();
       }
       if (typeof parsed?.showSyllabus === "boolean") {
         showSyllabus = parsed.showSyllabus;
@@ -56,19 +90,23 @@ export function parseCbtTestMeta(rawDescription: string | null | undefined): Cbt
     }
   }
   const cleanDescription = raw.replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "").trim();
-  return { hintPolicy, testType, showSyllabus, syllabus, scheduledAt, cleanDescription };
+  if (!examCategory && title) {
+    examCategory = inferExamCategory(title, cleanDescription);
+  }
+  return { hintPolicy, testType, examCategory, showSyllabus, syllabus, scheduledAt, cleanDescription };
 }
 
 export function buildCbtTestDescription(
   cleanDescription: string | null | undefined,
   hintPolicy: CbtHintPolicy = "optional",
   testType: CbtTestType = "test_series",
-  extra?: { showSyllabus?: boolean; syllabus?: string; scheduledAt?: string | null }
+  extra?: { examCategory?: string | null; showSyllabus?: boolean; syllabus?: string; scheduledAt?: string | null }
 ): string | null {
   const clean = (cleanDescription ?? "")
     .replace(/<!--\s*CBT_META:[\s\S]*?-->/gi, "")
     .trim();
   const metaPayload: Record<string, unknown> = { hintPolicy, testType };
+  if (extra?.examCategory?.trim()) metaPayload.examCategory = extra.examCategory.trim();
   if (extra?.showSyllabus) metaPayload.showSyllabus = true;
   if (extra?.syllabus?.trim()) metaPayload.syllabus = extra.syllabus.trim();
   if (extra?.scheduledAt?.trim()) metaPayload.scheduledAt = extra.scheduledAt.trim();

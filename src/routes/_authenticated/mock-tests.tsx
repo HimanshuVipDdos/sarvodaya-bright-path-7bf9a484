@@ -147,20 +147,22 @@ function MockTestsPage() {
   const [subjectFilter, setSubjectFilter] = useState("All");
 
   const visibleTests = (data.tests ?? []).filter((t: any) => {
-    const { testType } = parseCbtTestMeta(t.description);
+    const { testType, examCategory } = parseCbtTestMeta(t.description, t.title);
     const matchesMode = isPracticeMode
-      ? testType === "practice" || /JEE Main/i.test(t.title || "")
+      ? testType === "practice" || /JEE Main|Practice/i.test(t.title || "")
       : testType !== "practice";
     if (!matchesMode) return false;
     if (examFilter !== "All") {
+      const cat = (examCategory || "").toLowerCase();
       const text = `${t.title || ""} ${t.description || ""}`.toLowerCase();
-      if (!text.includes(examFilter.toLowerCase())) return false;
+      const f = examFilter.toLowerCase();
+      if (cat !== f && !text.includes(f)) return false;
     }
     return true;
   });
 
   if (isPracticeMode) {
-    const EXAMS = ["All", "JEE Main", "UP Police", "SSC", "Railway", "Banking", "UPPSC", "Teaching"];
+    const EXAMS = ["All", "JEE Main", "JEE Advanced", "NEET", "SSC", "UP Police", "Teaching", "Railway", "Banking", "UPPSC"];
     const SUBJECTS = ["All", "Reasoning", "Quantitative Aptitude", "General Awareness", "Hindi / English"];
 
     const filteredPractice = visibleTests.filter((t: any) => {
