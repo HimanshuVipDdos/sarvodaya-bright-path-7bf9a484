@@ -15,7 +15,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 const HI_MARKER = "\n[HI] ";
-const CONCURRENCY = 12;
+const CONCURRENCY = 3;
 
 function bilingual(en, hi) {
   const e = String(en ?? "").trim();

@@ -439,7 +439,18 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   // Test state
   const [started, setStarted] = useState(false);
-  const [langMode, setLangMode] = useState<"both" | "en" | "hi">("both");
+  const [langMode, setLangMode] = useState<"both" | "en" | "hi">(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("sarvodaya_cbt_lang");
+      if (saved === "en" || saved === "hi" || saved === "both") return saved;
+    }
+    return "en";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("sarvodaya_cbt_lang", langMode);
+    }
+  }, [langMode]);
   const [multiTabBlocked, setMultiTabBlocked] = useState(false);
   const timeSpentRef = useRef<Record<string, number>>({});
   const hintPolicy: "optional" | "always" | "disabled" =
