@@ -428,6 +428,74 @@ function MockTestsPage() {
 
               if (topJanPyqs.length === 0) return null;
               return (
+                <>
+                {(() => {
+                  const doneTests = (data.tests ?? [])
+                    .filter((t: any) => t.attempt?.status === "submitted")
+                    .sort((a: any, b: any) =>
+                      new Date(b.attempt?.submitted_at ?? 0).getTime() -
+                      new Date(a.attempt?.submitted_at ?? 0).getTime(),
+                    );
+                  if (doneTests.length === 0) return null;
+                  return (
+                    <div className="mb-8 rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/40 p-6 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                            <CheckCircle2 className="h-3 w-3" /> My Tests Done ({doneTests.length})
+                          </span>
+                          <h2 className="mt-1 text-xl font-extrabold text-slate-900">
+                            Completed Tests &amp; Instant Analysis
+                          </h2>
+                        </div>
+                        <span className="text-xs font-medium text-slate-500">
+                          Click any test to view detailed report card &amp; solutions
+                        </span>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {doneTests.map((dt: any) => {
+                          const att = dt.attempt;
+                          const pct = att?.max_score ? Math.round((Number(att.score || 0) / Number(att.max_score)) * 100) : 0;
+                          return (
+                            <div
+                              key={dt.id}
+                              className="flex flex-col justify-between rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-xs hover:shadow-md transition"
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                  <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                    Rank #{att?.rank ?? 1}
+                                  </span>
+                                  <span className="text-xs font-extrabold text-slate-800 tabular-nums">
+                                    {att?.score ?? 0}/{att?.max_score ?? dt.question_limit ?? 0} ({pct}%)
+                                  </span>
+                                </div>
+                                <div className="text-sm font-bold text-slate-900 line-clamp-2">{dt.title}</div>
+                              </div>
+                              <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <Link
+                                  to="/cbt/$testId"
+                                  params={{ testId: dt.id }}
+                                  className="text-[11px] font-semibold text-slate-500 hover:text-indigo-600"
+                                >
+                                  Re-attempt
+                                </Link>
+                                <Link
+                                  to="/cbt/$testId/result"
+                                  params={{ testId: dt.id }}
+                                  search={{ attempt: att?.id }}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white transition"
+                                >
+                                  View Analysis →
+                                </Link>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50/60 p-6 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                     <div>
@@ -464,6 +532,7 @@ function MockTestsPage() {
                     ))}
                   </div>
                 </div>
+                </>
               );
             })()}
 
