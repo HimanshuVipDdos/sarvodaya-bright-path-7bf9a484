@@ -435,9 +435,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     />
                   </div>
                   <div className="hidden sm:flex flex-col text-left leading-tight">
-                    <span className="text-[11px] text-slate-400 font-medium">Hi,</span>
-                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate max-w-[80px]">
-                      {firstName}
+                    <span className="text-[11px] text-slate-400 font-medium">
+                      {firstName && firstName !== "Student" ? "Hi," : "Welcome,"}
+                    </span>
+                    <span className="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate max-w-[96px]">
+                      {firstName || "Aspirant"}
                     </span>
                   </div>
                   <ChevronDown className={cn("hidden sm:block h-3.5 w-3.5 text-slate-400 transition-transform", profileOpen && "rotate-180")} />
