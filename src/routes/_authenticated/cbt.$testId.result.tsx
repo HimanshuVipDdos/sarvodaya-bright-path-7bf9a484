@@ -124,6 +124,7 @@ function ResultPage() {
   const { data: rawData, isLoading, error } = useQuery({
     queryKey: ["cbt-result", effectiveAttemptId],
     enabled: !!effectiveAttemptId,
+    staleTime: 1000 * 60 * 10,
     queryFn: () => fetchResult({ data: { attempt_id: effectiveAttemptId! } }),
   });
 
