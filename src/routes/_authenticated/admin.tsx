@@ -17,6 +17,7 @@ import {
   Plus,
   Menu,
   X,
+  MessageSquare,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ const ADMIN_SECTIONS = [
       { to: "/admin/enrollments", label: "Enrollments", icon: CreditCard },
       { to: "/admin/faculty", label: "Faculty", icon: Award },
       { to: "/admin/broadcast", label: "Broadcast & Mail", icon: Megaphone },
-      { to: "/admin/support-promos", label: "Support & Promos", icon: Megaphone },
+      { to: "/admin/support-promos", label: "Support & Promos", icon: MessageSquare },
       { to: "/admin/landing-settings", label: "Site Settings", icon: Settings },
     ],
   },
@@ -151,10 +152,18 @@ function StandaloneAdminLayout() {
           </div>
           <div className="flex items-center gap-2">
             <Link
+              to="/admin/live-classes"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition"
+            >
+              <Radio className="h-3.5 w-3.5 animate-pulse" />
+              <span className="hidden sm:inline">Go Live Now</span>
+              <span className="sm:hidden">Live</span>
+            </Link>
+            <Link
               to="/admin/batches"
               className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition"
             >
-              <Plus className="h-3.5 w-3.5" /> New Class / Batch
+              <Plus className="h-3.5 w-3.5" /> New Batch
             </Link>
             <Link
               to="/dashboard"

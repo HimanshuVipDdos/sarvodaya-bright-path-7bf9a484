@@ -110,6 +110,7 @@ function ResultPage() {
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
   const [topicFilter, setTopicFilter] = useState<string>("all");
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
+  const [showQualityOverlay, setShowQualityOverlay] = useState(true);
   const [langMode, setLangModeState] = useState<"both" | "en" | "hi">(() => {
     if (typeof window !== "undefined") {
       try {
@@ -1074,13 +1075,13 @@ function ResultPage() {
           </div>
         </div>
 
-        {/* 4. COLLAPSIBLE SUBJECT ACCORDIONS */}
+        {/* 4. QUIZRR-STYLE INLINE HEAT-BAR SUBJECT BREAKDOWN & ACCORDIONS */}
         {(analytics?.topic_stats?.length ?? 0) > 0 && (
-          <div className="glass-strong rounded-3xl border border-border/60 p-5 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="glass-strong rounded-3xl border border-slate-200 dark:border-slate-800 border-t-[3px] border-t-[#0F172A] bg-white dark:bg-slate-950 p-5 sm:p-6 space-y-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold">Subject-Wise Performance</h2>
-                <p className="text-xs text-muted-foreground">Click any subject to expand individual topic progress bars</p>
+                <h2 className="text-base font-extrabold tracking-tight">Subject-Wise Performance</h2>
+                <p className="text-xs text-muted-foreground">Inline heat-bars show score &amp; accuracy density at a glance — click any subject to expand topics</p>
               </div>
             </div>
 
@@ -1113,9 +1114,94 @@ function ResultPage() {
                 grouped.set(subject, cur);
               });
 
+              const subjectList = Array.from(grouped.values());
+              const getSubjectAccent = (name: string) => {
+                const n = name.toLowerCase();
+                if (n.includes("phys")) return { bg: "rgba(16, 185, 129, 0.14)", bar: "#10b981", text: "text-emerald-700 dark:text-emerald-300" };
+                if (n.includes("chem")) return { bg: "rgba(245, 158, 11, 0.16)", bar: "#f59e0b", text: "text-amber-700 dark:text-amber-300" };
+                if (n.includes("math")) return { bg: "rgba(59, 130, 246, 0.14)", bar: "#3b82f6", text: "text-blue-700 dark:text-blue-300" };
+                return { bg: "rgba(99, 102, 241, 0.14)", bar: "#6366f1", text: "text-indigo-700 dark:text-indigo-300" };
+              };
+
               return (
-                <div className="space-y-3">
-                  {Array.from(grouped.values()).map((sub) => {
+                <>
+                  {/* Quizrr Inline Heat-Bar Summary Table */}
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                    <table className="w-full min-w-[540px] text-left text-xs">
+                      <thead className="bg-slate-50 dark:bg-slate-900/70 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-4 py-2.5">Subject</th>
+                          <th className="px-4 py-2.5">Score (Heat-Bar)</th>
+                          <th className="px-4 py-2.5">Accuracy</th>
+                          <th className="px-4 py-2.5 text-center">✓ / ✗ / Total</th>
+                          <th className="px-4 py-2.5 text-right">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {subjectList.map((sub) => {
+                          const attempted = sub.correct + sub.wrong;
+                          const acc = attempted > 0 ? Math.round((sub.correct / attempted) * 100) : 0;
+                          const scorePct = sub.maxMarks > 0 ? Math.max(0, Math.min(100, Math.round((sub.marks / sub.maxMarks) * 100))) : 0;
+                          const accent = getSubjectAccent(sub.subject);
+                          return (
+                            <tr
+                              key={sub.subject}
+                              onClick={() => toggleSubjectAccordion(sub.subject)}
+                              className="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition"
+                            >
+                              <td className="px-4 py-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                                {sub.subject}
+                              </td>
+                              <td className="px-4 py-2">
+                                <div className="relative rounded-lg overflow-hidden bg-slate-100/70 dark:bg-slate-800/40 px-2.5 py-1.5">
+                                  <div
+                                    className="pointer-events-none absolute inset-y-0 left-0 transition-all"
+                                    style={{
+                                      width: `${scorePct}%`,
+                                      background: accent.bg,
+                                      borderRight: scorePct > 0 ? `2px solid ${accent.bar}` : "none",
+                                    }}
+                                  />
+                                  <span className={cn("relative font-bold tabular-nums", accent.text)}>
+                                    {formatScore(sub.marks)} / {sub.maxMarks}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-2">
+                                <div className="relative rounded-lg overflow-hidden bg-slate-100/70 dark:bg-slate-800/40 px-2.5 py-1.5">
+                                  <div
+                                    className="pointer-events-none absolute inset-y-0 left-0 transition-all"
+                                    style={{
+                                      width: `${acc}%`,
+                                      background: "rgba(99, 102, 241, 0.14)",
+                                      borderRight: acc > 0 ? "2px solid #6366f1" : "none",
+                                    }}
+                                  />
+                                  <span className="relative font-bold tabular-nums text-indigo-700 dark:text-indigo-300">
+                                    {acc}%
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-center tabular-nums whitespace-nowrap">
+                                <span className="text-emerald-600 font-bold">{sub.correct}</span>
+                                <span className="text-slate-300 mx-1">/</span>
+                                <span className="text-rose-600 font-bold">{sub.wrong}</span>
+                                <span className="text-slate-300 mx-1">/</span>
+                                <span className="text-slate-600 dark:text-slate-300 font-semibold">{sub.total}</span>
+                              </td>
+                              <td className="px-4 py-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                {fmtDuration(sub.timeSec)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Collapsible Topic Accordions */}
+                  <div className="space-y-3">
+                  {subjectList.map((sub) => {
                     const attempted = sub.correct + sub.wrong;
                     const acc = attempted > 0 ? Math.round((sub.correct / attempted) * 100) : 0;
                     const isOpen = expandedSubjects.has(sub.subject);
@@ -1178,9 +1264,92 @@ function ResultPage() {
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                </>
               );
             })()}
+          </div>
+        )}
+
+        {/* 5. QUIZRR QUESTION-BY-QUESTION JOURNEY TILE GRID */}
+        {(data.all_answers?.length ?? 0) > 0 && (
+          <div className="glass-strong rounded-3xl border border-slate-200 dark:border-slate-800 border-t-[3px] border-t-[#0F172A] bg-white dark:bg-slate-950 p-5 sm:p-6 space-y-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-extrabold tracking-tight">Question-by-Question Journey</h2>
+                <p className="text-xs text-muted-foreground">
+                  Click any question number to inspect its Step-by-Step Solution
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQualityOverlay((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer",
+                  showQualityOverlay
+                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                    : "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200",
+                )}
+              >
+                <Zap className="h-3.5 w-3.5" />
+                {showQualityOverlay ? "Quality Overlay: ON" : "Quality Overlay: OFF"}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Correct (Perfect)</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-sky-500" /> Slow Correct (&gt;45s)</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber-500" /> Rush Mistake (≤25s)</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-rose-500" /> Concept Gap</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-slate-300" /> Skipped</span>
+            </div>
+
+            <div className="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-12 lg:grid-cols-[repeat(15,minmax(0,1fr))] gap-2">
+              {((data.all_answers ?? []) as any[]).map((ans, idx) => {
+                const sec = Number(ans.time_spent_seconds ?? 0);
+                let cls = "bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200";
+                let tag = "Skipped";
+                if (ans.selected_option) {
+                  if (ans.is_correct) {
+                    if (showQualityOverlay && sec > 45) {
+                      cls = "bg-sky-500/15 border-sky-400 text-sky-800 hover:bg-sky-500/25";
+                      tag = `Slow Correct (${sec}s)`;
+                    } else {
+                      cls = "bg-emerald-500/15 border-emerald-400 text-emerald-800 hover:bg-emerald-500/25";
+                      tag = `Correct (${sec}s)`;
+                    }
+                  } else if (showQualityOverlay && sec > 0 && sec <= 25) {
+                    cls = "bg-amber-500/20 border-amber-400 text-amber-900 hover:bg-amber-500/30";
+                    tag = `Rush Mistake (${sec}s)`;
+                  } else {
+                    cls = "bg-rose-500/15 border-rose-400 text-rose-800 hover:bg-rose-500/25";
+                    tag = `Wrong (${sec}s)`;
+                  }
+                }
+                return (
+                  <button
+                    key={ans.question_id ?? idx}
+                    type="button"
+                    title={`Q${idx + 1} · ${tag} — ${formatTopicName(ans.topic)}`}
+                    onClick={() => {
+                      setActiveTab("solutions");
+                      setReviewFilter("all");
+                      setSubjectFilter("all");
+                      setTopicFilter("all");
+                    }}
+                    className={cn(
+                      "flex flex-col items-center justify-center rounded-xl border py-2 text-xs font-extrabold tabular-nums transition cursor-pointer hover:scale-[1.04]",
+                      cls,
+                    )}
+                  >
+                    <span>{idx + 1}</span>
+                    {showQualityOverlay && sec > 0 && (
+                      <span className="text-[9px] font-semibold opacity-75">{sec}s</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
