@@ -154,7 +154,10 @@ function AdminStudentSupportPage() {
             <button
               key={row.id}
               type="button"
-              onClick={() => setSelected(row)}
+              onClick={() => {
+                setSelected(row);
+                setNewEmail("");
+              }}
               className={`text-left rounded-2xl border p-4 transition ${
                 selected?.id === row.id
                   ? "border-indigo-500 bg-indigo-50/70 shadow-sm"
