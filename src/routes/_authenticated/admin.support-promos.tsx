@@ -44,6 +44,23 @@ function AdminSupportPromosPage() {
     },
   });
 
+  const { data: enrolledKeySet = new Set<string>() } = useQuery({
+    queryKey: ["admin-enrolled-lead-keys"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("enrollments")
+        .select("user_id, status, batch:batches(title)")
+        .in("status", ["active", "approved"]);
+      const set = new Set<string>();
+      for (const row of (data as any[]) ?? []) {
+        const b = Array.isArray(row.batch) ? row.batch[0] : row.batch;
+        const t = String(b?.title || "").trim().toLowerCase();
+        if (row.user_id && t) set.add(`${row.user_id}::${t}`);
+      }
+      return set;
+    },
+  });
+
   const { data: tickets = [] } = useQuery({
     queryKey: ["admin-support-tickets"],
     queryFn: () => listAllSupportTickets(),
@@ -261,13 +278,26 @@ function AdminSupportPromosPage() {
         </div>
 
         {/* Student Activity & Counseling Leads */}
+        {(() => {
+          const seen = new Set<string>();
+          const filteredLeads = (activityLogs as any[]).filter((a) => {
+            const titleKey = String(a.target_title || "").trim().toLowerCase();
+            if (a.user_id && titleKey && enrolledKeySet.has(`${a.user_id}::${titleKey}`)) {
+              return false;
+            }
+            const dedupeKey = `${String(a.user_email || a.user_id || "").toLowerCase()}::${titleKey}`;
+            if (seen.has(dedupeKey)) return false;
+            seen.add(dedupeKey);
+            return true;
+          });
+          return (
         <div className="glass-strong rounded-3xl p-6 space-y-3">
-          <div className="text-base font-bold">Student Activity &amp; Counseling Leads ({(activityLogs as any[]).length})</div>
+          <div className="text-base font-bold">Student Activity &amp; Counseling Leads ({filteredLeads.length})</div>
           <p className="text-xs text-muted-foreground">
-            Logged-in students who explored batches — call or email them directly for counseling.
+            Logged-in students exploring batches they haven't enrolled in yet — call or email them directly for counseling.
           </p>
           <div className="divide-y divide-border/50 max-h-72 overflow-y-auto">
-            {(activityLogs as any[]).map((a) => (
+            {filteredLeads.map((a) => (
               <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                 <div>
                   <span className="font-bold text-foreground">{a.user_name || "Student"}</span>
@@ -286,6 +316,8 @@ function AdminSupportPromosPage() {
             ))}
           </div>
         </div>
+          );
+        })()}
 
         {/* Support Complaints Management */}
         <div className="glass-strong rounded-3xl p-6 space-y-4">
