@@ -1419,21 +1419,55 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       className="cbt-exam-lock h-screen flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
     >
       
-      {/* ================= 1. OFFICIAL QUIZRR / NTA TOP HEADER ================= */}
-      <header className="h-14 bg-[#2B2B2B] text-white px-3 sm:px-6 flex items-center justify-between shrink-0 shadow-lg z-30 border-b border-zinc-700">
+      {/* ================= 1. OFFICIAL NTA HEADER (OR CALM MARKS-APP PRACTICE HEADER) ================= */}
+      <header
+        className={cn(
+          "h-14 px-3 sm:px-6 flex items-center justify-between shrink-0 z-30 border-b transition-colors",
+          isPracticeSet
+            ? "bg-white text-slate-900 border-slate-200 shadow-xs"
+            : "bg-[#2B2B2B] text-white border-zinc-700 shadow-lg",
+        )}
+      >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#337AB7] text-white flex items-center justify-center font-black text-xs shrink-0">
-            CBT
+          <div
+            className={cn(
+              "w-8 h-8 rounded-lg text-white flex items-center justify-center font-black text-[10px] shrink-0",
+              isPracticeSet
+                ? "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-xs"
+                : "bg-[#337AB7]",
+            )}
+          >
+            {isPracticeSet ? "PYQ" : "CBT"}
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-xs sm:text-sm text-[#F5C518] truncate max-w-[160px] sm:max-w-md uppercase tracking-wider">
+            <h1
+              className={cn(
+                "font-bold text-xs sm:text-sm truncate max-w-[160px] sm:max-w-md",
+                isPracticeSet
+                  ? "text-slate-900 tracking-tight"
+                  : "text-[#F5C518] uppercase tracking-wider",
+              )}
+            >
               {data.test.title}
             </h1>
-            <div className="text-[10px] sm:text-[11px] text-slate-400 truncate flex items-center gap-2">
-              <span>Candidate: <strong className="text-slate-200">{candidateName}</strong></span>
-              <span className="hidden md:inline-flex items-center gap-1 text-emerald-400 font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live Exam Mode
-              </span>
+            <div
+              className={cn(
+                "text-[10px] sm:text-[11px] truncate flex items-center gap-2",
+                isPracticeSet ? "text-slate-500" : "text-slate-400",
+              )}
+            >
+              {isPracticeSet ? (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                  <Sparkles className="w-3 h-3" /> Practice Mode · Instant Feedback &amp; Solutions
+                </span>
+              ) : (
+                <>
+                  <span>Candidate: <strong className="text-slate-200">{candidateName}</strong></span>
+                  <span className="hidden md:inline-flex items-center gap-1 text-emerald-400 font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Live Exam Mode
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
