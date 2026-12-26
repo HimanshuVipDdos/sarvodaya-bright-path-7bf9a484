@@ -63,7 +63,7 @@ export const adminRecoverEmail = createServerFn({ method: "POST" })
       email_confirm: true,
     });
     if (error) throw new Error(error.message);
-    await supabase.auth.admin.signOut(data.userId, "global").catch(() => {});
+    await supabase.auth.admin.updateUserById(data.userId, { ban_duration: "1s" }).catch(() => {});
     return {
       ok: true,
       message: `Email recovered to ${data.newEmail} and all previous sessions revoked.`,
