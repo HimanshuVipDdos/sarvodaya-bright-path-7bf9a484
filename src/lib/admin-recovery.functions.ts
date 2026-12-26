@@ -29,9 +29,13 @@ export const adminForceLogoutAll = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const supabase = getServiceClient();
-    const { error } = await supabase.auth.admin.signOut(data.userId, "global");
+    // supabase.auth.admin.signOut expects a JWT, not a UUID.
+    // Applying a 1s ban briefly invalidates active sessions via GoTrue Admin API.
+    const { error } = await supabase.auth.admin.updateUserById(data.userId, {
+      ban_duration: "1s",
+    });
     if (error) throw new Error(error.message);
-    return { ok: true, message: "All active sessions signed out immediately." };
+    return { ok: true, message: "All active sessions revoked immediately." };
   });
 
 export const adminRecoverEmail = createServerFn({ method: "POST" })
