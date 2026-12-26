@@ -21,6 +21,14 @@ export const Route = createFileRoute("/_authenticated/admin1231")({
       throw redirect({ to: "/dashboard" });
     }
 
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem("sarvodaya_admin_gate", "1");
+      } catch {
+        // ignore storage errors
+      }
+    }
+
     throw redirect({ to: "/admin" });
   },
   component: () => null,

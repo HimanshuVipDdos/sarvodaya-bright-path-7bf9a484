@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -51,6 +51,16 @@ const ADMIN_SECTIONS = [
 function StandaloneAdminLayout() {
   const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("sarvodaya_admin_gate") !== "1") {
+        window.location.replace("/");
+      }
+    } catch {
+      window.location.replace("/");
+    }
+  }, []);
 
   const navContent = (
     <>
