@@ -437,7 +437,7 @@ function BatchPortal() {
   const isLectureReleased = (l: any): boolean => {
     const sched = l.scheduled_at ? new Date(l.scheduled_at).getTime() : lectureScheduleMap.get(l.id);
     if (!sched) return true;
-    return sched <= endOfTodayMs;
+    return sched <= nowTime;
   };
 
   // Canonical merged lectures list for the batch with 100% deduplication
@@ -828,6 +828,16 @@ function BatchPortal() {
                             minute: "2-digit",
                           })
                         : "Today";
+                      const endMs = item.end_at
+                        ? new Date(item.end_at).getTime()
+                        : item.scheduled_at && item.duration_minutes
+                          ? new Date(item.scheduled_at).getTime() + item.duration_minutes * 60_000
+                          : null;
+                      const isEnded =
+                        !isCurrentlyLive &&
+                        (item.status === "ended" ||
+                          item.status === "completed" ||
+                          (endMs !== null && endMs <= nowTime));
 
                       const ytMatch = String(item.youtube_url || item.video_url || "").match(
                         /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|live\/|shorts\/))([a-zA-Z0-9_-]{11})/i
@@ -857,6 +867,10 @@ function BatchPortal() {
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white shadow">
                                     <Radio className="w-3 h-3 animate-pulse" /> LIVE NOW
                                   </span>
+                                ) : isEnded ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-900/80 text-slate-100 backdrop-blur-xs border border-white/15">
+                                    ENDED
+                                  </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/70 text-amber-300 backdrop-blur-xs">
                                     <Clock className="w-3 h-3" /> Starts at {startText}
@@ -872,6 +886,10 @@ function BatchPortal() {
                                 {isCurrentlyLive ? (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-rose-500 text-white animate-pulse shadow-2xs">
                                     <Radio className="w-3 h-3" /> LIVE NOW
+                                  </span>
+                                ) : isEnded ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+                                    Ended
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">

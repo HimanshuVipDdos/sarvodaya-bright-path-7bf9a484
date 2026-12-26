@@ -171,12 +171,38 @@ export function extractStartTimeFromUrl(url: string): number {
   return 0;
 }
 
+export function extractEndTimeFromUrl(url: string): number {
+  if (!url) return 0;
+  try {
+    const target = decodeHtmlEntities(url.trim());
+    const parsed = new URL(target.startsWith("http") ? target : `https://${target}`);
+    const end = parsed.searchParams.get("end");
+    if (end) {
+      if (/^\d+$/.test(end)) {
+        return parseInt(end, 10);
+      }
+      const match = end.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/i);
+      if (match) {
+        const h = parseInt(match[1] || "0", 10);
+        const m = parseInt(match[2] || "0", 10);
+        const s = parseInt(match[3] || "0", 10);
+        return h * 3600 + m * 60 + s;
+      }
+    }
+  } catch {
+    const m = url.match(/[?&]end=([^&#]+)/i);
+    if (m && m[1] && /^\d+$/.test(m[1])) return parseInt(m[1], 10);
+  }
+  return 0;
+}
+
 export function getEmbedableSource(url: string): {
   type: "youtube" | "drive" | "video";
   embedUrl: string;
   rawUrl: string;
   videoId?: string;
   startTime?: number;
+  endTime?: number;
   extractedTitle?: string;
   isSpoilShield?: boolean;
 } | null {
@@ -209,17 +235,20 @@ export function getEmbedableSource(url: string): {
   // YouTube / SpoilShield - always resolve videoId
   const ytId = extractYouTubeId(target);
   const startTime = extractStartTimeFromUrl(target);
+  const endTime = extractEndTimeFromUrl(target);
   const extractedTitle = extractVideoTitleFromUrl(target) || undefined;
   const isSpoil = isSpoilShieldLink(target);
 
   if (ytId) {
     const startParam = startTime > 0 ? `&start=${startTime}` : "";
+    const endParam = endTime > 0 ? `&end=${endTime}` : "";
     return {
       type: "youtube",
-      embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=1${startParam}`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=1${startParam}${endParam}`,
       rawUrl: `https://www.youtube.com/watch?v=${ytId}`,
       videoId: ytId,
       startTime: startTime > 0 ? startTime : undefined,
+      endTime: endTime > 0 ? endTime : undefined,
       extractedTitle,
       isSpoilShield: isSpoil,
     };

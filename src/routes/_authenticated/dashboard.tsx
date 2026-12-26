@@ -179,9 +179,8 @@ function Dashboard() {
       if (isClassLiveNow(lc, nowTime)) {
         liveList.push(enhanced);
       } else if (
-        !lc.recorded_lecture_id &&
         lc.scheduled_at &&
-        new Date(lc.scheduled_at).getTime() > nowTime
+        new Date(lc.scheduled_at).toDateString() === todayStr
       ) {
         upcomingList.push(enhanced);
       }
