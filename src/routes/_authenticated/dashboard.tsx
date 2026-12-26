@@ -413,17 +413,49 @@ function Dashboard() {
             {/* Live & Scheduled Classes Strip right on Main Study Interface */}
             {(liveEnrolledClasses.length > 0 || todayUpcomingClasses.length > 0) && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <Radio className="h-4 w-4 text-red-600 animate-pulse" />
-                    Live &amp; Scheduled Classes
-                  </h2>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                      <Radio className="h-4 w-4 text-red-600 animate-pulse" />
+                      Live &amp; Scheduled Classes
+                    </h2>
+                    {enrolledBatches.length > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800 shadow-2xs hover:border-indigo-300 hover:bg-slate-50 transition"
+                          >
+                            <span className="max-w-[160px] truncate">{selectedBatch?.title || "Select Batch"}</span>
+                            <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-64">
+                          {enrolledBatches.map((b: any) => (
+                            <DropdownMenuItem
+                              key={b.id}
+                              onClick={() => setSelectedBatchId(b.id)}
+                              className={`text-xs font-semibold cursor-pointer ${
+                                effectiveBatchId === b.id ? "bg-indigo-50 text-indigo-700 font-bold" : ""
+                              }`}
+                            >
+                              <span className="truncate">{b.title}</span>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
                   <span className="text-[11px] font-bold text-slate-500">
-                    {liveEnrolledClasses.length} Live • {todayUpcomingClasses.length} Upcoming
+                    {liveEnrolledClasses.filter((c: any) => !effectiveBatchId || c.batch_id === effectiveBatchId).length} Live •{" "}
+                    {todayUpcomingClasses.filter((c: any) => !effectiveBatchId || c.batch_id === effectiveBatchId).length} Upcoming
                   </span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {liveEnrolledClasses.slice(0, 3).map((item: any) => (
+                  {liveEnrolledClasses
+                    .filter((c: any) => !effectiveBatchId || c.batch_id === effectiveBatchId)
+                    .slice(0, 3)
+                    .map((item: any) => (
                     <Link
                       key={item.id}
                       to="/my-batch/$slug"
@@ -449,7 +481,10 @@ function Dashboard() {
                       </div>
                     </Link>
                   ))}
-                  {todayUpcomingClasses.slice(0, Math.max(0, 6 - liveEnrolledClasses.length)).map((item: any) => (
+                  {todayUpcomingClasses
+                    .filter((c: any) => !effectiveBatchId || c.batch_id === effectiveBatchId)
+                    .slice(0, Math.max(0, 6 - liveEnrolledClasses.filter((c: any) => !effectiveBatchId || c.batch_id === effectiveBatchId).length))
+                    .map((item: any) => (
                     <Link
                       key={item.id}
                       to="/my-batch/$slug"
@@ -505,8 +540,8 @@ function Dashboard() {
         );
       })()}
 
-      {/* SECTION: Batch-Switchable Today's Classes & Live (Directly Above My Learning) */}
-      {hasAnyClassesToday && enrolledBatches.length > 0 && (
+      {/* SECTION: Batch-Switchable Today's Classes & Live (Hidden: already shown with thumbnails above) */}
+      {false && hasAnyClassesToday && enrolledBatches.length > 0 && (
         <div className="mb-10">
           {/* Batch Selector Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
