@@ -22,7 +22,7 @@ const MAINTENANCE_CATEGORY = "maintenance_config";
 export async function fetchMaintenanceConfig(): Promise<MaintenanceConfig> {
   try {
     const { data, error } = await (supabase as any)
-      .from("site_content")
+      .from("notifications")
       .select("body")
       .eq("category", MAINTENANCE_CATEGORY)
       .order("created_at", { ascending: false })
@@ -43,7 +43,7 @@ export async function fetchMaintenanceConfig(): Promise<MaintenanceConfig> {
 
 export async function saveMaintenanceConfig(config: MaintenanceConfig): Promise<void> {
   const { data: existing } = await (supabase as any)
-    .from("site_content")
+    .from("notifications")
     .select("id")
     .eq("category", MAINTENANCE_CATEGORY)
     .limit(1)
@@ -58,12 +58,12 @@ export async function saveMaintenanceConfig(config: MaintenanceConfig): Promise<
 
   if (existing?.id) {
     const { error } = await (supabase as any)
-      .from("site_content")
+      .from("notifications")
       .update({ body: payload.body })
       .eq("id", existing.id);
     if (error) throw error;
   } else {
-    const { error } = await (supabase as any).from("site_content").insert(payload);
+    const { error } = await (supabase as any).from("notifications").insert(payload);
     if (error) throw error;
   }
 }
