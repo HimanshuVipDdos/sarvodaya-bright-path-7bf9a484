@@ -47,6 +47,49 @@ function fmtDuration(seconds?: number | null) {
   return `${rem}s`;
 }
 
+const SMALL_WORDS = new Set(["in", "of", "and", "the", "to", "for", "with", "by", "on", "at", "a", "an", "or", "vs"]);
+const ACRONYM_MAP: Record<string, string> = {
+  shm: "SHM",
+  emi: "EMI",
+  ac: "AC",
+  dc: "DC",
+  nlm: "NLM",
+  com: "COM",
+  goc: "GOC",
+  iupac: "IUPAC",
+  dna: "DNA",
+  rna: "RNA",
+  ph: "pH",
+  emf: "EMF",
+  pblock: "p-Block",
+  sblock: "s-Block",
+  dblock: "d-Block",
+  fblock: "f-Block",
+};
+
+function formatTopicName(raw?: string | null): string {
+  const s = (raw || "General").trim();
+  if (!s) return "General";
+  // Split only on spaced dash/en-dash/colon so hyphenated slugs stay intact as the chapter part
+  const parts = s.split(/\s+[-–—]\s+|\s*:\s*/);
+  return parts
+    .map((part) => {
+      const cleaned = part.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+      if (!cleaned) return "";
+      const words = cleaned.split(" ");
+      return words
+        .map((w, idx) => {
+          const lower = w.toLowerCase();
+          if (ACRONYM_MAP[lower]) return ACRONYM_MAP[lower];
+          if (idx > 0 && SMALL_WORDS.has(lower)) return lower;
+          return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join(" ");
+    })
+    .filter(Boolean)
+    .join(" — ");
+}
+
 function getVerdict(pct: number) {
   if (pct >= 85) return { label: "Outstanding Mastery", color: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" };
   if (pct >= 70) return { label: "Strong Performance", color: "bg-indigo-500/20 text-indigo-200 border-indigo-400/30" };
@@ -134,11 +177,15 @@ function ResultPage() {
 
   const splitSubjectTopic = (rawTopic?: string | null) => {
     const t = (rawTopic || "General").trim();
-    const parts = t.split(/\s*[-–:]\s*/);
+    const parts = t.split(/\s+[-–—]\s+|\s*:\s*/);
     if (parts.length >= 2) {
-      return { subject: parts[0].trim(), topic: parts.slice(1).join(" - ").trim() };
+      return {
+        subject: formatTopicName(parts[0].trim()),
+        topic: formatTopicName(parts.slice(1).join(" - ").trim()),
+      };
     }
-    return { subject: t, topic: t };
+    const formatted = formatTopicName(t);
+    return { subject: formatted, topic: formatted };
   };
 
   const subjectsList = useMemo(() => {
@@ -344,7 +391,7 @@ function ResultPage() {
   ].filter((d) => d.value > 0);
 
   const topicChartData = (analytics?.topic_stats ?? []).map((t: any) => ({
-    topic: t.topic,
+    topic: formatTopicName(t.topic),
     Correct: t.correct,
     Wrong: t.wrong,
     Skipped: t.unanswered,
@@ -737,7 +784,7 @@ function ResultPage() {
                 <div className="rounded-2xl border border-rose-200/70 bg-rose-50/50 dark:bg-rose-950/25 p-3.5">
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600">Top Priority Topic</div>
                   <div className="mt-1 text-sm font-black text-slate-900 dark:text-white truncate">
-                    {painTopics[0]?.topic || "Keep up great balance!"}
+                    {painTopics[0]?.topic ? formatTopicName(painTopics[0].topic) : "Keep up great balance!"}
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     {painTopics[0] ? `Accuracy: ${painTopics[0].accuracy}% — revise formulas first` : "No weak topic below 60%"}
@@ -783,7 +830,7 @@ function ResultPage() {
                       key={pt.topic}
                       className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
                     >
-                      {pt.topic} ({pt.accuracy}%)
+                      {formatTopicName(pt.topic)} ({pt.accuracy}%)
                     </span>
                   ))}
                 </div>
@@ -958,7 +1005,7 @@ function ResultPage() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Strongest Topic</span>
                       <Badge className="bg-emerald-600 text-white text-[10px]">{analytics.strongest_topic.accuracy}% Acc</Badge>
                     </div>
-                    <div className="mt-1 font-bold text-sm">{analytics.strongest_topic.topic}</div>
+                    <div className="mt-1 font-bold text-sm">{formatTopicName(analytics.strongest_topic.topic)}</div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
                       {analytics.strongest_topic.correct} correct · {formatScore(analytics.strongest_topic.marksObtained)}/{analytics.strongest_topic.maxMarks} marks
                     </div>
@@ -973,7 +1020,7 @@ function ResultPage() {
                       </span>
                       <Badge variant="destructive" className="text-[10px]">{analytics.weakest_topic.accuracy}% Acc</Badge>
                     </div>
-                    <div className="mt-1 font-bold text-sm">{analytics.weakest_topic.topic}</div>
+                    <div className="mt-1 font-bold text-sm">{formatTopicName(analytics.weakest_topic.topic)}</div>
                     <div className="mt-0.5 text-[11px] text-muted-foreground">
                       {analytics.weakest_topic.wrong} wrong, {analytics.weakest_topic.unanswered} skipped — revise key concepts here!
                     </div>
@@ -1355,7 +1402,7 @@ function ResultPage() {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                          <Badge variant="outline" className="text-[10px]">{q.topic}</Badge>
+                          <Badge variant="outline" className="text-[10px]">{formatTopicName(q.topic)}</Badge>
                           <Badge variant="secondary" className="text-[10px]">
                             Your: {q.time_spent_seconds ?? 0}s vs Avg: {q.avg_peer_time_seconds ?? 30}s
                           </Badge>
@@ -1419,7 +1466,7 @@ function ResultPage() {
                         ) : (
                           <p className="text-emerald-800/80 dark:text-emerald-200/80">
                             Correct Answer: <strong className="uppercase">Option {q.correct_option}</strong>
-                            {q.topic ? ` (${q.topic})` : ""}.
+                            {q.topic ? ` (${formatTopicName(q.topic)})` : ""}.
                           </p>
                         )}
                       </div>
