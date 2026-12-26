@@ -141,3 +141,103 @@ export function MaintenanceGate({
     </div>
   );
 }
+
+export function MaintenanceModeCard() {
+  const [config, setConfig] = useState<MaintenanceConfig>(DEFAULT_MAINTENANCE_CONFIG);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState("");
+
+  useEffect(() => {
+    fetchMaintenanceConfig()
+      .then(setConfig)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setSavedMsg("");
+    try {
+      await saveMaintenanceConfig(config);
+      setSavedMsg(config.enabled ? "Maintenance Mode ON" : "Maintenance Mode OFF (Site Live)");
+    } catch {
+      setSavedMsg("Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return null;
+
+  return (
+    <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-5 space-y-4 mb-6">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center">
+            <Wrench className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900">Maintenance Mode</h3>
+            <p className="text-xs text-slate-600">
+              ON karne par students ko maintenance screen dikhegi, admins ko full site.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setConfig((c) => ({ ...c, enabled: !c.enabled }))}
+          className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider transition ${
+            config.enabled
+              ? "bg-amber-500 text-slate-950 shadow-sm"
+              : "bg-slate-200 text-slate-700"
+          }`}
+        >
+          {config.enabled ? "ON" : "OFF"}
+        </button>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label className="block text-[11px] font-bold text-slate-700 mb-1">Heading</label>
+          <input
+            value={config.title}
+            onChange={(e) => setConfig((c) => ({ ...c, title: e.target.value }))}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+            placeholder="Site Under Maintenance"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-bold text-slate-700 mb-1">Expected Back (ETA)</label>
+          <input
+            value={config.until}
+            onChange={(e) => setConfig((c) => ({ ...c, until: e.target.value }))}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+            placeholder="27 Dec 2026, 06:00 AM IST"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-bold text-slate-700 mb-1">Message for Students</label>
+        <textarea
+          rows={2}
+          value={config.message}
+          onChange={(e) => setConfig((c) => ({ ...c, message: e.target.value }))}
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+        />
+      </div>
+
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="rounded-xl bg-slate-900 text-white px-4 py-2 text-xs font-bold hover:bg-slate-800 disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save Maintenance Settings"}
+        </button>
+        {savedMsg && <span className="text-xs font-bold text-emerald-700">{savedMsg}</span>}
+      </div>
+    </div>
+  );
+}
