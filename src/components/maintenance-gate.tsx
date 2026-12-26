@@ -128,27 +128,83 @@ export function MaintenanceGate({
 
   // Student / public view during maintenance (no admin link exposed)
   return (
-    <div className="min-h-screen relative overflow-hidden bg-[#070A12] text-white flex items-center justify-center p-6">
-      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[520px] w-[520px] rounded-full bg-indigo-600/20 blur-[120px]" />
-      <div className="pointer-events-none absolute -bottom-40 right-1/4 h-[420px] w-[420px] rounded-full bg-amber-500/10 blur-[120px]" />
+    <div className="min-h-screen relative overflow-hidden bg-[#060911] text-white flex items-center justify-center p-6">
+      <style>{`
+        @keyframes sa-float-slow {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          50% { transform: translate(24px, -18px) scale(1.06); }
+        }
+        @keyframes sa-float-rev {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          50% { transform: translate(-22px, 16px) scale(1.05); }
+        }
+        @keyframes sa-shimmer {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(220%); }
+        }
+        @keyframes sa-fade-up {
+          0% { opacity: 0; transform: translateY(14px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
 
-      <div className="relative max-w-xl w-full rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-8 sm:p-11 text-center shadow-[0_32px_90px_rgba(0,0,0,0.6)]">
-        <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-300 mb-6">
+      {/* Ambient animated aurora glows */}
+      <div
+        className="pointer-events-none absolute -top-44 left-1/2 -translate-x-1/2 h-[540px] w-[540px] rounded-full bg-indigo-600/25 blur-[130px]"
+        style={{ animation: "sa-float-slow 12s ease-in-out infinite" }}
+      />
+      <div
+        className="pointer-events-none absolute -bottom-44 right-1/4 h-[440px] w-[440px] rounded-full bg-amber-500/15 blur-[120px]"
+        style={{ animation: "sa-float-rev 14s ease-in-out infinite" }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
+
+      <div
+        className="relative max-w-xl w-full rounded-3xl border border-white/12 bg-white/[0.045] backdrop-blur-2xl p-8 sm:p-11 text-center shadow-[0_32px_100px_rgba(0,0,0,0.65)] overflow-hidden"
+        style={{ animation: "sa-fade-up 0.6s ease-out both" }}
+      >
+        {/* Top shimmer accent */}
+        <div className="absolute top-0 left-0 right-0 h-[2px] bg-white/5 overflow-hidden">
+          <div
+            className="h-full w-1/3 bg-gradient-to-r from-transparent via-amber-400 to-transparent"
+            style={{ animation: "sa-shimmer 2.8s ease-in-out infinite" }}
+          />
+        </div>
+
+        <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300 mb-7">
           <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
           Scheduled Upgrade
         </div>
 
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/25 to-amber-500/15 border border-white/15 text-amber-300 flex items-center justify-center mx-auto mb-6 shadow-inner">
-          <Wrench className="w-7 h-7" />
+        <div className="relative w-20 h-20 mx-auto mb-6 flex items-center justify-center">
+          <div className="absolute inset-0 rounded-2xl border border-amber-400/30 animate-ping opacity-20" />
+          <div className="relative w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/30 via-indigo-500/10 to-amber-500/20 border border-white/15 text-amber-300 flex items-center justify-center shadow-inner">
+            <Wrench className="w-7 h-7" />
+          </div>
         </div>
 
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mb-3">
+        <h1 className="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-b from-white to-slate-300 bg-clip-text text-transparent mb-3">
           {config.title}
         </h1>
 
         <p className="text-slate-300/90 text-sm sm:text-base leading-relaxed max-w-md mx-auto mb-7">
           {config.message}
         </p>
+
+        {/* Smooth animated upgrade bar */}
+        <div className="w-full max-w-xs mx-auto h-1.5 rounded-full bg-white/10 overflow-hidden mb-7">
+          <div
+            className="h-full w-1/2 rounded-full bg-gradient-to-r from-indigo-500 via-amber-400 to-indigo-500"
+            style={{ animation: "sa-shimmer 2.2s ease-in-out infinite" }}
+          />
+        </div>
 
         {config.until && (
           <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/[0.07] border border-white/15 text-amber-200 text-xs sm:text-sm font-bold mb-7">
