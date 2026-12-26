@@ -1534,7 +1534,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
   return (
     <div
       onContextMenu={(e) => e.preventDefault()}
-      className="cbt-exam-lock h-screen flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
+      className="cbt-exam-lock h-[100dvh] flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
     >
       
       {/* ================= 1. OFFICIAL NTA HEADER (OR CALM MARKS-APP PRACTICE HEADER) ================= */}
@@ -1591,10 +1591,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Language Toggle (EN | हिंदी) */}
+          {/* Language Toggle (EN | हिंदी) — compact on mobile, full on sm+ */}
           <div
             className={cn(
-              "hidden sm:inline-flex items-center rounded-xl p-0.5 text-[11px] font-bold border",
+              "inline-flex items-center rounded-xl p-0.5 text-[10px] sm:text-[11px] font-bold border shrink-0",
               isPracticeSet
                 ? "bg-slate-100 border-slate-200"
                 : "bg-white/15 border-white/25",
@@ -1613,7 +1613,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                   }
                 }}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg transition cursor-pointer",
+                  "px-2 sm:px-2.5 py-1 rounded-lg transition cursor-pointer",
                   (langMode === m || (langMode === "both" && m === "en"))
                     ? isPracticeSet
                       ? "bg-emerald-600 text-white"
@@ -1623,7 +1623,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                       : "text-blue-100 hover:text-white",
                 )}
               >
-                {m === "en" ? "EN" : "हिंदी"}
+                {m === "en" ? "EN" : "हिं"}
               </button>
             ))}
           </div>
@@ -2001,65 +2001,116 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
             </div>
           </div>
 
-          {/* ================= 4. OFFICIAL ACTION CONTROLS (NTA / TCS iON) ================= */}
-          <div className="border-t border-slate-200 bg-slate-50 p-3 sm:p-4 shrink-0 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
+          {/* ================= 4. APP-LIKE MOBILE THUMB BAR / OFFICIAL DESKTOP ACTION BAR ================= */}
+          <div className="border-t border-slate-200 bg-white sm:bg-slate-50 p-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 shrink-0 shadow-[0_-4px_20px_-8px_rgba(15,23,42,0.12)] sm:shadow-none">
+            {/* Mobile App-Like Thumb Bar (< sm) */}
+            <div className="flex sm:hidden flex-col gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
+                  disabled={currentQIndex === 0}
+                  className="h-9 rounded-xl font-bold text-[11px] border-slate-300 px-2"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5 mr-0.5" /> Prev
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearResponse}
+                  disabled={!answers[currentQ.id]}
+                  className="h-9 rounded-xl font-semibold text-[11px] border-slate-300 text-slate-700 px-2"
+                >
+                  <RotateCcw className="w-3 h-3 mr-1" /> Clear
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleMarkForReviewAndNext}
+                  className={cn(
+                    "h-9 rounded-xl font-bold text-[11px] px-2 border",
+                    reviewed.has(currentQ.id) && !answers[currentQ.id]
+                      ? "bg-purple-700 text-white border-purple-700"
+                      : "border-purple-300 text-purple-700 bg-purple-50"
+                  )}
+                >
+                  <Bookmark className="w-3 h-3 mr-1" /> Review
+                </Button>
+              </div>
               <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
-                disabled={currentQIndex === 0}
-                className="gap-1 rounded-xl font-bold text-xs cursor-pointer border-slate-300"
+                size="default"
+                onClick={handleSaveAndNext}
+                className={cn(
+                  "w-full h-11 text-white font-extrabold rounded-xl shadow-sm text-sm gap-1.5",
+                  isPracticeSet ? "bg-emerald-600 hover:bg-emerald-700" : "bg-[#2F6DB3] hover:bg-[#245996]"
+                )}
               >
-                <ChevronLeft className="w-4 h-4" /> Previous
-              </Button>
-              
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleClearResponse}
-                disabled={!answers[currentQ.id]}
-                className="text-slate-600 hover:text-slate-900 rounded-xl font-semibold text-xs cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5 mr-1" /> Clear Response
+                <span>{currentQIndex === totalQuestions - 1 ? "Save Response" : "Save & Next"}</span>
+                <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-              {/* Mark for Review Button */}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleMarkForReviewAndNext}
-                className={cn(
-                  "rounded-xl font-bold gap-1 text-xs cursor-pointer border transition",
-                  reviewed.has(currentQ.id) && !answers[currentQ.id]
-                    ? "bg-purple-700 text-white border-purple-700 hover:bg-purple-800"
-                    : "border-purple-300 text-purple-700 bg-purple-50 hover:bg-purple-100"
-                )}
-              >
-                <Bookmark className="w-3.5 h-3.5" /> Mark for Review
-              </Button>
+            {/* Desktop Official NTA Action Bar (sm+) */}
+            <div className="hidden sm:flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
+                  disabled={currentQIndex === 0}
+                  className="gap-1 rounded-xl font-bold text-xs cursor-pointer border-slate-300"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Previous
+                </Button>
+                
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleClearResponse}
+                  disabled={!answers[currentQ.id]}
+                  className="text-slate-600 hover:text-slate-900 rounded-xl font-semibold text-xs cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 mr-1" /> Clear Response
+                </Button>
+              </div>
 
-              {/* Save & Mark for Review */}
-              <Button
-                size="sm"
-                onClick={handleSaveAndMarkForReview}
-                disabled={!answers[currentQ.id]}
-                className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-xs gap-1 text-xs cursor-pointer"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" /> Save & Mark Review
-              </Button>
+              <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                {/* Mark for Review Button */}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleMarkForReviewAndNext}
+                  className={cn(
+                    "rounded-xl font-bold gap-1 text-xs cursor-pointer border transition",
+                    reviewed.has(currentQ.id) && !answers[currentQ.id]
+                      ? "bg-purple-700 text-white border-purple-700 hover:bg-purple-800"
+                      : "border-purple-300 text-purple-700 bg-purple-50 hover:bg-purple-100"
+                  )}
+                >
+                  <Bookmark className="w-3.5 h-3.5" /> Mark for Review
+                </Button>
 
-              {/* Save & Next Button */}
-              <Button
-                size="sm"
-                onClick={handleSaveAndNext}
-                className="bg-[#337AB7] hover:bg-[#286090] text-white font-extrabold rounded-xl shadow-sm gap-1 text-xs px-4 cursor-pointer"
-              >
-                <span>Save & Next</span>
-                <ChevronRight className="w-4 h-4" />
-              </Button>
+                {/* Save & Mark for Review */}
+                <Button
+                  size="sm"
+                  onClick={handleSaveAndMarkForReview}
+                  disabled={!answers[currentQ.id]}
+                  className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-xs gap-1 text-xs cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" /> Save & Mark Review
+                </Button>
+
+                {/* Save & Next Button */}
+                <Button
+                  size="sm"
+                  onClick={handleSaveAndNext}
+                  className="bg-[#337AB7] hover:bg-[#286090] text-white font-extrabold rounded-xl shadow-sm gap-1 text-xs px-4 cursor-pointer"
+                >
+                  <span>Save & Next</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           </div>
 
