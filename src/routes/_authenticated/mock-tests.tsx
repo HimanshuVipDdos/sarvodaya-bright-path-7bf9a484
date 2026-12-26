@@ -125,11 +125,13 @@ function MockTestsPage() {
   });
   const handleSelectExam = (ex: string) => {
     setExamFilter(ex);
+    setVisibleLimit(24);
     if (typeof window !== "undefined") {
       localStorage.setItem("sarvodaya_exam_goal", ex);
     }
   };
   const [subjectFilter, setSubjectFilter] = useState("All");
+  const [visibleLimit, setVisibleLimit] = useState(24);
 
   const visibleTests = (data.tests ?? []).filter((t: any) => {
     const { testType, examCategory } = parseCbtTestMeta(t.description, t.title);
@@ -537,7 +539,7 @@ function MockTestsPage() {
             })()}
 
             <div className="grid md:grid-cols-2 gap-6">
-              {visibleTests.map((t: any) => {
+              {visibleTests.slice(0, visibleLimit).map((t: any) => {
                 const { cleanDescription, showSyllabus, syllabus, scheduledAt } = parseCbtTestMeta(t.description);
                 const schedMs = scheduledAt ? Date.parse(scheduledAt) : NaN;
                 const isUpcoming = !Number.isNaN(schedMs) && schedMs > Date.now();
@@ -644,6 +646,18 @@ function MockTestsPage() {
                 );
               })}
             </div>
+
+            {visibleLimit < visibleTests.length && (
+              <div className="mt-8 flex justify-center">
+                <Button
+                  variant="outline"
+                  onClick={() => setVisibleLimit((v) => v + 24)}
+                  className="rounded-xl border-slate-300 bg-white hover:bg-slate-50 text-slate-900 font-bold px-7 h-11 shadow-xs cursor-pointer"
+                >
+                  Show More Tests ({visibleTests.length - visibleLimit} remaining)
+                </Button>
+              </div>
+            )}
             
             <div className="mt-8 text-center text-sm text-slate-500 font-medium">
               Still confused? <a href="#compare" className="text-blue-600 underline">Compare Passes</a>
