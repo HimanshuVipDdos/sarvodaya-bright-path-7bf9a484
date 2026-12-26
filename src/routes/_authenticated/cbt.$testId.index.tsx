@@ -377,10 +377,11 @@ function TestTakingPage() {
       }
     },
     staleTime: Infinity,
-    retry: false,
+    gcTime: 1000 * 60 * 30,
+    retry: 1,
   });
 
-  if (isLoading) return <FullscreenLoader text="Preparing your CBT test environment..." />;
+  if (isLoading) return <FullscreenLoader text="Loading exam interface..." />;
 
   if (data && (data as any).already_submitted) {
     return (
@@ -2417,9 +2418,17 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
 function FullscreenLoader({ text }: { text: string }) {
   return (
-    <div className="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center gap-3">
-      <Loader2 className="h-8 w-8 animate-spin text-[#6043ED]" />
-      <p className="text-sm font-semibold text-slate-600">{text}</p>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-50/95 backdrop-blur-sm px-4">
+      <div className="flex flex-col items-center gap-4 rounded-3xl border border-slate-200/80 bg-white px-8 py-7 shadow-xl shadow-slate-200/50">
+        <div className="relative flex h-12 w-12 items-center justify-center">
+          <span className="absolute inset-0 animate-ping rounded-full bg-indigo-400/20" />
+          <Loader2 className="relative h-7 w-7 animate-spin text-indigo-600" />
+        </div>
+        <div className="text-center space-y-1">
+          <p className="text-sm font-bold text-slate-900">{text}</p>
+          <p className="text-xs text-slate-400">Syncing questions, diagrams &amp; timer...</p>
+        </div>
+      </div>
     </div>
   );
 }
