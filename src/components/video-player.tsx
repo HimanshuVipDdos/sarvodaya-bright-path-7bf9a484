@@ -3264,25 +3264,39 @@ export function VideoPlayer({
               onToggleSourceMode={() => setStreamMode("youtube")}
             />
           ) : (
-            <PlyrYouTubePlayer
+            <CustomYouTubePlayer
               key={embedInfo.videoId}
               videoId={embedInfo.videoId}
               title={displayTitle}
+              subtitle={displaySubtitle}
               isLive={isLive}
               scheduledAt={scheduledAt}
               canShowChat={canShowChat}
+              chatOpen={chatVisible}
               onChatToggle={handleChatToggle}
+              initialTime={fallbackTime}
+              onTimeProgress={(t) => setFallbackTime(t)}
+              fullscreenTargetRef={effectiveFullscreenRef}
+              hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
+              onClose={onClose}
             />
           )
         ) : embedInfo.type === "youtube" ? (
-          <PlyrYouTubePlayer
+          <CustomYouTubePlayer
             key={embedInfo.videoId || "yt-fallback"}
             videoId={embedInfo.videoId || extractYouTubeId(src) || ""}
             title={displayTitle}
+            subtitle={displaySubtitle}
             isLive={isLive}
             scheduledAt={scheduledAt}
             canShowChat={canShowChat}
+            chatOpen={chatVisible}
             onChatToggle={handleChatToggle}
+            initialTime={fallbackTime}
+            onTimeProgress={(t) => setFallbackTime(t)}
+            fullscreenTargetRef={effectiveFullscreenRef}
+            hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
+            onClose={onClose}
           />
         ) : (
           <CustomHtml5Player
