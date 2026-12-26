@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   MessageSquare,
+  LifeBuoy,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ const ADMIN_SECTIONS = [
       { to: "/admin/faculty", label: "Faculty", icon: Award },
       { to: "/admin/broadcast", label: "Broadcast & Mail", icon: Megaphone },
       { to: "/admin/support-promos", label: "Support & Promos", icon: MessageSquare },
+      { to: "/admin/student-support", label: "Student Support", icon: LifeBuoy },
       { to: "/admin/landing-settings", label: "Site Settings", icon: Settings },
     ],
   },
