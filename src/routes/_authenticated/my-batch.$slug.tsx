@@ -102,7 +102,7 @@ const batchPortalQuery = (slug: string) =>
             .eq("is_published", true),
           supabase
             .from("cbt_tests")
-            .select("id,title,description,duration_minutes")
+            .select("id,title,description,duration_minutes,exam_category")
             .eq("access_mode", "free")
             .eq("is_published", true),
           userId
@@ -118,10 +118,30 @@ const batchPortalQuery = (slug: string) =>
         ]);
 
       const attemptByTest = new Map((myAttempts.data ?? []).map((a) => [a.test_id, a]));
-      const tests = [...(batchTests.data ?? []), ...(freeTests.data ?? [])].map((t) => ({
-        ...t,
-        attempt: attemptByTest.get(t.id) ?? null,
-      }));
+      const batchCat = String(batch.exam_category || "").trim().toLowerCase();
+      const seenTestIds = new Set<string>();
+      const matchedFreeTests = (freeTests.data ?? []).filter((t: any) => {
+        if (!batchCat) return false;
+        const tCat = String(t.exam_category || "").trim().toLowerCase();
+        const tTitle = String(t.title || "").toLowerCase();
+        if (batchCat === "jee") {
+          return tCat.includes("jee") || tTitle.includes("jee");
+        }
+        if (batchCat === "neet") {
+          return tCat.includes("neet") || tTitle.includes("neet");
+        }
+        return tCat === batchCat || tCat.includes(batchCat);
+      });
+      const tests = [...(batchTests.data ?? []), ...matchedFreeTests]
+        .filter((t: any) => {
+          if (seenTestIds.has(t.id)) return false;
+          seenTestIds.add(t.id);
+          return true;
+        })
+        .map((t: any) => ({
+          ...t,
+          attempt: attemptByTest.get(t.id) ?? null,
+        }));
 
       return {
         userId,
@@ -397,16 +417,41 @@ function BatchPortal() {
     return startStr;
   };
 
+  // Map recorded_lecture_id -> scheduled_at from liveClasses so future scheduled lectures stay hidden until their day arrives
+  const lectureScheduleMap = useMemo(() => {
+    const map = new Map<string, number>();
+    (liveClasses ?? []).forEach((lc: any) => {
+      if (lc.recorded_lecture_id && lc.scheduled_at) {
+        map.set(lc.recorded_lecture_id, new Date(lc.scheduled_at).getTime());
+      }
+    });
+    return map;
+  }, [liveClasses]);
+
+  const endOfTodayMs = useMemo(() => {
+    const d = new Date(nowTime);
+    d.setHours(23, 59, 59, 999);
+    return d.getTime();
+  }, [nowTime]);
+
+  const isLectureReleased = (l: any): boolean => {
+    const sched = l.scheduled_at ? new Date(l.scheduled_at).getTime() : lectureScheduleMap.get(l.id);
+    if (!sched) return true;
+    return sched <= endOfTodayMs;
+  };
+
   // Canonical merged lectures list for the batch with 100% deduplication
   const allBatchLectures = useMemo(() => {
-    // 1. Existing lectures from the `lectures` table
+    // 1. Existing lectures from the `lectures` table (only those whose scheduled day has arrived)
     const recMap = new Map<string, any>();
-    const baseLectures = (lectures ?? []).map((l: any) => ({
-      ...l,
-      isLive: false,
-      video_url: l.video_url || l.youtube_url,
-      subtitle: [l.subject, l.chapter].filter(Boolean).join(" • "),
-    }));
+    const baseLectures = (lectures ?? [])
+      .filter((l: any) => isLectureReleased(l))
+      .map((l: any) => ({
+        ...l,
+        isLive: false,
+        video_url: l.video_url || l.youtube_url,
+        subtitle: [l.subject, l.chapter].filter(Boolean).join(" • "),
+      }));
 
     // Index lectures by id, by video_url, and by normalized title+chapter
     baseLectures.forEach((lec: any) => {
@@ -784,11 +829,43 @@ function BatchPortal() {
                           })
                         : "Today";
 
+                      const ytMatch = String(item.youtube_url || item.video_url || "").match(
+                        /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|live\/|shorts\/))([a-zA-Z0-9_-]{11})/i
+                      );
+                      const cardThumb =
+                        (item.thumbnail_url ? getStorageUrl(item.thumbnail_url) || item.thumbnail_url : null) ||
+                        (ytMatch?.[1] ? `https://i.ytimg.com/vi/${ytMatch[1]}/hqdefault.jpg` : null) ||
+                        batch?.thumbnail_url ||
+                        null;
+
                       return (
                         <div
                           key={item.id}
-                          className="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group"
+                          className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group"
                         >
+                          {cardThumb && (
+                            <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
+                              <img
+                                src={cardThumb}
+                                alt={item.title}
+                                loading="lazy"
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                              <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                                {isCurrentlyLive ? (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white shadow">
+                                    <Radio className="w-3 h-3 animate-pulse" /> LIVE NOW
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/70 text-amber-300 backdrop-blur-xs">
+                                    <Clock className="w-3 h-3" /> Starts at {startText}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                          <div className="p-5 flex-1 flex flex-col justify-between">
                           <div>
                             <div className="flex items-center justify-between gap-2 mb-2">
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -897,6 +974,7 @@ function BatchPortal() {
                                 </span>
                               )}
                             </div>
+                          </div>
                           </div>
                         </div>
                       );
@@ -1275,18 +1353,6 @@ function BatchPortal() {
               </div>
             ) : (
               chapters.map((c) => {
-                const vids =
-                  lectures.filter(
-                    (l) =>
-                      (l.subject === activeSubject || (!l.subject && activeSubject === "General")) &&
-                      (l.chapter === c || (!l.chapter && c === "Overview & Lectures"))
-                  ).length +
-                  liveClasses.filter(
-                    (l) =>
-                      (l.subject === activeSubject || (!l.subject && activeSubject === "General")) &&
-                      (l.chapter === c || (!l.chapter && c === "Overview & Lectures"))
-                  ).length;
-
                 const notesCount = materials.filter(
                   (m) =>
                     (m.subject === activeSubject || (!m.subject && activeSubject === "General")) &&
@@ -1304,15 +1370,18 @@ function BatchPortal() {
                 const chapterAll = [
                   ...lectures.filter(
                     (l) =>
+                      isLectureReleased(l) &&
                       (l.subject === activeSubject || (!l.subject && activeSubject === "General")) &&
                       (l.chapter === c || (!l.chapter && c === "Overview & Lectures"))
                   ),
                   ...liveClasses.filter(
                     (l) =>
+                      isLectureReleased(l) &&
                       (l.subject === activeSubject || (!l.subject && activeSubject === "General")) &&
                       (l.chapter === c || (!l.chapter && c === "Overview & Lectures"))
                   ),
                 ];
+                const vids = chapterAll.length;
                 const completedInChapter = chapterAll.filter((l: any) => completedIds.has(l.id)).length;
 
                 return (
