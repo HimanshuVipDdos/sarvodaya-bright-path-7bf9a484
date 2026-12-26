@@ -43,6 +43,17 @@ export const adminRecoverEmail = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     const supabase = getServiceClient();
+    const { data: existing } = await supabase
+      .from("profiles")
+      .select("id, full_name, email")
+      .ilike("email", data.newEmail)
+      .neq("id", data.userId)
+      .maybeSingle();
+    if (existing?.id) {
+      throw new Error(
+        `This email is already linked to another account (${existing.full_name || existing.email}). Please use a unique email.`
+      );
+    }
     const { error } = await supabase.auth.admin.updateUserById(data.userId, {
       email: data.newEmail,
       email_confirm: true,
