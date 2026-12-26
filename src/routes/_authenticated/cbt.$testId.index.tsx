@@ -81,7 +81,9 @@ function renderContent(text: string, lang: "en" | "hi" = "en") {
   if (!text) return null;
   // Clean any embedded solution, hint, or PYQ tags so test-takers see pristine text
   const localizedText = parseBilingualText(text, lang);
-  const pureText = parseQuestionRichContent(localizedText).cleanText;
+  const pureText = parseQuestionRichContent(localizedText)
+    .cleanText
+    .replace(/\[\[\s*smiles\s*:[^\]]*\]\]/gi, "[Chemical Structure]");
   if (!pureText) return null;
 
   // If it's literally just a raw image URL
