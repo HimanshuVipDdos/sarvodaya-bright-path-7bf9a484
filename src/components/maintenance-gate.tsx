@@ -53,7 +53,6 @@ export async function saveMaintenanceConfig(config: MaintenanceConfig): Promise<
     category: MAINTENANCE_CATEGORY,
     title: "Maintenance Mode",
     body: JSON.stringify(config),
-    is_published: true,
   };
 
   if (existing?.id) {
