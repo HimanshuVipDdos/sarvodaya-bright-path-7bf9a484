@@ -230,7 +230,22 @@ function Dashboard() {
   }, [enrolledBatches, liveEnrolledClasses, todayUpcomingClasses]);
 
   // Selected batch state
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [selectedBatchId, setSelectedBatchIdState] = useState<string | null>(() => {
+    try {
+      return typeof window !== "undefined" ? localStorage.getItem("sarvodaya_selected_batch_id") : null;
+    } catch {
+      return null;
+    }
+  });
+  const setSelectedBatchId = (id: string | null) => {
+    setSelectedBatchIdState(id);
+    try {
+      if (id) localStorage.setItem("sarvodaya_selected_batch_id", id);
+      else localStorage.removeItem("sarvodaya_selected_batch_id");
+    } catch {
+      // ignore storage quota errors
+    }
+  };
 
   // Auto-select batch with ongoing live class if available, else first enrolled batch
   const effectiveBatchId = useMemo(() => {
