@@ -10,6 +10,8 @@ export function MobileBottomNav() {
     }),
   });
 
+  if (pathname.startsWith("/cbt/")) return null;
+
   const isPractice = pathname.startsWith("/mock-tests") && searchStr.includes("mode=practice");
   const isTests = pathname.startsWith("/mock-tests") && !isPractice;
 

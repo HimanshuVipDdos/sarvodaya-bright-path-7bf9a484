@@ -2292,12 +2292,12 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
       {/* ================= 5. MOBILE QUESTION PALETTE SHEET ================= */}
       <Sheet open={mobilePaletteOpen} onOpenChange={setMobilePaletteOpen}>
         <SheetContent side="right" className="w-[85vw] sm:w-96 p-0 flex flex-col bg-white">
-          <SheetHeader className="p-4 border-b border-slate-200 bg-slate-50">
-            <SheetTitle className="text-sm font-black uppercase tracking-wider text-slate-800 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
+          <SheetHeader className="p-4 pr-12 border-b border-slate-200 bg-slate-50">
+            <SheetTitle className="text-sm font-black uppercase tracking-wider text-slate-800 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 shrink-0">
                 <LayoutGrid className="w-4 h-4 text-indigo-600" /> Question Palette
               </span>
-              <span className="text-xs font-mono text-indigo-600">
+              <span className="text-[11px] font-mono text-indigo-600 whitespace-nowrap">
                 {answeredCount}/{totalQuestions} Answered
               </span>
             </SheetTitle>
@@ -2350,7 +2350,7 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                           setMobilePaletteOpen(false);
                         }}
                         className={cn(
-                          "w-9 h-9 mx-auto rounded-lg text-xs font-extrabold transition-all flex items-center justify-center relative cursor-pointer",
+                          "w-10 h-10 mx-auto rounded-xl text-xs font-extrabold transition-all flex items-center justify-center relative cursor-pointer",
                           qState.className,
                           isCurrent && "ring-3 ring-indigo-600 ring-offset-2 scale-105 shadow-md"
                         )}
