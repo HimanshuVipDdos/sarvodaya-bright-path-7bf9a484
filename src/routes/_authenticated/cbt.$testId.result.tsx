@@ -471,63 +471,64 @@ function ResultPage() {
           </div>
         </div>
 
-        {/* 1. HERO PERFORMANCE BANNER */}
+        {/* 1. HERO PERFORMANCE BANNER (MathonGo / Quizrr Flagship Style) */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative overflow-hidden rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 sm:p-8 text-white shadow-2xl"
+          className="relative overflow-hidden rounded-3xl border border-slate-700/60 bg-gradient-to-br from-[#0A1120] via-[#101C36] to-[#090F1D] p-6 sm:p-8 text-white shadow-[0_24px_60px_-20px_rgba(10,17,32,0.55)] ring-1 ring-white/5"
         >
-          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute -left-20 -bottom-24 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -left-20 -bottom-24 h-72 w-72 rounded-full bg-amber-400/12 blur-3xl" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-amber-300/40 to-transparent" />
 
-          <div className="relative grid gap-6 lg:grid-cols-[1.25fr_0.95fr] lg:items-center">
-            <div className="space-y-3">
+          <div className="relative grid gap-7 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            <div className="space-y-3.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
-                  <Sparkles className="h-3 w-3 text-amber-400" /> Performance Report Card
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-indigo-200">
+                  <Sparkles className="h-3 w-3 text-amber-400" /> Performance Report
                 </span>
-                <span className={cn("inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold", verdict.color)}>
+                <span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold", verdict.color)}>
                   {verdict.label}
                 </span>
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-bold",
+                    "inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-bold",
                     (analytics as any)?.cutoff_cleared !== false
-                      ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
-                      : "border-rose-400/40 bg-rose-500/20 text-rose-200",
+                      ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                      : "border-rose-400/35 bg-rose-500/15 text-rose-200",
                   )}
                 >
                   {(analytics as any)?.cutoff_cleared !== false
                     ? `Cutoff Cleared (≥ ${formatScore((analytics as any)?.cutoff_marks ?? 0)})`
-                    : `Missed Cutoff by ${formatScore((analytics as any)?.cutoff_diff ?? 0)} marks`}
+                    : `Missed Cutoff by ${formatScore((analytics as any)?.cutoff_diff ?? 0)}`}
                 </span>
+              </div>
+
+              <h1 className="text-xl sm:text-[26px] font-extrabold tracking-tight text-white leading-snug">
+                {a.test?.title ?? "CBT Test"}
+              </h1>
+
+              <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span>Student: <strong className="text-white">{data.student_name}</strong></span>
+                <span className="text-slate-500">•</span>
+                <span>{new Date(a.submitted_at ?? Date.now()).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
                 {(data as any)?.is_reattempt && (
-                  <span className="inline-flex items-center rounded-full border border-sky-400/40 bg-sky-500/20 px-3 py-1 text-[11px] font-bold text-sky-200">
-                    Practice Re-attempt · Official Rank Unchanged (#{data.rank})
+                  <span className="inline-flex items-center rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                    Re-attempt · Rank Locked (#{data.rank})
                   </span>
                 )}
                 {track?.score_delta_percent != null && (
                   <span className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold",
+                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
                     track.score_delta_percent >= 0
                       ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
                       : "border-rose-400/30 bg-rose-500/15 text-rose-300",
                   )}>
                     {track.score_delta_percent >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                    {track.score_delta_percent >= 0 ? "+" : ""}{track.score_delta_percent}% vs previous test
+                    {track.score_delta_percent >= 0 ? "+" : ""}{track.score_delta_percent}% vs last
                   </span>
                 )}
               </div>
-
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                {a.test?.title ?? "CBT Test"}
-              </h1>
-
-              <p className="text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>Student: <strong className="text-white">{data.student_name}</strong></span>
-                <span>•</span>
-                <span>Submitted: {new Date(a.submitted_at ?? Date.now()).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</span>
-              </p>
 
               <div className="pt-2 flex flex-wrap items-center gap-2">
                 <Button
@@ -606,26 +607,31 @@ function ResultPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Total Score</div>
-                  <div className="mt-1 text-xl font-extrabold text-white tabular-nums">
-                    {formatScore(a.score)}<span className="text-xs font-normal text-slate-400">/{a.max_score}</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full sm:w-auto">
+                <div className="min-w-[116px] rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3.5 backdrop-blur-md">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-300 whitespace-nowrap">Total Score</div>
+                  <div className="mt-1.5 text-2xl font-extrabold text-white tabular-nums leading-none">
+                    {formatScore(a.score)}<span className="text-xs font-medium text-slate-400 ml-0.5">/{a.max_score}</span>
+                  </div>
+                  <div className="mt-1.5 text-[10px] font-medium text-emerald-300 whitespace-nowrap">
+                    {a.correct_count} ✓ · {a.wrong_count} ✗
                   </div>
                 </div>
-                <div className="rounded-2xl border border-amber-400/20 bg-amber-500/10 px-4 py-3 backdrop-blur-md">
-                  <div className="text-[10px] uppercase tracking-wider text-amber-200">AIR & Percentile</div>
-                  <div className="mt-1 text-xl font-extrabold text-amber-300 tabular-nums">
-                    #{data.rank}<span className="text-xs font-normal text-amber-200/75">/{data.total_participants}</span>
+                <div className="min-w-[120px] rounded-2xl border border-amber-400/35 bg-gradient-to-br from-amber-500/20 to-orange-500/10 px-4 py-3.5 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-amber-200 whitespace-nowrap">AIR &amp; %ile</div>
+                  <div className="mt-1.5 text-2xl font-extrabold text-amber-300 tabular-nums leading-none">
+                    #{data.rank}<span className="text-xs font-medium text-amber-200/75 ml-0.5">/{data.total_participants}</span>
                   </div>
-                  <div className="text-[10px] text-amber-200/90">{analytics?.percentile ?? 100}%ile</div>
+                  <div className="mt-1.5 text-[10px] font-semibold text-amber-200 whitespace-nowrap">
+                    {analytics?.percentile ?? 100}%ile
+                  </div>
                 </div>
-                <div className="col-span-2 sm:col-span-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-300">Accuracy & Time</div>
-                  <div className="mt-1 text-xl font-extrabold text-sky-300 tabular-nums">
+                <div className="col-span-2 sm:col-span-1 min-w-[132px] rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3.5 backdrop-blur-md">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-300 whitespace-nowrap">Accuracy</div>
+                  <div className="mt-1.5 text-2xl font-extrabold text-sky-300 tabular-nums leading-none">
                     {analytics?.accuracy_percent ?? 0}%
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="mt-1.5 text-[10px] font-medium text-slate-300 whitespace-nowrap tabular-nums">
                     {a.correct_count + a.wrong_count}/{a.total_questions} Qs · {fmtDuration(analytics?.time_taken_seconds)}
                   </div>
                 </div>
@@ -788,13 +794,13 @@ function ResultPage() {
               {/* Rank-Booster Recovery Plan */}
               <div className="grid gap-3 sm:grid-cols-3 pt-1">
                 <div className="rounded-2xl border border-indigo-200/70 bg-indigo-50/50 dark:bg-indigo-950/25 p-3.5">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Potential Score</div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">If Rush Mistakes Fixed</div>
                   <div className="mt-1 text-lg font-black text-slate-900 dark:text-white tabular-nums">
-                    {formatScore((analytics?.positive_marks ?? a.score) + rushWrong * (a.test?.marks_per_question ?? 1))}
+                    {formatScore(Math.min(Number(a.max_score ?? 0), (analytics?.positive_marks ?? a.score) + rushWrong * (a.test?.marks_per_question ?? 1)))}
                     <span className="text-xs font-semibold text-muted-foreground"> / {a.max_score}</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    If rush mistakes &amp; negative marks are avoided
+                    Without negatives: {formatScore(analytics?.positive_marks ?? a.score)} marks
                   </p>
                 </div>
                 <div className="rounded-2xl border border-rose-200/70 bg-rose-50/50 dark:bg-rose-950/25 p-3.5">
