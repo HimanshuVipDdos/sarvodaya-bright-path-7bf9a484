@@ -22,6 +22,9 @@ export const Route = createFileRoute("/_authenticated")({
       if (isGuestAllowedPath) {
         return { user: null as any };
       }
+      if (location.pathname.startsWith("/admin") && !location.pathname.startsWith("/admin1231")) {
+        throw redirect({ to: "/" });
+      }
       throw redirect({ to: "/auth" });
     }
 
