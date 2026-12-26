@@ -436,30 +436,35 @@ function TestTakingPage() {
 
     return (
       <div className="flex h-screen w-full items-center justify-center p-4 bg-slate-50 font-sans">
-        <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-100 space-y-4">
-          <CheckCircle2 className="w-16 h-16 text-emerald-500 mx-auto" />
-          <h2 className="text-2xl font-black text-slate-900">Test Already Submitted!</h2>
-          <p className="text-slate-500 text-sm">
-            Your official scorecard for &quot;{data.test?.title}&quot; is ready. You can also re-attempt for practice — your official AIR/Rank will remain unchanged.
-          </p>
+        <div className="max-w-lg w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-200 space-y-5">
+          <CheckCircle2 className="w-14 h-14 text-indigo-600 mx-auto" />
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-3 py-0.5 text-[11px] font-bold text-amber-800 uppercase tracking-wide">
+              Official Score &amp; AIR Rank Locked
+            </span>
+            <h2 className="text-2xl font-black text-slate-900">Official Attempt Completed</h2>
+            <p className="text-slate-600 text-sm leading-relaxed">
+              Your 1st attempt score for &quot;{data.test?.title}&quot; is locked on your dashboard &amp; leaderboard. Re-attempting now is for <strong>practice only</strong> — your official rank won&apos;t change, and you&apos;ll see a <strong>side-by-side comparison</strong> with your 1st attempt after submitting.
+            </p>
+          </div>
           <div className="space-y-2.5 pt-2">
+            <Button
+              size="lg"
+              onClick={() => setReattemptMode(true)}
+              className="w-full bg-[#2F6DB3] hover:bg-[#245996] text-white font-bold rounded-xl shadow-md cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 mr-2" />
+              Re-attempt for Practice (Compare Scores)
+            </Button>
             <Button
               asChild
               size="lg"
-              className="w-full bg-[#6043ED] hover:bg-[#4E36C2] text-white font-bold rounded-xl shadow-md"
-            >
-              <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: (data as any).attempt_id } as any}>
-                View Your Scorecard & Result →
-              </Link>
-            </Button>
-            <Button
-              size="lg"
               variant="outline"
-              onClick={() => setReattemptMode(true)}
               className="w-full border-slate-300 text-slate-800 hover:bg-slate-100 font-bold rounded-xl"
             >
-              <RotateCcw className="w-4 h-4 mr-2" />
-              Re-attempt Test (Practice · Rank Unchanged)
+              <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: (data as any).attempt_id } as any}>
+                View Official 1st Attempt Scorecard →
+              </Link>
             </Button>
           </div>
         </div>
@@ -735,6 +740,15 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
     correct_count: number;
     wrong_count: number;
     unanswered_count: number;
+    official_attempt?: {
+      attempt_id: string;
+      score: number;
+      max_score: number;
+      correct_count: number;
+      wrong_count: number;
+      unanswered_count: number;
+      submitted_at: string | null;
+    } | null;
   } | null>(null);
   const gradePractice = useServerFn(gradePracticeReattempt);
 
@@ -1053,6 +1067,60 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               <div className="text-[10px] text-slate-500">{slowQuestions.length} Slow (&gt;60s)</div>
             </div>
           </div>
+
+          {/* Side-by-Side Comparison: This Re-attempt vs Official 1st Attempt */}
+          {practiceResult.official_attempt && !isPracticeSet && (() => {
+            const off = practiceResult.official_attempt;
+            const delta = Math.round((practiceResult.score - off.score) * 100) / 100;
+            const offAttempted = off.correct_count + off.wrong_count;
+            const offAcc = offAttempted > 0 ? Math.round((off.correct_count / offAttempted) * 100) : 0;
+            return (
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-indigo-800">
+                      Re-attempt vs Official 1st Attempt
+                    </h3>
+                    <p className="text-[11px] text-slate-600">
+                      Dashboard &amp; AIR Leaderboard keep your Official 1st Attempt locked.
+                    </p>
+                  </div>
+                  <Badge
+                    className={cn(
+                      "text-xs font-bold",
+                      delta > 0
+                        ? "bg-emerald-600 text-white"
+                        : delta < 0
+                          ? "bg-rose-600 text-white"
+                          : "bg-slate-600 text-white",
+                    )}
+                  >
+                    {delta > 0 ? `+${delta} Marks Improved` : delta < 0 ? `${delta} Marks` : "Same Score"}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 text-center">
+                  <div className="rounded-xl bg-white border border-slate-200 p-3">
+                    <div className="text-[10px] font-bold uppercase text-slate-500">Official 1st Attempt (Locked)</div>
+                    <div className="mt-1 text-xl font-black text-slate-900">
+                      {off.score}<span className="text-xs font-semibold text-slate-400">/{off.max_score}</span>
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      ✓ {off.correct_count} · ✗ {off.wrong_count} · {offAcc}% Acc
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white border border-indigo-300 ring-1 ring-indigo-200 p-3">
+                    <div className="text-[10px] font-bold uppercase text-indigo-600">This Re-attempt (Practice)</div>
+                    <div className="mt-1 text-xl font-black text-indigo-900">
+                      {practiceResult.score}<span className="text-xs font-semibold text-slate-400">/{practiceResult.max_score}</span>
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-600">
+                      ✓ {practiceResult.correct_count} · ✗ {practiceResult.wrong_count} · {accuracy}% Acc
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Actionable Revision Buttons */}
           <div className="space-y-2.5">
@@ -2297,8 +2365,8 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                           </span>
                           <div className="flex items-center gap-2">
                             {isAnswered && (
-                              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px]">
-                                Answered: {answers[q.id]?.toUpperCase()}
+                              <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-[10px]">
+                                Your Choice: {answers[q.id]?.toUpperCase()}
                               </Badge>
                             )}
                             <Button
@@ -2316,7 +2384,14 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                         </div>
 
                         <div className="text-sm text-slate-800 font-medium">
-                          {renderContent((q.question_text || "").replace(/\n*\[Hint[\s\S]*$/i, "").replace(/\n*\[Solution\][\s\S]*$/i, "").trim())}
+                          {renderContent(
+                            bilingualSplit(q.question_text || "", langMode)
+                              .replace(/\n*\[Hint[\s\S]*$/i, "")
+                              .replace(/\n*\[Solution\][\s\S]*$/i, "")
+                              .replace(/\[\s*(?:Correct\s*)?Ans(?:wer)?\s*:[^\]]*\]/gi, "")
+                              .replace(/\b(?:Correct\s*)?Answer\s*:\s*\(?[A-D1-4]\)?/gi, "")
+                              .trim()
+                          )}
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 pt-1">
@@ -2328,14 +2403,14 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
                               <div
                                 key={opt}
                                 className={cn(
-                                  "p-2 rounded-xl border flex items-center gap-2",
+                                  "p-2 rounded-xl border flex items-start gap-2 min-w-0",
                                   isSelected ? "bg-indigo-50 border-indigo-300 font-bold text-indigo-900" : "bg-white border-slate-200"
                                 )}
                               >
                                 <span className="w-5 h-5 rounded-md bg-slate-100 flex items-center justify-center font-bold text-[10px] shrink-0">
                                   {opt.toUpperCase()}
                                 </span>
-                                <span className="truncate">{optText}</span>
+                                <div className="min-w-0 flex-1">{renderContent(bilingualSplit(optText, langMode))}</div>
                               </div>
                             );
                           })}

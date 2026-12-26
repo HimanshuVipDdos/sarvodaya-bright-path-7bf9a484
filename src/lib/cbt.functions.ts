@@ -235,12 +235,22 @@ export const gradePracticeReattempt = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: test } = await (supabaseAdmin as any)
       .from("cbt_tests")
       .select("negative_marking,negative_marks")
       .eq("id", data.test_id)
+      .maybeSingle();
+
+    const { data: officialRow } = await (supabaseAdmin as any)
+      .from("cbt_attempts")
+      .select("id,score,max_score,correct_count,wrong_count,unanswered_count,submitted_at")
+      .eq("test_id", data.test_id)
+      .eq("user_id", context.userId)
+      .eq("status", "submitted")
+      .order("started_at", { ascending: true })
+      .limit(1)
       .maybeSingle();
 
     const allQuestions = await fetchAllPaginated((from, to) =>
@@ -283,6 +293,17 @@ export const gradePracticeReattempt = createServerFn({ method: "POST" })
       correct_count: correctCount,
       wrong_count: wrongCount,
       unanswered_count: unansweredCount,
+      official_attempt: officialRow
+        ? {
+            attempt_id: officialRow.id,
+            score: Number(officialRow.score ?? 0),
+            max_score: Number(officialRow.max_score ?? maxScore),
+            correct_count: Number(officialRow.correct_count ?? 0),
+            wrong_count: Number(officialRow.wrong_count ?? 0),
+            unanswered_count: Number(officialRow.unanswered_count ?? 0),
+            submitted_at: officialRow.submitted_at ?? null,
+          }
+        : null,
     };
   });
 
