@@ -524,20 +524,20 @@ function Index() {
         </div>
       </section>
 
-      {/* HALL OF FAME: TOPPERS & SELECTIONS */}
+      {/* HALL OF FAME: TOPPERS & SELECTIONS (Vidyagram-Inspired Editorial Band) */}
       {pageConfig.toppers_section_enabled && (
-        <section className="py-16 sm:py-20 bg-white border-b border-slate-200">
+        <section className="py-16 sm:py-20 bg-[#FAF9F6] border-y border-[#E4E1DA]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-2xl mx-auto mb-10">
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 mb-3">
-                <Trophy className="h-3.5 w-3.5 text-amber-600" />
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E1DA] bg-white px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#7A5600] mb-3 shadow-2xs">
+                <Trophy className="h-3.5 w-3.5 text-[#E8A500]" />
                 <span>{pageConfig.toppers_badge}</span>
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#16140F] tracking-tight">
                 {pageConfig.toppers_title}
               </h2>
-              <p className="mt-2 text-slate-600 text-sm">
+              <p className="mt-2 text-[#5C574F] text-sm">
                 {pageConfig.toppers_subtitle}
               </p>
             </div>
@@ -563,8 +563,7 @@ function Index() {
             <div className="mt-10 text-center">
               <Button
                 asChild
-                variant="outline"
-                className="rounded-xl border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold px-7 h-11 text-sm"
+                className="rounded-2xl bg-[#16140F] hover:bg-[#242018] text-[#FFD400] font-bold px-8 h-12 text-sm shadow-sm transition-transform duration-150 hover:-translate-y-0.5"
               >
                 <Link to={pageConfig.toppers_btn_link as any}>
                   <span>{pageConfig.toppers_btn_text}</span>
