@@ -359,12 +359,16 @@ function TestTakingPage() {
   const startGuest = useServerFn(getGuestFreeTestForAttempt);
   const [reattemptMode, setReattemptMode] = useState(false);
 
+  const isInstantPracticeUrl =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("instant") === "1";
+
   const { data, isLoading, error } = useQuery({
-    queryKey: ["cbt-start", testId, reattemptMode],
+    queryKey: ["cbt-start", testId, reattemptMode, isInstantPracticeUrl],
     queryFn: async () => {
       const { data: sessionData } = await supabase.auth.getSession();
       if (sessionData?.session?.user) {
-        return start({ data: { test_id: testId, reattempt: reattemptMode } });
+        return start({ data: { test_id: testId, reattempt: reattemptMode, practice_mode: isInstantPracticeUrl } });
       }
       try {
         return await startGuest({ data: { test_id: testId } });
@@ -384,6 +388,52 @@ function TestTakingPage() {
   if (isLoading) return <FullscreenLoader text="Loading exam interface..." />;
 
   if (data && (data as any).already_submitted) {
+    const isPracticeEntry =
+      isInstantPracticeUrl ||
+      data.test?.test_type === "practice" ||
+      /\bpractice\b/i.test(String(data.test?.title || ""));
+
+    if (isPracticeEntry) {
+      return (
+        <div className="flex h-screen w-full items-center justify-center p-4 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 font-sans">
+          <div className="max-w-lg w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-emerald-100 space-y-5">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <Sparkles className="w-8 h-8" />
+            </div>
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-bold text-emerald-700 uppercase tracking-wide">
+                Practice Set · Unlimited Attempts
+              </span>
+              <h2 className="text-2xl font-black text-slate-900">Ready to Practice Again?</h2>
+              <p className="text-slate-500 text-sm">
+                &quot;{data.test?.title}&quot; — Jump back in for instant feedback &amp; step-by-step solutions, or review your previous session analysis.
+              </p>
+            </div>
+            <div className="space-y-2.5 pt-2">
+              <Button
+                size="lg"
+                onClick={() => setReattemptMode(true)}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 mr-2" />
+                Practice Fresh Now →
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="w-full border-slate-300 text-slate-800 hover:bg-slate-50 font-bold rounded-xl"
+              >
+                <Link to="/cbt/$testId/result" params={{ testId }} search={{ attempt: (data as any).attempt_id } as any}>
+                  View Previous Analysis &amp; Solutions
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="flex h-screen w-full items-center justify-center p-4 bg-slate-50 font-sans">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-slate-100 space-y-4">

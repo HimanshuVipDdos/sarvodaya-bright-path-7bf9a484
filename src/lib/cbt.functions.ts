@@ -3,7 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { parseCbtTestMeta, parseQuestionRichContent, buildFinalQuestionText } from "@/lib/cbt-pyq-utils";
 import { z } from "zod";
 
-const testIdSchema = z.object({ test_id: z.string().uuid("Invalid test ID format"), reattempt: z.boolean().optional() }).strict();
+const testIdSchema = z.object({ test_id: z.string().uuid("Invalid test ID format"), reattempt: z.boolean().optional(), practice_mode: z.boolean().optional() }).strict();
 const attemptIdSchema = z.object({ attempt_id: z.string().uuid("Invalid attempt ID format") }).strict();
 const submitCbtSchema = z.object({
   attempt_id: z.string().uuid("Invalid attempt ID format"),
@@ -104,7 +104,12 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
     const inProgress = attemptsForUser.find((a: any) => a.status === "in_progress");
     const firstSubmitted = attemptsForUser.find((a: any) => a.status === "submitted");
 
-    if (testType !== "practice" && !inProgress && firstSubmitted && !data.reattempt) {
+    const isEffectivePractice =
+      testType === "practice" ||
+      Boolean(data.practice_mode) ||
+      /\bpractice\b/i.test(String(test.title || ""));
+
+    if (!isEffectivePractice && !inProgress && firstSubmitted && !data.reattempt) {
       return {
         already_submitted: true,
         attempt_id: firstSubmitted.id,
@@ -135,7 +140,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
         .single();
       if (insErr) {
         if (
-          (data.reattempt || testType === "practice") &&
+          (data.reattempt || isEffectivePractice) &&
           firstSubmitted &&
           (insErr.code === "23505" || String(insErr.message).includes("cbt_attempts_test_id_user_id_key"))
         ) {
@@ -150,10 +155,9 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
       }
     }
 
-    const selectCols =
-      testType === "practice"
-        ? "id,question_text,option_a,option_b,option_c,option_d,correct_option,marks,sort_order,topic"
-        : "id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic";
+    const selectCols = isEffectivePractice
+      ? "id,question_text,option_a,option_b,option_c,option_d,correct_option,marks,sort_order,topic"
+      : "id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic";
 
     const allQuestions = await fetchAllPaginated((from, to) =>
       supabaseAdmin
