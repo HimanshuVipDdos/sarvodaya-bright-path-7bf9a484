@@ -126,30 +126,52 @@ export function MaintenanceGate({
     );
   }
 
-  // Student / public view during maintenance
+  // Student / public view during maintenance (no admin link exposed)
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white flex items-center justify-center p-6">
-      <div className="max-w-lg w-full bg-white/5 backdrop-blur-md border border-white/10 rounded-3xl p-8 text-center shadow-2xl">
-        <div className="w-16 h-16 rounded-2xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center mx-auto mb-5">
-          <Wrench className="w-8 h-8" />
+    <div className="min-h-screen relative overflow-hidden bg-[#070A12] text-white flex items-center justify-center p-6">
+      <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[520px] w-[520px] rounded-full bg-indigo-600/20 blur-[120px]" />
+      <div className="pointer-events-none absolute -bottom-40 right-1/4 h-[420px] w-[420px] rounded-full bg-amber-500/10 blur-[120px]" />
+
+      <div className="relative max-w-xl w-full rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-xl p-8 sm:p-11 text-center shadow-[0_32px_90px_rgba(0,0,0,0.6)]">
+        <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-400/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-300 mb-6">
+          <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+          Scheduled Upgrade
         </div>
-        <h1 className="text-2xl sm:text-3xl font-black tracking-tight mb-3">
+
+        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/25 to-amber-500/15 border border-white/15 text-amber-300 flex items-center justify-center mx-auto mb-6 shadow-inner">
+          <Wrench className="w-7 h-7" />
+        </div>
+
+        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mb-3">
           {config.title}
         </h1>
-        <p className="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+
+        <p className="text-slate-300/90 text-sm sm:text-base leading-relaxed max-w-md mx-auto mb-7">
           {config.message}
         </p>
+
         {config.until && (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-amber-200 text-xs font-bold mb-6">
-            <Clock className="w-4 h-4" />
-            <span>Expected back: {config.until}</span>
+          <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/[0.07] border border-white/15 text-amber-200 text-xs sm:text-sm font-bold mb-7">
+            <Clock className="w-4 h-4 text-amber-300" />
+            <span>Back Online: {config.until}</span>
           </div>
         )}
-        <div className="pt-4 border-t border-white/10 flex items-center justify-center gap-4 text-xs text-slate-400">
-          <span>© Sarvodaya Adhyeta</span>
-          <a href="/auth" className="text-indigo-300 hover:text-white underline underline-offset-2">
-            Admin Login
-          </a>
+
+        <div className="grid grid-cols-3 gap-2.5 text-[11px] font-semibold text-slate-300 mb-7">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] py-2.5 px-2">
+            Batches Safe
+          </div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] py-2.5 px-2">
+            Scores Safe
+          </div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] py-2.5 px-2">
+            Progress Safe
+          </div>
+        </div>
+
+        <div className="pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+          <span className="font-semibold text-slate-300">© Sarvodaya Adhyeta</span>
+          <span>Need help? info.vertexsupport@gmail.com</span>
         </div>
       </div>
     </div>
