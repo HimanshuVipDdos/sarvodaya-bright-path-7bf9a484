@@ -27,6 +27,10 @@ function AdminStudentSupportPage() {
   const [selected, setSelected] = useState<ProfileRow | null>(null);
   const [newEmail, setNewEmail] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [vLiveCall, setVLiveCall] = useState(false);
+  const [vFaceId, setVFaceId] = useState(false);
+  const [vUtrMatch, setVUtrMatch] = useState(false);
+  const allVerified = vLiveCall && vFaceId && vUtrMatch;
 
   const handleSearch = async () => {
     const q = query.trim();
@@ -157,6 +161,9 @@ function AdminStudentSupportPage() {
               onClick={() => {
                 setSelected(row);
                 setNewEmail("");
+                setVLiveCall(false);
+                setVFaceId(false);
+                setVUtrMatch(false);
               }}
               className={`text-left rounded-2xl border p-4 transition ${
                 selected?.id === row.id
@@ -208,10 +215,27 @@ function AdminStudentSupportPage() {
             </button>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 space-y-2">
+          <div className="pt-4 border-t border-slate-100 space-y-3">
             <label className="block text-xs font-bold text-slate-700">
               Recover / Update Verified Email (0 Data Loss — Same UUID)
             </label>
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-2 text-xs text-amber-950">
+              <div className="font-bold text-[11px] uppercase tracking-wider text-amber-800">
+                Mandatory Anti-Hack Checklist (required to unlock Recover Email)
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={vLiveCall} onChange={(e) => setVLiveCall(e.target.checked)} className="rounded" />
+                <span>Live video/phone call done on original registered number</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={vFaceId} onChange={(e) => setVFaceId(e.target.checked)} className="rounded" />
+                <span>Live face matched with original Govt / School ID / Admit Card</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={vUtrMatch} onChange={(e) => setVUtrMatch(e.target.checked)} className="rounded" />
+                <span>Original payer Bank/UPI UTR verified in Razorpay Dashboard</span>
+              </label>
+            </div>
             <div className="flex gap-2">
               <input
                 type="email"
@@ -223,8 +247,9 @@ function AdminStudentSupportPage() {
               <button
                 type="button"
                 onClick={runRecoverEmail}
-                disabled={busyAction !== null}
-                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-60"
+                disabled={busyAction !== null || !allVerified}
+                title={!allVerified ? "Complete all 3 verification checks first" : undefined}
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <MailCheck className="w-4 h-4" />
                 {busyAction === "email" ? "Updating..." : "Recover Email"}
