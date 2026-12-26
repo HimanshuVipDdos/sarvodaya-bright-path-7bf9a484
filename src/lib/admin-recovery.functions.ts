@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
-import { z } from "zod";
 
 function getServiceClient() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -12,7 +11,10 @@ function getServiceClient() {
 }
 
 export const adminSendPasswordReset = createServerFn({ method: "POST" })
-  .validator(z.object({ email: z.string().email() }))
+  .inputValidator((d: { email: string }) => {
+    if (!d?.email || !d.email.includes("@")) throw new Error("Valid email required");
+    return { email: d.email.trim() };
+  })
   .handler(async ({ data }) => {
     const supabase = getServiceClient();
     const { error } = await supabase.auth.resetPasswordForEmail(data.email);
@@ -21,7 +23,10 @@ export const adminSendPasswordReset = createServerFn({ method: "POST" })
   });
 
 export const adminForceLogoutAll = createServerFn({ method: "POST" })
-  .validator(z.object({ userId: z.string().uuid() }))
+  .inputValidator((d: { userId: string }) => {
+    if (!d?.userId) throw new Error("Valid userId required");
+    return { userId: d.userId };
+  })
   .handler(async ({ data }) => {
     const supabase = getServiceClient();
     const { error } = await supabase.auth.admin.signOut(data.userId, "global");
@@ -30,12 +35,12 @@ export const adminForceLogoutAll = createServerFn({ method: "POST" })
   });
 
 export const adminRecoverEmail = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      userId: z.string().uuid(),
-      newEmail: z.string().email(),
-    })
-  )
+  .inputValidator((d: { userId: string; newEmail: string }) => {
+    if (!d?.userId || !d?.newEmail || !d.newEmail.includes("@")) {
+      throw new Error("Valid userId and newEmail required");
+    }
+    return { userId: d.userId, newEmail: d.newEmail.trim() };
+  })
   .handler(async ({ data }) => {
     const supabase = getServiceClient();
     const { error } = await supabase.auth.admin.updateUserById(data.userId, {
