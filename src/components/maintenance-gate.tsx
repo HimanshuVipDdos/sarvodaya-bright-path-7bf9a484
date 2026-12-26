@@ -70,24 +70,39 @@ export async function saveMaintenanceConfig(config: MaintenanceConfig): Promise<
 
 export function MaintenanceGate({
   children,
-  isAdmin,
+  isAdmin: isAdminProp,
   pathname,
 }: {
   children: ReactNode;
-  isAdmin: boolean;
+  isAdmin?: boolean;
   pathname: string;
 }) {
   const [config, setConfig] = useState<MaintenanceConfig>(DEFAULT_MAINTENANCE_CONFIG);
+  const [autoIsAdmin, setAutoIsAdmin] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetchMaintenanceConfig().then((cfg) => {
       if (active) setConfig(cfg);
     });
+    if (isAdminProp === undefined) {
+      supabase.auth.getSession().then(async ({ data: { session } }) => {
+        if (!session?.user?.id || !active) return;
+        const { data: roleRow } = await (supabase as any)
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", session.user.id)
+          .eq("role", "admin")
+          .maybeSingle();
+        if (active && roleRow?.role === "admin") setAutoIsAdmin(true);
+      });
+    }
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [pathname, isAdminProp]);
+
+  const isAdmin = isAdminProp ?? autoIsAdmin;
 
   // Always allow admin routes and auth login so admins can never lock themselves out
   const isBypassRoute =

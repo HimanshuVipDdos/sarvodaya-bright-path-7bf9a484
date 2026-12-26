@@ -8,6 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import { MaintenanceGate } from "@/components/maintenance-gate";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
@@ -368,6 +369,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <MaintenanceGate pathname={pathname}>
       <div className={isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-16 md:pb-0"}>
         {isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") ? (
           <div className="flex-1">
@@ -392,6 +394,7 @@ function RootComponent() {
         <GuestTestSync />
         <Toaster position="top-center" richColors />
       </div>
+      </MaintenanceGate>
     </QueryClientProvider>
   );
 }
