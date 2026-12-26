@@ -8,6 +8,8 @@ import { CURATED_SELECTIONS, type SelectionEntry } from "@/data/selections-data"
 const resultsQuery = queryOptions({
   queryKey: ["results", "all"],
   queryFn: async () => (await supabase.from("results").select("*").order("sort_order")).data ?? [],
+  staleTime: 1000 * 60 * 10,
+  gcTime: 1000 * 60 * 30,
 });
 
 export const Route = createFileRoute("/results")({

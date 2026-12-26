@@ -18,15 +18,15 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 30_000,
+    defaultPreloadStaleTime: 1000 * 60 * 3,
     // Start loading a route's code + data the moment the user's cursor/finger
     // is on the link (hover on desktop, touchstart on mobile) instead of
     // waiting for the click. By the time they actually tap, the page is
     // usually already fetched — clicks feel instant instead of triggering a
     // visible load. Pure perceived-speed change, no behavior difference.
     defaultPreload: "intent",
-    defaultPreloadDelay: 25,
-    defaultPendingMs: 50,
+    defaultPreloadDelay: 0,
+    defaultPendingMs: 120,
     defaultPendingMinMs: 0,
   });
 
