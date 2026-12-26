@@ -103,9 +103,9 @@ export function MaintenanceGate({
 
   const isAdmin = isAdminProp ?? autoIsAdmin;
 
-  // Always allow admin routes and auth login so admins can never lock themselves out
+  // Only allow the secret /admin1231 entry and auth pages to bypass maintenance for non-admins
   const isBypassRoute =
-    pathname.startsWith("/admin") ||
+    pathname.startsWith("/admin1231") ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/reset-password");
 
