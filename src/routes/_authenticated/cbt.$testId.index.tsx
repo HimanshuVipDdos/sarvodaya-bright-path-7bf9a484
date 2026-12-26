@@ -1536,7 +1536,14 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
               <button
                 key={m}
                 type="button"
-                onClick={() => setLangMode(m)}
+                onClick={() => {
+                  setLangMode(m);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.setItem("sarvodaya_cbt_lang", m);
+                    } catch {}
+                  }
+                }}
                 className={cn(
                   "px-2.5 py-1 rounded-lg transition cursor-pointer",
                   (langMode === m || (langMode === "both" && m === "en"))

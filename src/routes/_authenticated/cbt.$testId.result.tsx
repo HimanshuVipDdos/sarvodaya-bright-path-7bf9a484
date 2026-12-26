@@ -110,7 +110,23 @@ function ResultPage() {
   const [subjectFilter, setSubjectFilter] = useState<string>("all");
   const [topicFilter, setTopicFilter] = useState<string>("all");
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
-  const [langMode, setLangMode] = useState<"both" | "en" | "hi">("both");
+  const [langMode, setLangModeState] = useState<"both" | "en" | "hi">(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("sarvodaya_cbt_lang");
+        if (saved === "en" || saved === "hi" || saved === "both") return saved;
+      } catch {}
+    }
+    return "both";
+  });
+  const setLangMode = (m: "both" | "en" | "hi") => {
+    setLangModeState(m);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("sarvodaya_cbt_lang", m);
+      } catch {}
+    }
+  };
   const bookmarkStorageKey = `cbt_bookmarks_${testId}`;
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(() => {
     if (typeof window === "undefined") return new Set();
