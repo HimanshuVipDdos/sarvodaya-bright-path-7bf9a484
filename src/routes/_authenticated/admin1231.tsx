@@ -18,7 +18,8 @@ export const Route = createFileRoute("/_authenticated/admin1231")({
       .eq("user_id", user.id);
 
     if (error || !roles?.some((r) => r.role === "admin" || r.role === "teacher")) {
-      throw redirect({ to: "/dashboard" });
+      await supabase.auth.signOut();
+      throw redirect({ to: "/auth" });
     }
 
     if (typeof window !== "undefined") {
