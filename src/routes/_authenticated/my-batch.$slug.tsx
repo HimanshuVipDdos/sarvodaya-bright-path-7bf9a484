@@ -818,8 +818,17 @@ function BatchPortal() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {todayLiveClasses.map((item: any) => {
-                      const isCurrentlyLive = item.status === "live" || item.is_live;
-                      const isScheduledTimeReached = !item.scheduled_at || new Date(item.scheduled_at).getTime() <= nowTime;
+                      const startMs = item.scheduled_at ? new Date(item.scheduled_at).getTime() : null;
+                      const endMs = item.end_at
+                        ? new Date(item.end_at).getTime()
+                        : startMs !== null && item.duration_minutes
+                          ? startMs + item.duration_minutes * 60_000
+                          : null;
+                      const isCurrentlyLive =
+                        item.status === "live" ||
+                        item.is_live ||
+                        (startMs !== null && endMs !== null && nowTime >= startMs && nowTime < endMs);
+                      const isScheduledTimeReached = startMs === null || startMs <= nowTime;
                       const canJoin = isCurrentlyLive || isScheduledTimeReached;
                       const timingText = formatClassTiming(item.scheduled_at, item.end_at, item.duration_minutes);
                       const startText = item.scheduled_at
@@ -828,11 +837,6 @@ function BatchPortal() {
                             minute: "2-digit",
                           })
                         : "Today";
-                      const endMs = item.end_at
-                        ? new Date(item.end_at).getTime()
-                        : item.scheduled_at && item.duration_minutes
-                          ? new Date(item.scheduled_at).getTime() + item.duration_minutes * 60_000
-                          : null;
                       const isEnded =
                         !isCurrentlyLive &&
                         (item.status === "ended" ||
