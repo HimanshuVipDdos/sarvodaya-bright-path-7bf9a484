@@ -858,7 +858,13 @@ function BatchPortal() {
                           className="bg-white rounded-2xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group"
                         >
                           {cardThumb && (
-                            <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
+                            <div
+                              onClick={() => canJoin && playVideo(item)}
+                              className={cn(
+                                "relative aspect-video w-full overflow-hidden bg-slate-900",
+                                canJoin && "cursor-pointer"
+                              )}
+                            >
                               <img
                                 src={cardThumb}
                                 alt={item.title}
