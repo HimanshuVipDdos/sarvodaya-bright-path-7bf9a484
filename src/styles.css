@@ -78,6 +78,7 @@
   --shadow-glow-emerald: 0 0 20px -5px rgba(16, 185, 129, 0.4);
 
   --font-display: "Outfit", "SF Pro Display", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: "Work Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   
   /* Adding some nice custom animations */
   --animate-float: float 6s ease-in-out infinite;
@@ -200,7 +201,7 @@
     background: var(--gradient-hero);
     background-attachment: fixed;
     color: var(--color-foreground);
-    font-family: var(--font-display);
+    font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
