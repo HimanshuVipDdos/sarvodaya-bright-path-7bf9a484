@@ -313,7 +313,7 @@ function Index() {
 
           {/* ADMIN-MANAGED TRUST COUNTERS */}
           {statsConfig.is_enabled && visibleCards.length > 0 && (
-            <div className="mt-10 sm:-mt-8 relative z-10 border border-[#E2E8F0] bg-white/95 backdrop-blur-md rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.16)]">
+            <div className="mt-10 sm:mt-12 relative z-10 border border-[#E2E8F0] bg-white/95 backdrop-blur-md rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.16)]">
               <div
                 className={cn(
                   "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80",
