@@ -355,3 +355,123 @@ export function MaintenanceModeCard() {
     </div>
   );
 }
+
+async function readNotificationBody(category: string): Promise<{ id?: string; body?: string } | null> {
+  const { data } = await (supabase as any)
+    .from("notifications")
+    .select("id, body")
+    .eq("category", category)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data || null;
+}
+
+async function upsertNotificationBody(category: string, title: string, body: string) {
+  const existing = await readNotificationBody(category);
+  if (existing?.id) {
+    const { error } = await (supabase as any)
+      .from("notifications")
+      .update({ body })
+      .eq("id", existing.id);
+    if (error) throw error;
+  } else {
+    const { error } = await (supabase as any)
+      .from("notifications")
+      .insert({ category, title, body });
+    if (error) throw error;
+  }
+}
+
+export function WebsiteReleaseCard() {
+  const [busy, setBusy] = useState<"publish" | "rollback" | null>(null);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [hasBackup, setHasBackup] = useState(false);
+
+  useEffect(() => {
+    readNotificationBody("dashboard_config_backup").then((row) => {
+      setHasBackup(Boolean(row?.body));
+    });
+  }, []);
+
+  const handlePublish = async () => {
+    setBusy("publish");
+    setStatusMsg("");
+    try {
+      const live = await readNotificationBody("dashboard_config");
+      if (live?.body) {
+        await upsertNotificationBody("dashboard_config_backup", "Dashboard Backup", live.body);
+        setHasBackup(true);
+      }
+      const draft = await readNotificationBody("dashboard_config_draft");
+      if (draft?.body) {
+        await upsertNotificationBody("dashboard_config", "Dashboard Config", draft.body);
+      }
+      const ts = new Date().toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+      setStatusMsg(`Published live (${ts} IST). Previous version backed up.`);
+    } catch {
+      setStatusMsg("Publish failed — please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleRollback = async () => {
+    setBusy("rollback");
+    setStatusMsg("");
+    try {
+      const backup = await readNotificationBody("dashboard_config_backup");
+      if (!backup?.body) {
+        setStatusMsg("No previous backup found yet.");
+        return;
+      }
+      await upsertNotificationBody("dashboard_config", "Dashboard Config", backup.body);
+      const ts = new Date().toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+      setStatusMsg(`Rolled back to previous stable version (${ts} IST).`);
+    } catch {
+      setStatusMsg("Rollback failed — please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-extrabold text-slate-900">Website Release &amp; Instant Rollback</h3>
+          <p className="text-xs text-slate-600">
+            Publish updates safely (auto-backups current live version) or roll back in 1 click if a bug appears.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handlePublish}
+            disabled={busy !== null}
+            className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-60"
+          >
+            {busy === "publish" ? "Publishing..." : "Update Website (Publish)"}
+          </button>
+          <button
+            type="button"
+            onClick={handleRollback}
+            disabled={busy !== null || !hasBackup}
+            className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 px-4 py-2 text-xs font-bold disabled:opacity-40"
+          >
+            {busy === "rollback" ? "Rolling back..." : "Rollback Previous Version"}
+          </button>
+        </div>
+      </div>
+      {statusMsg && <div className="text-xs font-bold text-emerald-700">{statusMsg}</div>}
+    </div>
+  );
+}

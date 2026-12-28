@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MaintenanceModeCard } from "@/components/maintenance-gate";
+import { MaintenanceModeCard, WebsiteReleaseCard } from "@/components/maintenance-gate";
 
 export type DashboardConfig = {
   greeting: string;
@@ -172,6 +172,7 @@ function DashboardSettingsAdmin() {
       </div>
 
       <MaintenanceModeCard />
+      <WebsiteReleaseCard />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Section 1: Header & Announcement */}
