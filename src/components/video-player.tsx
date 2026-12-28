@@ -3252,7 +3252,7 @@ export function VideoPlayer({
             <div className="relative w-full h-full bg-black">
               <iframe
                 key={`std-${embedInfo.videoId}`}
-                src={`https://www.youtube.com/embed/${embedInfo.videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1${fallbackTime > 0 ? `&start=${Math.floor(fallbackTime)}` : ""}`}
+                src={`https://www.youtube-nocookie.com/embed/${embedInfo.videoId}?autoplay=1&controls=0&disablekb=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1${fallbackTime > 0 ? `&start=${Math.floor(fallbackTime)}` : ""}`}
                 title={title || "Video Lecture"}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
