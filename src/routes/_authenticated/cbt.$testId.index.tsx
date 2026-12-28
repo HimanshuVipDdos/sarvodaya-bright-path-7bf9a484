@@ -83,6 +83,7 @@ function renderContent(text: string, lang: "en" | "hi" = "en") {
   const localizedText = parseBilingualText(text, lang);
   const pureText = parseQuestionRichContent(localizedText)
     .cleanText
+    .replace(/\[\s*(?:Hint|Solution|Answer|Explanation)\b[\s\S]*$/i, "")
     .replace(/\[\[\s*smiles\s*:[^\]]*\]\]/gi, "[Chemical Structure]")
     .replace(/\[\s*math\s*\]/gi, "")
     .replace(/\s{2,}/g, " ")
