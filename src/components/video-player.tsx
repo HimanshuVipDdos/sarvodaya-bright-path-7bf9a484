@@ -244,7 +244,7 @@ export function getEmbedableSource(url: string): {
     const endParam = endTime > 0 ? `&end=${endTime}` : "";
     return {
       type: "youtube",
-      embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=1${startParam}${endParam}`,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}?controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&cc_load_policy=0&playsinline=1&enablejsapi=1&fs=1${startParam}${endParam}`,
       rawUrl: `https://www.youtube.com/watch?v=${ytId}`,
       videoId: ytId,
       startTime: startTime > 0 ? startTime : undefined,
@@ -3252,7 +3252,7 @@ export function VideoPlayer({
             <div className="relative w-full h-full bg-black overflow-hidden">
               <iframe
                 key={`std-${embedInfo.videoId}`}
-                src={`https://www.youtube-nocookie.com/embed/${embedInfo.videoId}?autoplay=1&controls=0&disablekb=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1${fallbackTime > 0 ? `&start=${Math.floor(fallbackTime)}` : ""}`}
+                src={`https://www.youtube-nocookie.com/embed/${embedInfo.videoId}?autoplay=1&controls=0&disablekb=1&rel=0&modestbranding=1&iv_load_policy=3&cc_load_policy=0&playsinline=1${fallbackTime > 0 ? `&start=${Math.floor(fallbackTime)}` : ""}`}
                 title={title || "Video Lecture"}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
