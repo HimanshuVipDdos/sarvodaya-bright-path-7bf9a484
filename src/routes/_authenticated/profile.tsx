@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery, useMutation, useQueryClient, queryOptions } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Loader2, Save, User, Phone, Mail, ShieldCheck } from "lucide-react";
+import { Loader2, Save, User, Phone, Mail, ShieldCheck, CheckCircle2, Target } from "lucide-react";
+import { ExamGoalModal, getSavedExamGoal } from "@/components/exam-goal-modal";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
@@ -46,6 +47,8 @@ function ProfilePage() {
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState(data.profile?.full_name ?? "");
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [currentGoal, setCurrentGoal] = useState<string | null>(() => getSavedExamGoal());
   const [phone, setPhone] = useState(data.profile?.phone ?? "");
 
   useEffect(() => {
@@ -105,8 +108,9 @@ function ProfilePage() {
           className={mustComplete ? "max-w-lg" : "grid gap-6 md:grid-cols-[260px_1fr] items-start"}
         >
           {!mustComplete && (
-            <div className="glass-strong rounded-3xl p-6 text-center">
-              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-indigo-700 text-2xl font-extrabold text-white shadow-sm">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-sm overflow-hidden relative">
+              <div className="pointer-events-none absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-amber-500" />
+              <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-2xl font-display font-extrabold text-white shadow-md ring-4 ring-blue-50">
                 {(fullName || data.email || "S")
                   .trim()
                   .split(/\s+/)
@@ -114,14 +118,31 @@ function ProfilePage() {
                   .map((p) => p[0]?.toUpperCase() ?? "")
                   .join("")}
               </div>
-              <h2 className="mt-4 text-lg font-bold text-foreground truncate">{fullName || "Student"}</h2>
-              <p className="mt-0.5 text-xs text-muted-foreground truncate">{data.email}</p>
-              {phone && <p className="mt-1 text-xs font-medium text-muted-foreground">{phone}</p>}
-              <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <h2 className="mt-4 font-display text-lg font-bold text-[#1E293B] truncate">{fullName || "Student"}</h2>
+              <p className="mt-0.5 text-xs text-[#475569] truncate">{data.email}</p>
+              {phone && <p className="mt-1 text-xs font-medium text-[#475569]">{phone}</p>}
+              <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-semibold text-emerald-700">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Verified Account
               </div>
+              <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Exam Goal</div>
+                <div className="text-xs font-bold text-[#1E293B]">{currentGoal || "Not Selected"}</div>
+                <button
+                  type="button"
+                  onClick={() => setGoalOpen(true)}
+                  className="w-full cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-slate-50 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-700 px-3 py-2 text-xs font-bold text-slate-700 transition"
+                >
+                  <Target className="h-3.5 w-3.5" />
+                  Change Exam Goal
+                </button>
+              </div>
             </div>
+            <ExamGoalModal
+              open={goalOpen}
+              onClose={() => setGoalOpen(false)}
+              onSelect={(g) => setCurrentGoal(g)}
+            />
           )}
 
           <div className="glass-strong rounded-3xl p-6 sm:p-8">
