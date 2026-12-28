@@ -353,6 +353,21 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
       return;
     }
 
+    const tempId = `opt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticMsg: ChatMessage = {
+      id: tempId,
+      live_class_id: liveClassId,
+      user_id: userId,
+      user_name: userName || "You",
+      message: trimmed.slice(0, 500),
+      created_at: new Date().toISOString(),
+    };
+
+    // 0ms instant optimistic feedback: clear input & append message immediately
+    setText("");
+    setShowEmoji(false);
+    setAutoScroll(true);
+    setMessages((prev) => [...prev, optimisticMsg]);
     setSending(true);
     try {
       const res: any = await submitModerated({
@@ -360,6 +375,8 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
       });
 
       if (res?.blocked) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setText(trimmed);
         setBanStatus({
           blocked: true,
           is_permanent: Boolean(res.is_permanent),
@@ -371,8 +388,7 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
       }
 
       if (res?.flagged) {
-        setText("");
-        setShowEmoji(false);
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
         if (res.autoBanned) {
           setBanStatus({
             blocked: true,
@@ -389,9 +405,10 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
         return;
       }
 
-      setText("");
-      setShowEmoji(false);
-      setAutoScroll(true);
+      // Remove optimistic copy once realtime delivers or replace with confirmed id
+      if (res?.id) {
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, id: res.id } : m)));
+      }
     } catch (e: any) {
       toast.error(e?.message || "Failed to send message. Please try again.");
     } finally {
