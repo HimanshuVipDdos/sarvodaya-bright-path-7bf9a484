@@ -83,7 +83,10 @@ function renderContent(text: string, lang: "en" | "hi" = "en") {
   const localizedText = parseBilingualText(text, lang);
   const pureText = parseQuestionRichContent(localizedText)
     .cleanText
-    .replace(/\[\[\s*smiles\s*:[^\]]*\]\]/gi, "[Chemical Structure]");
+    .replace(/\[\[\s*smiles\s*:[^\]]*\]\]/gi, "[Chemical Structure]")
+    .replace(/\[\s*math\s*\]/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
   if (!pureText) return null;
 
   // If it's literally just a raw image URL
