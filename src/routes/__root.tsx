@@ -9,6 +9,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { MaintenanceGate } from "@/components/maintenance-gate";
+import { ExamGoalModal } from "@/components/exam-goal-modal";
 import { useEffect, type ReactNode } from "react";
 import { Toaster } from "sonner";
 
@@ -392,6 +393,7 @@ function RootComponent() {
           </AppLayout>
         )}
         <GuestTestSync />
+        <ExamGoalModal />
         <Toaster position="top-center" richColors />
       </div>
       </MaintenanceGate>

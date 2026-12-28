@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Atom, Stethoscope, Shield, Landmark, TrainFront, GraduationCap, Building2, CheckCircle2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const EXAM_GOAL_STORAGE_KEY = "sarvodaya_exam_goal";
 
@@ -55,9 +56,27 @@ export function ExamGoalModal({
 
   useEffect(() => {
     if (controlledOpen !== undefined) return;
-    if (!getSavedExamGoal()) {
-      setInternalOpen(true);
+    if (typeof window === "undefined") return;
+    const p = window.location.pathname;
+    if (
+      p.startsWith("/admin") ||
+      p.startsWith("/teacher") ||
+      p.startsWith("/cbt/") ||
+      p.startsWith("/auth") ||
+      p.startsWith("/reset-password")
+    ) {
+      return;
     }
+    if (getSavedExamGoal()) return;
+    let active = true;
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (active && session?.user?.id && !getSavedExamGoal()) {
+        setInternalOpen(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [controlledOpen]);
 
   const isOpen = controlledOpen ?? internalOpen;
