@@ -108,6 +108,7 @@ function ProfilePage() {
           className={mustComplete ? "max-w-lg" : "grid gap-6 md:grid-cols-[260px_1fr] items-start"}
         >
           {!mustComplete && (
+            <>
             <div className="rounded-3xl border border-[#E2E8F0] bg-white p-6 text-center shadow-sm overflow-hidden relative">
               <div className="pointer-events-none absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-amber-500" />
               <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-700 text-2xl font-display font-extrabold text-white shadow-md ring-4 ring-blue-50">
@@ -143,6 +144,7 @@ function ProfilePage() {
               onClose={() => setGoalOpen(false)}
               onSelect={(g) => setCurrentGoal(g)}
             />
+            </>
           )}
 
           <div className="glass-strong rounded-3xl p-6 sm:p-8">
