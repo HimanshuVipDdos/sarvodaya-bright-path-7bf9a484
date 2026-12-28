@@ -475,7 +475,8 @@ function Dashboard() {
                       key={item.id}
                       to="/my-batch/$slug"
                       params={{ slug: item.batchSlug }}
-                      className="group rounded-2xl border border-red-200 bg-white overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+                      search={{ liveClassId: item.id }}
+                      className="group cursor-pointer rounded-2xl border border-red-200 bg-white overflow-hidden shadow-2xs hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] transition-all duration-200 flex flex-col justify-between"
                     >
                       <div className="relative aspect-video w-full bg-gradient-to-br from-slate-900 via-red-950 to-slate-900 overflow-hidden">
                         <ClassAutoThumb item={item} />
@@ -504,7 +505,8 @@ function Dashboard() {
                       key={item.id}
                       to="/my-batch/$slug"
                       params={{ slug: item.batchSlug }}
-                      className="group rounded-2xl border border-indigo-200/80 bg-white overflow-hidden shadow-2xs hover:shadow-md transition flex flex-col justify-between"
+                      search={{ liveClassId: item.id }}
+                      className="group cursor-pointer rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden shadow-2xs hover:shadow-md hover:-translate-y-0.5 hover:border-[#2563EB]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] transition-all duration-200 flex flex-col justify-between"
                     >
                       <div className="relative aspect-video w-full bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 overflow-hidden">
                         <ClassAutoThumb item={item} />
