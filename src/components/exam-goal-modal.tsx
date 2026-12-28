@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-export const EXAM_GOAL_STORAGE_KEY = "sarvodaya_exam_goal";
+export const EXAM_GOAL_STORAGE_KEY = "sarvodaya_exam_goal_v2";
 
 export interface ExamGoalOption {
   id: string;
@@ -70,6 +70,8 @@ export function ExamGoalModal({
   useEffect(() => {
     if (controlledOpen !== undefined) return;
     if (typeof window === "undefined") return;
+    const openHandler = () => setInternalOpen(true);
+    window.addEventListener("sarvodaya-open-goal-modal", openHandler);
     const p = window.location.pathname;
     if (
       p.startsWith("/admin") ||
@@ -78,9 +80,11 @@ export function ExamGoalModal({
       p.startsWith("/auth") ||
       p.startsWith("/reset-password")
     ) {
-      return;
+      return () => window.removeEventListener("sarvodaya-open-goal-modal", openHandler);
     }
-    if (getSavedExamGoal()) return;
+    if (getSavedExamGoal()) {
+      return () => window.removeEventListener("sarvodaya-open-goal-modal", openHandler);
+    }
     let active = true;
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (active && session?.user?.id && !getSavedExamGoal()) {
@@ -89,6 +93,7 @@ export function ExamGoalModal({
     });
     return () => {
       active = false;
+      window.removeEventListener("sarvodaya-open-goal-modal", openHandler);
     };
   }, [controlledOpen]);
 
