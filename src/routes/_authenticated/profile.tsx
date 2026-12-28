@@ -158,14 +158,32 @@ function ProfilePage() {
               />
             </div>
 
-            <Button
-              onClick={() => saveMutation.mutate()}
-              disabled={saveMutation.isPending}
-              className="w-full gap-2"
-            >
-              {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {mustComplete ? "Save & Continue" : "Save changes"}
-            </Button>
+            {(() => {
+              const isDirty =
+                fullName.trim() !== (data.profile?.full_name ?? "").trim() ||
+                phone.trim() !== (data.profile?.phone ?? "").trim();
+              const showSaved = !mustComplete && !isDirty && !saveMutation.isPending;
+              return (
+                <Button
+                  onClick={() => saveMutation.mutate()}
+                  disabled={saveMutation.isPending || showSaved}
+                  className={
+                    showSaved
+                      ? "w-full gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-50 disabled:opacity-100"
+                      : "w-full gap-2"
+                  }
+                >
+                  {saveMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : showSaved ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  {mustComplete ? "Save & Continue" : showSaved ? "All changes saved" : "Save changes"}
+                </Button>
+              );
+            })()}
             
             {!mustComplete && (
               <Button
