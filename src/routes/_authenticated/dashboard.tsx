@@ -307,13 +307,11 @@ function Dashboard() {
          <div className="flex items-center gap-3">
            <h1 className="text-2xl font-black text-slate-900 tracking-tight">{cfg.greeting || "Study"}</h1>
            {liveEnrolledClasses.length > 0 && (
-             <span className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-red-600 via-rose-600 to-red-600 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white live-badge-glow border border-red-300/50 shadow-sm">
-               <span className="live-shimmer" />
+             <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-700">
                <span className="relative flex h-2 w-2">
-                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-95" />
-                 <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75" />
+                 <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-600" />
                </span>
-               <Radio className="h-3.5 w-3.5 text-white animate-pulse" />
                <span>LIVE CLASS</span>
              </span>
            )}
