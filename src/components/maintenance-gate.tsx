@@ -78,24 +78,33 @@ export function MaintenanceGate({
 }) {
   const [config, setConfig] = useState<MaintenanceConfig>(DEFAULT_MAINTENANCE_CONFIG);
   const [autoIsAdmin, setAutoIsAdmin] = useState(false);
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
     let active = true;
-    fetchMaintenanceConfig().then((cfg) => {
-      if (active) setConfig(cfg);
-    });
-    if (isAdminProp === undefined) {
-      supabase.auth.getSession().then(async ({ data: { session } }) => {
-        if (!session?.user?.id || !active) return;
-        const { data: roleRow } = await (supabase as any)
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", session.user.id)
-          .eq("role", "admin")
-          .maybeSingle();
-        if (active && roleRow?.role === "admin") setAutoIsAdmin(true);
-      });
-    }
+    const checkAll = async () => {
+      const cfgPromise = fetchMaintenanceConfig();
+      const adminPromise =
+        isAdminProp === undefined
+          ? supabase.auth.getSession().then(async ({ data: { session } }) => {
+              if (!session?.user?.id) return false;
+              const { data: roleRow } = await (supabase as any)
+                .from("user_roles")
+                .select("role")
+                .eq("user_id", session.user.id)
+                .eq("role", "admin")
+                .maybeSingle();
+              return roleRow?.role === "admin";
+            })
+          : Promise.resolve(isAdminProp);
+
+      const [cfg, adminResult] = await Promise.all([cfgPromise, adminPromise]);
+      if (!active) return;
+      setConfig(cfg);
+      if (isAdminProp === undefined) setAutoIsAdmin(Boolean(adminResult));
+      setChecked(true);
+    };
+    checkAll();
     return () => {
       active = false;
     };
@@ -109,7 +118,20 @@ export function MaintenanceGate({
     pathname.startsWith("/auth") ||
     pathname.startsWith("/reset-password");
 
-  if (!config.enabled || isBypassRoute) {
+  if (isBypassRoute) {
+    return <>{children}</>;
+  }
+
+  // Never flash the main website before maintenance + admin status finish checking
+  if (!checked) {
+    return (
+      <div className="min-h-screen bg-[#060911] flex items-center justify-center">
+        <div className="h-8 w-8 rounded-full border-2 border-indigo-400/30 border-t-amber-400 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!config.enabled) {
     return <>{children}</>;
   }
 
