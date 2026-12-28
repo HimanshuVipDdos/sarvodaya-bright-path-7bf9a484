@@ -3249,7 +3249,7 @@ export function VideoPlayer({
           />
         ) : embedInfo.type === "youtube" && embedInfo.videoId ? (
           streamMode === "standard" ? (
-            <div className="relative w-full h-full bg-black">
+            <div className="relative w-full h-full bg-black overflow-hidden">
               <iframe
                 key={`std-${embedInfo.videoId}`}
                 src={`https://www.youtube-nocookie.com/embed/${embedInfo.videoId}?autoplay=1&controls=0&disablekb=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1${fallbackTime > 0 ? `&start=${Math.floor(fallbackTime)}` : ""}`}
@@ -3257,7 +3257,8 @@ export function VideoPlayer({
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 referrerPolicy={(embedInfo.type as string) === "bunny" ? "no-referrer" : "origin"}
-                className="w-full h-full border-0"
+                className="w-full border-0 absolute left-0"
+                style={{ top: "-60px", height: "calc(100% + 120px)" }}
               />
               <button
                 type="button"
