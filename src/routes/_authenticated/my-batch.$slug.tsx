@@ -55,7 +55,11 @@ const batchPortalQuery = (slug: string) =>
         .eq("user_id", userId);
       const isAdmin = (roles ?? []).some((r) => r.role === "admin");
 
-      if (!enrollment && !isAdmin) {
+      const isApprovedEnrollment =
+        enrollment &&
+        (enrollment.status === "approved" || enrollment.status === "active");
+
+      if (!isApprovedEnrollment && !isAdmin) {
         return {
           userId,
           batch: batch as any,

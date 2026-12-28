@@ -33,7 +33,7 @@ function AdminStudentSupportPage() {
   const allVerified = vLiveCall && vFaceId && vUtrMatch;
 
   const handleSearch = async () => {
-    const q = query.trim();
+    const q = query.trim().replace(/[(),%]/g, "");
     if (!q) return;
     setSearching(true);
     setSelected(null);
@@ -92,13 +92,17 @@ function AdminStudentSupportPage() {
       const res = await adminRecoverEmail({
         data: { userId: selected.id, newEmail: newEmail.trim() },
       });
-      await supabase
+      const { error: profErr } = await supabase
         .from("profiles")
         .update({ email: newEmail.trim() })
         .eq("id", selected.id);
+      if (profErr) {
+        toast.warning(`Auth email updated, but profile sync failed: ${profErr.message}`);
+      } else {
+        toast.success(res.message);
+      }
       setSelected({ ...selected, email: newEmail.trim() });
       setNewEmail("");
-      toast.success(res.message);
     } catch (err: any) {
       toast.error(err?.message || "Failed to recover email");
     } finally {

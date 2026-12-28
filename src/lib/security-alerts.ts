@@ -93,6 +93,15 @@ export function shouldSendLoginAlert(userId: string): boolean {
   return true;
 }
 
+function escapeHtml(value: string): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function buildSecurityAlertHtml(opts: {
   event: "new_device_login" | "password_changed";
   email: string;
@@ -100,6 +109,10 @@ export function buildSecurityAlertHtml(opts: {
   location?: string;
   ip?: string;
 }): string {
+  const safeEmail = escapeHtml(opts.email);
+  const safeDevice = escapeHtml(opts.device);
+  const safeLocation = escapeHtml(opts.location || "Unknown");
+  const safeIp = opts.ip ? escapeHtml(opts.ip) : "";
   const timeIst = new Date().toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
     dateStyle: "medium",
@@ -122,10 +135,10 @@ export function buildSecurityAlertHtml(opts: {
       <div style="padding:20px 22px;color:#1e293b;font-size:14px;line-height:1.5;">
         <p style="margin-top:0;">${subtitle}</p>
         <table style="width:100%;border-collapse:collapse;background:#f8fafc;border-radius:8px;margin:14px 0;">
-          <tr><td style="padding:8px 12px;color:#64748b;width:110px;">Account</td><td style="padding:8px 12px;font-weight:bold;">${opts.email}</td></tr>
-          <tr><td style="padding:8px 12px;color:#64748b;">Device</td><td style="padding:8px 12px;">${opts.device}</td></tr>
-          <tr><td style="padding:8px 12px;color:#64748b;">Location</td><td style="padding:8px 12px;">${opts.location || "Unknown"}</td></tr>
-          ${opts.ip ? `<tr><td style="padding:8px 12px;color:#64748b;">IP Address</td><td style="padding:8px 12px;">${opts.ip}</td></tr>` : ""}
+          <tr><td style="padding:8px 12px;color:#64748b;width:110px;">Account</td><td style="padding:8px 12px;font-weight:bold;">${safeEmail}</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b;">Device</td><td style="padding:8px 12px;">${safeDevice}</td></tr>
+          <tr><td style="padding:8px 12px;color:#64748b;">Location</td><td style="padding:8px 12px;">${safeLocation}</td></tr>
+          ${safeIp ? `<tr><td style="padding:8px 12px;color:#64748b;">IP Address</td><td style="padding:8px 12px;">${safeIp}</td></tr>` : ""}
           <tr><td style="padding:8px 12px;color:#64748b;">Time (IST)</td><td style="padding:8px 12px;">${timeIst}</td></tr>
         </table>
         <p style="color:#b91c1c;font-weight:bold;margin-bottom:0;">
