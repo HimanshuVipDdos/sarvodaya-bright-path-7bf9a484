@@ -82,31 +82,43 @@ export function MaintenanceGate({
 
   useEffect(() => {
     let active = true;
-    const checkAll = async () => {
-      const cfgPromise = fetchMaintenanceConfig();
-      const adminPromise =
-        isAdminProp === undefined
-          ? supabase.auth.getSession().then(async ({ data: { session } }) => {
-              if (!session?.user?.id) return false;
-              const { data: roleRow } = await (supabase as any)
-                .from("user_roles")
-                .select("role")
-                .eq("user_id", session.user.id)
-                .eq("role", "admin")
-                .maybeSingle();
-              return roleRow?.role === "admin";
-            })
-          : Promise.resolve(isAdminProp);
+    const safetyTimer = setTimeout(() => {
+      if (active) setChecked(true);
+    }, 1500);
 
-      const [cfg, adminResult] = await Promise.all([cfgPromise, adminPromise]);
-      if (!active) return;
-      setConfig(cfg);
-      if (isAdminProp === undefined) setAutoIsAdmin(Boolean(adminResult));
-      setChecked(true);
+    const checkAll = async () => {
+      try {
+        const cfgPromise = fetchMaintenanceConfig().catch(() => DEFAULT_MAINTENANCE_CONFIG);
+        const adminPromise =
+          isAdminProp === undefined
+            ? supabase.auth
+                .getSession()
+                .then(async ({ data: { session } }) => {
+                  if (!session?.user?.id) return false;
+                  const { data: roleRow } = await (supabase as any)
+                    .from("user_roles")
+                    .select("role")
+                    .eq("user_id", session.user.id)
+                    .eq("role", "admin")
+                    .maybeSingle();
+                  return roleRow?.role === "admin";
+                })
+                .catch(() => false)
+            : Promise.resolve(isAdminProp);
+
+        const [cfg, adminResult] = await Promise.all([cfgPromise, adminPromise]);
+        if (!active) return;
+        setConfig(cfg);
+        if (isAdminProp === undefined) setAutoIsAdmin(Boolean(adminResult));
+      } finally {
+        clearTimeout(safetyTimer);
+        if (active) setChecked(true);
+      }
     };
     checkAll();
     return () => {
       active = false;
+      clearTimeout(safetyTimer);
     };
   }, [pathname, isAdminProp]);
 
