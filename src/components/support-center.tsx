@@ -67,7 +67,8 @@ export function SupportCenter({
   const qc = useQueryClient();
   const [supportOpen, setSupportOpen] = useState(false);
   const [trackerOpen, setTrackerOpen] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [hasCheckedFaq, setHasCheckedFaq] = useState(false);
   const [showComplaintForm, setShowComplaintForm] = useState(false);
   const [category, setCategory] = useState("Payment / Batch");
   const [subject, setSubject] = useState("");
@@ -175,7 +176,11 @@ export function SupportCenter({
               <div key={item.q} className="rounded-2xl border border-border/60 bg-background/60 overflow-hidden">
                 <button
                   type="button"
-                  onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                  onClick={() => {
+                    const next = openFaq === idx ? null : idx;
+                    setOpenFaq(next);
+                    if (next !== null) setHasCheckedFaq(true);
+                  }}
                   className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted/40 transition"
                 >
                   <span>{item.q}</span>
@@ -189,7 +194,8 @@ export function SupportCenter({
               </div>
             ))}
 
-            {/* Final Step: Make a Complaint */}
+            {/* Final Step: Make a Complaint (shown only after checking an FAQ) */}
+            {(hasCheckedFaq || showComplaintForm) && (
             <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="text-sm font-bold text-foreground">Still didn&apos;t solve your issue?</div>
@@ -207,6 +213,7 @@ export function SupportCenter({
                 {showComplaintForm ? "Close Form" : "Make a Complaint"}
               </Button>
             </div>
+            )}
 
             {showComplaintForm && (
               <div className="mt-4 space-y-4 rounded-2xl border border-border/60 bg-background/80 p-5">
