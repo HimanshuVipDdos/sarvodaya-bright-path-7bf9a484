@@ -313,10 +313,10 @@ function Index() {
 
           {/* ADMIN-MANAGED TRUST COUNTERS */}
           {statsConfig.is_enabled && visibleCards.length > 0 && (
-            <div className="mt-12 border border-slate-200 bg-slate-50/70 rounded-2xl py-6 px-4 sm:px-6">
+            <div className="mt-10 sm:-mt-8 relative z-10 border border-[#E2E8F0] bg-white/95 backdrop-blur-md rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.16)]">
               <div
                 className={cn(
-                  "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200",
+                  "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80",
                   visibleCards.length === 1
                     ? "grid-cols-1 max-w-sm mx-auto divide-x-0"
                     : visibleCards.length === 2
@@ -334,15 +334,15 @@ function Index() {
                   return (
                     <div
                       key={card.id || card.title}
-                      className="flex flex-col items-center text-center px-4 pt-4 sm:pt-0"
+                      className="group flex flex-col items-center text-center px-4 pt-4 sm:pt-0 transition-transform duration-200 hover:-translate-y-0.5"
                     >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200 mb-2.5 shadow-2xs">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 border border-slate-200/90 mb-2.5 shadow-2xs group-hover:bg-white group-hover:border-blue-200 group-hover:shadow-sm transition-all duration-200">
                         <IconComp className={`w-5 h-5 ${colorObj.textClass}`} />
                       </div>
-                      <div className="font-extrabold text-slate-900 text-base sm:text-2xl tracking-tight whitespace-nowrap">
+                      <div className="font-display font-extrabold text-[#1E293B] text-xl sm:text-3xl tracking-tight tabular-nums whitespace-nowrap">
                         {displayValue}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5 font-medium">{card.sub}</div>
+                      <div className="text-xs text-[#475569] mt-0.5 font-medium">{card.sub}</div>
                     </div>
                   );
                 })}
