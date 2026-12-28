@@ -165,6 +165,8 @@ export function ExamGoalModal({
                     whileTap={{ scale: 0.98 }}
                     onClick={() => setSelected(g.id)}
                     className={`group cursor-pointer flex items-center gap-3.5 rounded-2xl border p-3.5 text-left transition-colors ${
+                      idx === EXAM_GOALS.length - 1 && EXAM_GOALS.length % 2 === 1 ? "sm:col-span-2" : ""
+                    } ${
                       active
                         ? `${g.ring} ring-2 bg-slate-50/90 shadow-sm`
                         : "border-[#E2E8F0] bg-white hover:border-blue-300 hover:bg-slate-50/60"
