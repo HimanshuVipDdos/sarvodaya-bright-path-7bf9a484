@@ -3257,8 +3257,7 @@ export function VideoPlayer({
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 referrerPolicy={(embedInfo.type as string) === "bunny" ? "no-referrer" : "origin"}
-                className="w-full border-0 absolute left-0"
-                style={{ top: "-60px", height: "calc(100% + 120px)" }}
+                className="w-full h-full border-0"
               />
               <button
                 type="button"
