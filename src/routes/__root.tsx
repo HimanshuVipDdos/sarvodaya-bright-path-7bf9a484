@@ -11,6 +11,7 @@ import {
 import { MaintenanceGate } from "@/components/maintenance-gate";
 import { ExamGoalModal } from "@/components/exam-goal-modal";
 import { useEffect, type ReactNode } from "react";
+import { motion, MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -369,26 +370,46 @@ function RootComponent() {
   }, []);
 
   return (
+    <MotionConfig reducedMotion="user">
     <QueryClientProvider client={queryClient}>
       <MaintenanceGate pathname={pathname}>
       <div className={isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") || pathname.startsWith("/support-desk") ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-24 md:pb-0"}>
         {isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") || pathname.startsWith("/support-desk") ? (
-          <div className="flex-1">
+          <motion.div
+            key={pathname}
+            initial={{ opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="flex-1"
+          >
             <Outlet />
-          </div>
+          </motion.div>
         ) : pathname === "/" ? (
           <>
             <SiteHeader />
-            <main className="flex-1">
+            <motion.main
+              key={pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="flex-1"
+            >
               <Outlet />
-            </main>
+            </motion.main>
             <SiteFooter />
             <FloatingActions />
             <MobileBottomNav />
           </>
         ) : (
           <AppLayout>
-            <Outlet />
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+            >
+              <Outlet />
+            </motion.div>
             {!/^\/batches\/[^/]+/.test(pathname) && <MobileBottomNav />}
           </AppLayout>
         )}
@@ -398,5 +419,6 @@ function RootComponent() {
       </div>
       </MaintenanceGate>
     </QueryClientProvider>
+    </MotionConfig>
   );
 }
