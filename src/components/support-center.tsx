@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   LifeBuoy,
@@ -183,59 +184,77 @@ export function SupportCenter({
                   <span>{item.q}</span>
                   {openFaq === idx ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
                 </button>
-                {openFaq === idx && (
-                  <div className="border-t border-border/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground space-y-3">
-                    <p>{item.a}</p>
-                    <div className="flex items-center gap-2 pt-2 border-t border-border/30">
-                      {faqHelpful[idx] === "yes" ? (
-                        <span className="text-[11px] font-semibold text-emerald-600">Glad that helped!</span>
-                      ) : faqHelpful[idx] === "no" ? (
-                        <span className="text-[11px] font-semibold text-amber-700">Got it — you can raise a ticket below.</span>
-                      ) : (
-                        <>
-                          <span className="text-[11px] font-medium text-muted-foreground">Was this helpful?</span>
-                          <button
-                            type="button"
-                            onClick={() => setFaqHelpful((p) => ({ ...p, [idx]: "yes" }))}
-                            className="cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 transition"
-                          >
-                            Yes
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setFaqHelpful((p) => ({ ...p, [idx]: "no" }))}
-                            className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 transition"
-                          >
-                            No
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
+                <AnimatePresence initial={false}>
+                  {openFaq === idx && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: "easeOut" }}
+                      className="overflow-hidden border-t border-border/40"
+                    >
+                      <div className="px-4 py-3 text-xs leading-relaxed text-muted-foreground space-y-3">
+                        <p>{item.a}</p>
+                        <div className="flex items-center gap-2 pt-2 border-t border-border/30">
+                          {faqHelpful[idx] === "yes" ? (
+                            <span className="text-[11px] font-semibold text-emerald-600">Glad that helped!</span>
+                          ) : faqHelpful[idx] === "no" ? (
+                            <span className="text-[11px] font-semibold text-amber-700">Got it — you can raise a ticket below.</span>
+                          ) : (
+                            <>
+                              <span className="text-[11px] font-medium text-muted-foreground">Was this helpful?</span>
+                              <button
+                                type="button"
+                                onClick={() => setFaqHelpful((p) => ({ ...p, [idx]: "yes" }))}
+                                className="cursor-pointer rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 transition"
+                              >
+                                Yes
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFaqHelpful((p) => ({ ...p, [idx]: "no" }))}
+                                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 transition"
+                              >
+                                No
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             ))}
 
             {/* Final Step: Make a Complaint (shown only after marking an FAQ not helpful) */}
-            {(needsComplaint || showComplaintForm) && (
-            <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="text-sm font-bold text-foreground">Still didn&apos;t solve your issue?</div>
-                <div className="text-xs text-muted-foreground">
-                  Raise a direct complaint to our Admin team and get an instant Ticket ID.
-                </div>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowComplaintForm((v) => !v)}
-                className="shrink-0 gap-2 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+            <AnimatePresence>
+              {(needsComplaint || showComplaintForm) && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
+                className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <Ticket className="h-4 w-4" />
-                {showComplaintForm ? "Close Form" : "Make a Complaint"}
-              </Button>
-            </div>
-            )}
+                <div>
+                  <div className="text-sm font-bold text-foreground">Still didn&apos;t solve your issue?</div>
+                  <div className="text-xs text-muted-foreground">
+                    Raise a direct complaint to our Admin team and get an instant Ticket ID.
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowComplaintForm((v) => !v)}
+                  className="shrink-0 gap-2 border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+                >
+                  <Ticket className="h-4 w-4" />
+                  {showComplaintForm ? "Close Form" : "Make a Complaint"}
+                </Button>
+              </motion.div>
+              )}
+            </AnimatePresence>
 
             {showComplaintForm && (
               <div className="mt-4 space-y-4 rounded-2xl border border-border/60 bg-background/80 p-5">
