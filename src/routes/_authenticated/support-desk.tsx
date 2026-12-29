@@ -19,6 +19,7 @@ import {
   Ban,
   Check,
   ExternalLink,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,7 +52,7 @@ const QUICK_REPLIES = [
   },
 ];
 
-type DeskTab = "tickets" | "leads" | "rules";
+type DeskTab = "tickets" | "leads" | "performance" | "rules";
 type StatusFilter = "all" | "open" | "in_review" | "resolved";
 
 function SupportDeskPage() {
@@ -153,6 +154,7 @@ function SupportDeskPage() {
           {[
             { id: "tickets" as DeskTab, label: "Tickets", icon: Headphones },
             { id: "leads" as DeskTab, label: "Counseling Leads", icon: Users },
+            { id: "performance" as DeskTab, label: "QA & Incentives", icon: Award },
             { id: "rules" as DeskTab, label: "Rules & Policy", icon: Scale },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -470,6 +472,76 @@ function SupportDeskPage() {
             </div>
           </motion.div>
         )}
+
+        {deskTab === "performance" && (() => {
+          const all = tickets as any[];
+          const openCount = all.filter((t) => String(t.status || "open").toLowerCase() === "open").length;
+          const reviewCount = all.filter((t) => String(t.status || "").toLowerCase() === "in_review").length;
+          const resolvedCount = all.filter((t) => String(t.status || "").toLowerCase() === "resolved").length;
+          const resRate = all.length > 0 ? Math.round((resolvedCount / all.length) * 100) : 0;
+          return (
+            <motion.div
+              key="performance"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="flex-1 p-6 max-w-5xl w-full mx-auto space-y-5 overflow-y-auto"
+            >
+              <div>
+                <h2 className="font-display text-2xl font-extrabold text-[#1E293B]">
+                  Agent QA, Behavior &amp; Incentive Overview
+                </h2>
+                <p className="text-sm text-[#475569] mt-1">
+                  Live ticket metrics + official quality standards used by Main Admin for monthly reviews &amp; incentives.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Open Queue</div>
+                  <div className="font-display text-3xl font-extrabold text-amber-600 mt-1 tabular-nums">{openCount}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Target SLA: &lt; 2 hrs</div>
+                </div>
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Escalated</div>
+                  <div className="font-display text-3xl font-extrabold text-indigo-600 mt-1 tabular-nums">{reviewCount}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Awaiting Main Admin</div>
+                </div>
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Resolved</div>
+                  <div className="font-display text-3xl font-extrabold text-emerald-600 mt-1 tabular-nums">{resolvedCount}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Out of {all.length} total</div>
+                </div>
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Resolution Rate</div>
+                  <div className="font-display text-3xl font-extrabold text-[#2563EB] mt-1 tabular-nums">{resRate}%</div>
+                  <div className="text-xs text-slate-500 mt-0.5">Goal: ≥ 90%</div>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-2.5">
+                  <h3 className="font-bold text-sm text-[#1E293B]">QA &amp; Behavior Rubric (100 pts)</h3>
+                  <ul className="space-y-1.5 text-xs text-[#475569]">
+                    <li>• <strong>Empathy &amp; Polite Tone</strong> — 30 pts</li>
+                    <li>• <strong>Policy Compliance</strong> (No unauthorized edits) — 30 pts</li>
+                    <li>• <strong>Response Speed (FRT &lt; 15 min)</strong> — 20 pts</li>
+                    <li>• <strong>First-Contact Accuracy</strong> — 20 pts</li>
+                  </ul>
+                </div>
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-2.5">
+                  <h3 className="font-bold text-sm text-indigo-950">Salary &amp; Incentive Policy (Admin Controlled)</h3>
+                  <ul className="space-y-1.5 text-xs text-indigo-900">
+                    <li>• Base salary is processed directly by <strong>Main Admin</strong> via verified email statements.</li>
+                    <li>• Performance incentives require <strong>≥ 90% Resolution Rate</strong> &amp; <strong>0 policy violations</strong>.</li>
+                    <li>• Reopened tickets and escalations are audited weekly by Main Admin.</li>
+                  </ul>
+                </div>
+              </div>
+            </motion.div>
+          );
+        })()}
 
         {deskTab === "rules" && (
           <motion.div
