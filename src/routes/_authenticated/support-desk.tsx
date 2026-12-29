@@ -329,33 +329,51 @@ function SupportDeskPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
+                        disabled={actionMutation.isPending}
                         onClick={() =>
                           actionMutation.mutate({
                             id: activeTicket.id,
                             status: "in_review",
+                            adminReply: reply.trim() || undefined,
                           })
                         }
-                        className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 transition"
+                        className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-40 transition"
                       >
                         <ShieldAlert className="h-3.5 w-3.5" />
-                        Request Main Admin Approval
+                        Escalate to Main Admin
                       </button>
-                      <button
-                        type="button"
-                        disabled={!reply.trim() || actionMutation.isPending}
-                        onClick={() => {
-                          const isEscalationReply = /\bescalat/i.test(reply);
-                          actionMutation.mutate({
-                            id: activeTicket.id,
-                            status: isEscalationReply ? "in_review" : "resolved",
-                            adminReply: reply.trim(),
-                          });
-                        }}
-                        className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
-                      >
-                        <Send className="h-3.5 w-3.5" />
-                        Send Reply &amp; Resolve
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={!reply.trim() || actionMutation.isPending}
+                          onClick={() =>
+                            actionMutation.mutate({
+                              id: activeTicket.id,
+                              status: activeTicket.status === "in_review" ? "in_review" : "open",
+                              adminReply: reply.trim(),
+                            })
+                          }
+                          className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 px-3.5 py-2 text-xs font-bold disabled:opacity-40 transition"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Send Reply (Keep Open)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!reply.trim() || actionMutation.isPending}
+                          onClick={() =>
+                            actionMutation.mutate({
+                              id: activeTicket.id,
+                              status: "resolved",
+                              adminReply: reply.trim(),
+                            })
+                          }
+                          className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Send &amp; Resolve
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </>
