@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ticket, Tag, Plus, CheckCircle2, Clock, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ function AdminSupportPromosPage() {
   const qc = useQueryClient();
   const [replyMap, setReplyMap] = useState<Record<string, string>>({});
   const [ticketQuery, setTicketQuery] = useState("");
+  const [ticketStatusFilter, setTicketStatusFilter] = useState<"all" | "in_review" | "open" | "resolved">("all");
   const [promoCode, setPromoCode] = useState("");
   const [discountType, setDiscountType] = useState<"percent" | "flat">("percent");
   const [discountValue, setDiscountValue] = useState("10");
@@ -326,16 +327,67 @@ function AdminSupportPromosPage() {
               <Ticket className="h-5 w-5 text-amber-600" />
               <span>Student Complaints ({(tickets as any[]).length})</span>
             </div>
-            <Input
-              value={ticketQuery}
-              onChange={(e) => setTicketQuery(e.target.value)}
-              placeholder="Track by Ticket ID (SA-CMP-...)"
-              className="h-9 w-full sm:w-64 text-xs"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/support-desk"
+                className="inline-flex h-9 items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100"
+              >
+                Open Care Desk →
+              </Link>
+              <Input
+                value={ticketQuery}
+                onChange={(e) => setTicketQuery(e.target.value)}
+                placeholder="Track by Ticket ID (SA-CMP-...)"
+                className="h-9 w-full sm:w-64 text-xs"
+              />
+            </div>
           </div>
+          {(() => {
+            const allTickets = tickets as any[];
+            const escalatedCount = allTickets.filter((t) => t.status === "in_review").length;
+            const openCount = allTickets.filter((t) => t.status === "open").length;
+            const resolvedCount = allTickets.filter((t) => t.status === "resolved").length;
+            const filterOptions: { key: "all" | "in_review" | "open" | "resolved"; label: string; count: number; activeCls: string }[] = [
+              { key: "all", label: "All", count: allTickets.length, activeCls: "bg-foreground text-background border-foreground" },
+              { key: "in_review", label: "Escalated", count: escalatedCount, activeCls: "bg-amber-600 text-white border-amber-600" },
+              { key: "open", label: "Open", count: openCount, activeCls: "bg-indigo-600 text-white border-indigo-600" },
+              { key: "resolved", label: "Resolved", count: resolvedCount, activeCls: "bg-emerald-600 text-white border-emerald-600" },
+            ];
+            return (
+              <div className="flex flex-wrap items-center gap-2">
+                {filterOptions.map((opt) => {
+                  const active = ticketStatusFilter === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setTicketStatusFilter(opt.key)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                        active
+                          ? opt.activeCls
+                          : "border-border/70 bg-background/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold ${
+                          active ? "bg-background/20 text-current" : "bg-muted text-foreground"
+                        }`}
+                      >
+                        {opt.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
           <div className="space-y-4">
             {(tickets as any[])
               .filter((t) => {
+                if (ticketStatusFilter !== "all" && t.status !== ticketStatusFilter) {
+                  return false;
+                }
                 const q = ticketQuery.trim().toLowerCase();
                 if (!q) return true;
                 return (
