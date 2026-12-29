@@ -343,13 +343,14 @@ function SupportDeskPage() {
                       <button
                         type="button"
                         disabled={!reply.trim() || actionMutation.isPending}
-                        onClick={() =>
+                        onClick={() => {
+                          const isEscalationReply = /\bescalat/i.test(reply);
                           actionMutation.mutate({
                             id: activeTicket.id,
-                            status: "resolved",
+                            status: isEscalationReply ? "in_review" : "resolved",
                             adminReply: reply.trim(),
-                          })
-                        }
+                          });
+                        }}
                         className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
                       >
                         <Send className="h-3.5 w-3.5" />
