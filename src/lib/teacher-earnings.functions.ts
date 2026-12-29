@@ -109,34 +109,7 @@ export const listAssignableTeachers = createServerFn({ method: "GET" })
       role: roleMap.get(p.id) || "teacher",
     }));
 
-    // Also include faculty members from the `faculty` table if they have a matching profile
-    const { data: facultyRows } = await (supabaseAdmin.from("faculty") as any)
-      .select("id, name, subject")
-      .order("name", { ascending: true });
-
-    if (facultyRows && facultyRows.length > 0) {
-      const existingNames = new Set(result.map((r: any) => String(r.full_name).trim().toLowerCase()));
-      const { data: allProfiles } = await (supabaseAdmin.from("profiles") as any)
-        .select("id, full_name, email");
-
-      for (const f of facultyRows) {
-        const fname = String(f.name || "").trim();
-        if (!fname || existingNames.has(fname.toLowerCase())) continue;
-        const matchedProfile = (allProfiles ?? []).find(
-          (p: any) => String(p.full_name || "").trim().toLowerCase() === fname.toLowerCase(),
-        );
-        if (matchedProfile) {
-          existingNames.add(fname.toLowerCase());
-          result.push({
-            user_id: matchedProfile.id,
-            full_name: f.subject ? `${fname} (${f.subject})` : fname,
-            email: matchedProfile.email || "",
-            role: "teacher",
-          });
-        }
-      }
-    }
-
+    // Only verified teacher/admin accounts in user_roles are assignable (never match profiles by display name).
     return result;
   });
 
@@ -144,18 +117,21 @@ export const getBatchTeacherSplits = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: { batchId: string }) => z.object({ batchId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: roles } = await (supabaseAdmin.from("user_roles") as any)
-      .select("role")
-      .eq("user_id", context.userId);
-    const hasAccess = (roles ?? []).some((r: any) => r.role === "admin" || r.role === "teacher");
-    if (!hasAccess) throw new Error("Forbidden");
+    const { requireAdminOrTeacherRole } = await import("@/lib/server-security.server");
+    const { supabaseAdmin, isAdmin } = await requireAdminOrTeacherRole(context);
 
     try {
-      const { data: splits, error } = await (supabaseAdmin.from("batch_teacher_splits") as any)
+      let query = (supabaseAdmin.from("batch_teacher_splits") as any)
         .select("*")
         .eq("batch_id", data.batchId)
         .order("share_percent", { ascending: false });
+
+      // Teachers may only view their own assigned split row (never other teachers' revenue shares)
+      if (!isAdmin) {
+        query = query.eq("teacher_user_id", context.userId);
+      }
+
+      const { data: splits, error } = await query;
       if (error) return [];
       return splits ?? [];
     } catch {
@@ -245,7 +221,8 @@ export const getMyTeacherWallet = createServerFn({ method: "GET" })
           .in("id", assignedBatchIds),
         (supabaseAdmin.from("enrollments") as any)
           .select("batch_id")
-          .in("batch_id", assignedBatchIds),
+          .in("batch_id", assignedBatchIds)
+          .in("status", ["active", "approved"]),
       ]);
 
       const countMap = new Map<string, number>();
@@ -352,6 +329,21 @@ export const markTeacherPayoutPaid = createServerFn({ method: "POST" })
   });
 
 const walletOtpStore = new Map<string, { otp: string; expiresAt: number; attempts: number }>();
+const MAX_WALLET_OTP_ENTRIES = 2000;
+
+function pruneWalletOtpStore(now: number) {
+  if (walletOtpStore.size < MAX_WALLET_OTP_ENTRIES) return;
+  for (const [k, v] of walletOtpStore) {
+    if (v.expiresAt <= now) walletOtpStore.delete(k);
+  }
+  if (walletOtpStore.size >= MAX_WALLET_OTP_ENTRIES) {
+    let drop = Math.floor(MAX_WALLET_OTP_ENTRIES * 0.25);
+    for (const k of walletOtpStore.keys()) {
+      walletOtpStore.delete(k);
+      if (--drop <= 0) break;
+    }
+  }
+}
 
 export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -370,9 +362,11 @@ export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
     if (!email) throw new Error("No email found on your teacher account.");
 
     const otp = generateSecureOtp();
+    const now = Date.now();
+    pruneWalletOtpStore(now);
     walletOtpStore.set(context.userId, {
       otp,
-      expiresAt: Date.now() + 10 * 60 * 1000,
+      expiresAt: now + 10 * 60 * 1000,
       attempts: 0,
     });
 
@@ -419,10 +413,11 @@ export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { requireAdminOrTeacherRole, safeCompareStrings } = await import(
+    const { requireAdminOrTeacherRole, safeCompareStrings, checkRateLimit } = await import(
       "@/lib/server-security.server"
     );
     const { supabaseAdmin } = await requireAdminOrTeacherRole(context);
+    checkRateLimit(`wallet-otp-verify:${context.userId}`, 10, 10 * 60_000);
 
     const entry = walletOtpStore.get(context.userId);
     if (!entry || entry.expiresAt < Date.now()) {

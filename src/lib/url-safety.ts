@@ -7,9 +7,18 @@ export const ALLOWED_REDIRECT_HOSTS = new Set([
   "www.sarvodayadhyeta.online",
   "sarvodayaadhyeta.in",
   "www.sarvodayaadhyeta.in",
-  "localhost",
-  "127.0.0.1",
 ]);
+
+function isLocalHostAllowed(): boolean {
+  if (typeof process !== "undefined" && process.env?.NODE_ENV === "production") {
+    return false;
+  }
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    const h = window.location.hostname.toLowerCase();
+    return h === "localhost" || h === "127.0.0.1";
+  }
+  return true;
+}
 
 export const ALLOWED_YOUTUBE_ORIGINS = new Set([
   "https://www.youtube.com",
@@ -61,12 +70,22 @@ export function sanitizeRedirectTo(
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
       return fallbackUrl;
     }
+    if (parsed.username || parsed.password) {
+      return fallbackUrl;
+    }
+    if (parsed.username || parsed.password) {
+      return fallbackUrl;
+    }
     const host = parsed.hostname.toLowerCase();
     const isLocal = host === "localhost" || host === "127.0.0.1";
+    if (isLocal && !isLocalHostAllowed()) {
+      return fallbackUrl;
+    }
     if (!isLocal && parsed.protocol !== "https:") {
       return fallbackUrl;
     }
     const isAllowed =
+      isLocal ||
       ALLOWED_REDIRECT_HOSTS.has(host) ||
       host.endsWith(".sarvodayadhyeta.online") ||
       host.endsWith(".sarvodayaadhyeta.in") ||

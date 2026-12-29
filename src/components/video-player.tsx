@@ -23,6 +23,7 @@ import { useVideoFullscreen } from "@/hooks/use-video-fullscreen";
 import { cn, getStorageUrl } from "@/lib/utils";
 import { resolveVideoStream, type ResolvedStream } from "@/lib/stream-resolver";
 import { supabase } from "@/integrations/supabase/client";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 import { useDevToolsGuard, DevToolsSecurityOverlay, DynamicWatermark } from "./video-security";
 
 const ALLOWED_YT_ORIGINS = new Set([
@@ -228,8 +229,8 @@ export function getEmbedableSource(url: string): {
 
   // Google Drive
   const driveMatch =
-    target.match(/drive\.google\.com\/file\/d\/([^\/\?&#]+)/i) ||
-    target.match(/drive\.google\.com\/open\?id=([^&#]+)/i);
+    target.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,100})/i) ||
+    target.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]{10,100})/i);
   if (driveMatch && driveMatch[1]) {
     return {
       type: "drive",
@@ -265,20 +266,34 @@ export function getEmbedableSource(url: string): {
     return null;
   }
 
-  // Bunny.net Stream embed (iframe.mediadelivery.net or player.mediadelivery.net)
-  if (target.includes("mediadelivery.net/")) {
-    const normalizedBunny = target
-      .replace(/https?:\/\/player\.mediadelivery\.net/i, "https://iframe.mediadelivery.net")
-      .replace(/\/play\//i, "/embed/");
-    return {
-      type: "bunny" as any,
-      embedUrl: normalizedBunny,
-      rawUrl: normalizedBunny,
-    };
+  // Bunny.net Stream embed (strict https + mediadelivery.net host check)
+  try {
+    const parsedBunny = new URL(target);
+    const bunnyHost = parsedBunny.hostname.toLowerCase();
+    if (
+      parsedBunny.protocol === "https:" &&
+      (bunnyHost === "iframe.mediadelivery.net" ||
+        bunnyHost === "player.mediadelivery.net" ||
+        bunnyHost.endsWith(".mediadelivery.net"))
+    ) {
+      parsedBunny.hostname = "iframe.mediadelivery.net";
+      parsedBunny.pathname = parsedBunny.pathname.replace(/\/play\//i, "/embed/");
+      const normalizedBunny = parsedBunny.toString();
+      return {
+        type: "bunny" as any,
+        embedUrl: normalizedBunny,
+        rawUrl: normalizedBunny,
+      };
+    }
+  } catch {
+    // not a full URL, fall through
   }
 
-  // Direct video file
+  // Direct video file (block javascript:/data:/vbscript: schemes)
   const resolved = getStorageUrl(target) || target;
+  if (!isSafeHttpUrl(resolved)) {
+    return null;
+  }
   return {
     type: "video",
     embedUrl: resolved,
@@ -1302,14 +1317,6 @@ function CustomYouTubePlayer({
               Try Standard Player
             </button>
           )}
-          <a
-            href={`https://www.youtube.com/watch?v=${videoId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="rounded-full bg-red-600 hover:bg-red-500 px-4 py-2 text-xs font-bold text-white transition"
-          >
-            Watch on YouTube
-          </a>
         </div>
       </div>
     );
@@ -3224,29 +3231,36 @@ export function VideoPlayer({
   const displayTitle = title || embedInfo?.extractedTitle;
   const displaySubtitle = subtitle || (embedInfo?.isSpoilShield ? "SpoilShield" : undefined);
 
-  const [streamToken, setStreamToken] = useState<string>("");
+  const [directStreamUrl, setDirectStreamUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setStreamMode("youtube");
     setDirectTried(false);
     setFallbackTime(0);
+    setDirectStreamUrl(null);
   }, [src]);
 
   useEffect(() => {
+    if (embedInfo?.type !== "youtube" || !embedInfo.videoId) {
+      setDirectStreamUrl(null);
+      return;
+    }
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session?.access_token) {
-        setStreamToken(data.session.access_token);
-      }
-    });
+    const vid = embedInfo.videoId;
+    import("@/lib/stream-auth.functions")
+      .then(({ getStreamPlaybackUrl }) => getStreamPlaybackUrl({ data: { videoId: vid } }))
+      .then((res) => {
+        if (active && res?.url) {
+          setDirectStreamUrl(res.url);
+        }
+      })
+      .catch(() => {
+        if (active) setDirectStreamUrl(null);
+      });
     return () => {
       active = false;
     };
-  }, [src]);
-
-  const directStreamUrl = embedInfo?.type === "youtube" && embedInfo.videoId && streamToken
-    ? `/api/stream?v=${embedInfo.videoId}&t=${encodeURIComponent(streamToken)}`
-    : null;
+  }, [embedInfo?.type, embedInfo?.videoId]);
 
   if (!src?.trim()) {
     return <VideoUnavailable message="No video link has been added for this class yet." className={className} />;
@@ -3365,6 +3379,9 @@ export function VideoPlayer({
               fullscreenTargetRef={effectiveFullscreenRef}
               hideTopTitleWhenNotFullscreen={hideTopTitleWhenNotFullscreen}
               onClose={onClose}
+              onEmbedRestricted={handleEmbedRestricted}
+              onToggleSourceMode={directStreamUrl ? () => setStreamMode("direct") : undefined}
+              onSwitchStandard={() => setStreamMode("standard")}
             />
           )
         ) : embedInfo.type === "youtube" ? (

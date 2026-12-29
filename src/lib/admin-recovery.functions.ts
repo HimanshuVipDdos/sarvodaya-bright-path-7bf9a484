@@ -3,65 +3,6 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { DEFAULT_RESET_REDIRECT } from "@/lib/url-safety";
 
-const KNOWN_OWNER_EMAILS = [
-  "hr152830@gmail.com",
-  "info@sarvodayaadhyeta.in",
-];
-
-function getOwnerEmails(): Set<string> {
-  const envOwners = (process.env.OWNER_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return new Set([...KNOWN_OWNER_EMAILS, ...envOwners]);
-}
-
-async function verifyAdminCaller(context: { userId: string; supabase: any }) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  let isAuthorized = false;
-
-  try {
-    const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (isAdminRpc) isAuthorized = true;
-  } catch {
-    // ignore
-  }
-
-  if (!isAuthorized) {
-    const { data: roleRow } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (roleRow) isAuthorized = true;
-  }
-
-  let callerEmail = "";
-  try {
-    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-    callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-    if (callerEmail && getOwnerEmails().has(callerEmail)) {
-      isAuthorized = true;
-    }
-  } catch {
-    // ignore
-  }
-
-  if (!isAuthorized) {
-    throw new Error("Unauthorized: Only administrators can perform account recovery actions.");
-  }
-
-  return {
-    supabaseAdmin,
-    callerEmail,
-    isOwnerCaller: Boolean(callerEmail && getOwnerEmails().has(callerEmail)),
-  };
-}
-
 const resetSchema = z
   .object({
     email: z.string().trim().email("Valid email required").max(254),
@@ -85,7 +26,9 @@ export const adminSendPasswordReset = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => resetSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await verifyAdminCaller(context);
+    const { requireAdminRole, checkRateLimit } = await import("@/lib/server-security.server");
+    const { supabaseAdmin } = await requireAdminRole(context);
+    checkRateLimit(`admin-reset:${context.userId}`, 15, 60_000);
     const email = data.email.toLowerCase();
     const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email, {
       redirectTo: DEFAULT_RESET_REDIRECT,
@@ -98,13 +41,16 @@ export const adminForceLogoutAll = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => userIdSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin, isOwnerCaller } = await verifyAdminCaller(context);
+    const { requireAdminRole, isTargetAdminOrOwner, checkRateLimit } = await import(
+      "@/lib/server-security.server"
+    );
+    const { supabaseAdmin, isOwner: isOwnerCaller } = await requireAdminRole(context);
+    checkRateLimit(`admin-logout:${context.userId}`, 20, 60_000);
 
-    // Protect primary founder/owner accounts from non-owner force logout
-    const { data: targetUser } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-    const targetEmail = (targetUser?.user?.email ?? "").toLowerCase().trim();
-    if (targetEmail && getOwnerEmails().has(targetEmail) && !isOwnerCaller) {
-      throw new Error("Forbidden: Cannot revoke primary owner sessions.");
+    // Protect owner and fellow admin accounts from non-owner force logout
+    const target = await isTargetAdminOrOwner(supabaseAdmin, data.userId);
+    if ((target.isOwner || target.isAdmin) && data.userId !== context.userId && !isOwnerCaller) {
+      throw new Error("Forbidden: Cannot revoke owner or fellow admin sessions.");
     }
 
     // supabase.auth.admin.signOut expects a JWT, not a UUID.
@@ -120,14 +66,26 @@ export const adminRecoverEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => recoverEmailSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin, isOwnerCaller } = await verifyAdminCaller(context);
+    const {
+      requireAdminRole,
+      isOwnerEmail,
+      isTargetAdminOrOwner,
+      authUserHasEmail,
+      checkRateLimit,
+    } = await import("@/lib/server-security.server");
+    const { supabaseAdmin, isOwner: isOwnerCaller } = await requireAdminRole(context);
+    checkRateLimit(`admin-recover-email:${context.userId}`, 10, 60_000);
     const newEmail = data.newEmail.toLowerCase();
 
-    // Protect primary founder/owner accounts from email reassignment by non-owners
-    const { data: targetUser } = await supabaseAdmin.auth.admin.getUserById(data.userId);
-    const targetEmail = (targetUser?.user?.email ?? "").toLowerCase().trim();
-    if (targetEmail && getOwnerEmails().has(targetEmail) && !isOwnerCaller) {
-      throw new Error("Forbidden: Primary owner email cannot be changed by another admin.");
+    // Prevent non-owners from assigning an owner email address to any account
+    if (isOwnerEmail(newEmail) && !isOwnerCaller) {
+      throw new Error("Forbidden: Cannot assign a primary owner email address.");
+    }
+
+    // Protect primary founder/owner and fellow admin accounts from email reassignment by non-owners
+    const target = await isTargetAdminOrOwner(supabaseAdmin, data.userId);
+    if ((target.isOwner || target.isAdmin) && !isOwnerCaller) {
+      throw new Error("Forbidden: Owner or admin email cannot be changed by another admin.");
     }
 
     const { data: existing } = await supabaseAdmin
@@ -141,15 +99,26 @@ export const adminRecoverEmail = createServerFn({ method: "POST" })
         `This email is already linked to another account (${existing.full_name || existing.email}). Please use a unique email.`,
       );
     }
+
+    if (await authUserHasEmail(supabaseAdmin, newEmail, data.userId)) {
+      throw new Error("This email is already linked to another auth account. Please use a unique email.");
+    }
+
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       email: newEmail,
       email_confirm: true,
     });
     if (error) throw new Error(error.message);
-    await (supabaseAdmin.from("profiles") as any)
-      .update({ email: newEmail })
-      .eq("id", data.userId)
-      .catch(() => {});
+
+    // PostgrestBuilder has no .catch() method at runtime — use try/catch.
+    try {
+      await (supabaseAdmin.from("profiles") as any)
+        .update({ email: newEmail })
+        .eq("id", data.userId);
+    } catch {
+      // ignore if optional profile sync fails
+    }
+
     await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: "1s" }).catch(() => {});
     return {
       ok: true,

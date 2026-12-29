@@ -14,8 +14,11 @@ const DRIVE_PATTERNS = [
 
 const RAW_FILE_ID_REGEX = /^[a-zA-Z0-9_-]{25,55}$/;
 
+const GOOGLE_DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
+
 /**
- * Extracts Google Drive file ID from any URL format, raw ID, or iframe snippet.
+ * Extracts Google Drive file ID from any Google Drive/Docs URL format, raw ID, or iframe snippet.
+ * Strictly checks hostname so non-Drive URLs with `?id=...` are never rewritten to Drive.
  */
 export function extractDriveFileId(input: string | null | undefined): string | null {
   if (!input) return null;
@@ -30,6 +33,18 @@ export function extractDriveFileId(input: string | null | undefined): string | n
   // Check raw file ID
   if (RAW_FILE_ID_REGEX.test(target)) {
     return target;
+  }
+
+  // Only inspect Drive path/query patterns when hostname belongs to Google Drive/Docs
+  try {
+    const withProto = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target) ? target : `https://${target}`;
+    const parsed = new URL(withProto);
+    const host = parsed.hostname.toLowerCase();
+    if (!GOOGLE_DRIVE_HOSTS.has(host)) {
+      return null;
+    }
+  } catch {
+    return null;
   }
 
   // Check all known Google Drive / Docs URL patterns

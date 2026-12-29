@@ -28,8 +28,8 @@ function pruneStore(now: number) {
 export default defineEventHandler((event) => {
   // Vercel injects x-vercel-forwarded-for which cannot be spoofed by clients.
   const ip =
-    getHeader(event, 'x-vercel-forwarded-for') ||
-    getHeader(event, 'x-real-ip') ||
+    getHeader(event, 'x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
+    getHeader(event, 'x-real-ip')?.trim() ||
     getHeader(event, 'x-forwarded-for')?.split(',')[0]?.trim() ||
     'unknown';
 

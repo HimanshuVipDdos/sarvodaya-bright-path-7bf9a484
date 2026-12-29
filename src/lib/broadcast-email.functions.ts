@@ -162,11 +162,12 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
 
     for (let i = 0; i < uniqueEmails.length; i += CHUNK) {
       const slice = uniqueEmails.slice(i, i + CHUNK);
+      const safeHeaderSubject = data.subject.replace(/[\r\n]+/g, " ").trim();
       const batchPayload = slice.map((to) => ({
         from: fromEmail,
         reply_to: "info.vertexsupport@gmail.com",
         to: [to],
-        subject: data.subject,
+        subject: safeHeaderSubject,
         html: htmlBody,
       }));
 
@@ -216,7 +217,7 @@ export const sendGuaranteedPasswordResetEmail = createServerFn({ method: "POST" 
 
     // Prevent email bombing / Resend quota drain (max 3 requests per email per 15 min)
     checkRateLimit(`pwd-reset:${email}`, 3, 15 * 60_000);
-    checkRateLimit(`pwd-reset-global`, 60, 60_000);
+    checkRateLimit(`pwd-reset-global`, 500, 60_000);
 
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) {

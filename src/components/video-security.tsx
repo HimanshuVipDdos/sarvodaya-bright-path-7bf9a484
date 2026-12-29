@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
  * Cache for the student's profile to avoid repeated Supabase queries across renders.
  */
 let cachedStudentProfile: {
+  rawUid: string;
   fullName: string;
   phone: string;
   userId: string;
@@ -24,15 +25,22 @@ export function useStudentWatermarkInfo() {
   } | null>(cachedStudentProfile);
 
   useEffect(() => {
-    if (cachedStudentProfile) return;
     let isMounted = true;
 
     async function fetchUser() {
       try {
         const { data: userData } = await supabase.auth.getUser();
-        if (!userData.user) return;
+        const uid = userData.user?.id;
+        if (!uid) {
+          cachedStudentProfile = null;
+          if (isMounted) setInfo(null);
+          return;
+        }
+        if (cachedStudentProfile && cachedStudentProfile.rawUid === uid) {
+          if (isMounted) setInfo(cachedStudentProfile);
+          return;
+        }
 
-        const uid = userData.user.id;
         const { data: profile } = await supabase
           .from("profiles")
           .select("full_name, phone")
@@ -40,8 +48,9 @@ export function useStudentWatermarkInfo() {
           .maybeSingle();
 
         const studentData = {
+          rawUid: uid,
           fullName: profile?.full_name?.trim() || "Student",
-          phone: profile?.phone?.trim() || userData.user.email || "Protected",
+          phone: profile?.phone?.trim() || userData.user?.email || "Protected",
           userId: `SB-${uid.slice(0, 6).toUpperCase()}`,
         };
 
@@ -52,9 +61,23 @@ export function useStudentWatermarkInfo() {
       }
     }
 
-    fetchUser();
+    void fetchUser();
+
+    // Prevent cross-account watermark PII leaks when users sign out or switch accounts
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUid = session?.user?.id;
+      if (event === "SIGNED_OUT" || !nextUid) {
+        cachedStudentProfile = null;
+        if (isMounted) setInfo(null);
+      } else if (!cachedStudentProfile || cachedStudentProfile.rawUid !== nextUid) {
+        cachedStudentProfile = null;
+        void fetchUser();
+      }
+    });
+
     return () => {
       isMounted = false;
+      sub?.subscription?.unsubscribe();
     };
   }, []);
 

@@ -5,67 +5,18 @@ import { escapeHtml } from "@/lib/url-safety";
 
 const MAIN_ADMIN_EMAIL = "info.vertexsupport@gmail.com";
 
-const KNOWN_OWNER_EMAILS = [
-  "hr152830@gmail.com",
-  "info@sarvodayaadhyeta.in",
-];
-
-function getOwnerEmails(): Set<string> {
-  const envOwners = (process.env.OWNER_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return new Set([...KNOWN_OWNER_EMAILS, ...envOwners]);
-}
-
 async function getAdminClient() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
 async function verifyAdminCaller(context: { userId: string; supabase: any }) {
-  const admin = await getAdminClient();
-  let isAuthorized = false;
-
-  try {
-    const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (isAdminRpc) isAuthorized = true;
-  } catch {
-    // ignore
-  }
-
-  if (!isAuthorized) {
-    const { data: roleRow } = await admin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (roleRow) isAuthorized = true;
-  }
-
-  let callerEmail = "";
-  try {
-    const { data: authUser } = await admin.auth.admin.getUserById(context.userId);
-    callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-    if (callerEmail && getOwnerEmails().has(callerEmail)) {
-      isAuthorized = true;
-    }
-  } catch {
-    // ignore
-  }
-
-  if (!isAuthorized) {
-    throw new Error("Unauthorized: Administrator privileges are required.");
-  }
-
+  const { requireAdminRole } = await import("@/lib/server-security.server");
+  const { supabaseAdmin, callerEmail, isOwner } = await requireAdminRole(context);
   return {
-    admin,
+    admin: supabaseAdmin,
     callerEmail,
-    isOwnerCaller: Boolean(callerEmail && getOwnerEmails().has(callerEmail)),
+    isOwnerCaller: isOwner,
   };
 }
 
@@ -97,6 +48,8 @@ export const createSupportTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => createTicketSchema.parse(d))
   .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import("@/lib/server-security.server");
+    checkRateLimit(`support-ticket-create:${context.userId}`, 5, 10 * 60_000);
     const admin = await getAdminClient();
     const ticket_code = generateTicketCode();
 
@@ -151,7 +104,7 @@ export const createSupportTicket = createServerFn({ method: "POST" })
           from: "Sarvodaya Support <onboarding@resend.dev>",
           reply_to: verifiedEmail || "info.vertexsupport@gmail.com",
           to: [MAIN_ADMIN_EMAIL],
-          subject: `[New Complaint ${ticket_code}] ${data.subject.trim().slice(0, 120)}`,
+          subject: `[New Complaint ${ticket_code}] ${data.subject.replace(/[\r\n]+/g, " ").trim().slice(0, 120)}`,
           html: `<p><strong>Ticket ID:</strong> ${safeCode}</p>
                  <p><strong>Student:</strong> ${safeName} (${safeEmail})</p>
                  <p><strong>Category:</strong> ${safeCategory}</p>
@@ -200,12 +153,15 @@ export const updateSupportTicketStatus = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => updateTicketSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { admin } = await verifyAdminCaller(context);
+    const updatePayload: Record<string, unknown> = {
+      status: data.status,
+      updated_at: new Date().toISOString(),
+    };
+    if (data.admin_reply !== undefined) {
+      updatePayload.admin_reply = data.admin_reply;
+    }
     const { data: updated, error } = await (admin.from("support_tickets" as any) as any)
-      .update({
-        status: data.status,
-        admin_reply: data.admin_reply ?? null,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("id", data.id)
       .select("*")
       .single();
@@ -257,6 +213,8 @@ export const reopenSupportTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid("Invalid ticket ID") }).parse(d))
   .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import("@/lib/server-security.server");
+    checkRateLimit(`support-ticket-reopen:${context.userId}`, 10, 10 * 60_000);
     const admin = await getAdminClient();
     const { data: existing, error: fetchErr } = await (admin.from("support_tickets" as any) as any)
       .select("id, user_id, description")
@@ -302,9 +260,13 @@ const validatePromoSchema = z.object({
 export const validatePromoCode = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => validatePromoSchema.parse(d))
   .handler(async ({ data }) => {
-    const admin = await getAdminClient();
+    const { checkRateLimit } = await import("@/lib/server-security.server");
     const normalized = data.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
     if (!normalized) throw new Error("Please enter a promo code.");
+    checkRateLimit(`promo-validate:${normalized}`, 40, 60_000);
+    checkRateLimit(`promo-validate-global`, 300, 60_000);
+
+    const admin = await getAdminClient();
 
     const { data: promo, error } = await (admin.from("promo_codes" as any) as any)
       .select("*")
@@ -331,10 +293,11 @@ export const validatePromoCode = createServerFn({ method: "POST" })
     }
 
     const base = Math.max(0, Number(data.originalAmount) || 0);
+    const rawValue = Math.max(0, Number(promo.discount_value) || 0);
     const discountAmount =
       promo.discount_type === "percent"
-        ? Math.min(base, Math.round((base * Math.min(100, promo.discount_value)) / 100))
-        : Math.min(base, promo.discount_value);
+        ? Math.min(base, Math.round((base * Math.min(100, rawValue)) / 100))
+        : Math.min(base, rawValue);
     const finalAmount = Math.max(1, base - discountAmount);
 
     return {
@@ -446,7 +409,7 @@ export const sendAdminSupportEmail = createServerFn({ method: "POST" })
         from: fromEmail,
         reply_to: "info.vertexsupport@gmail.com",
         to: [data.toEmail.toLowerCase()],
-        subject: data.subject,
+        subject: data.subject.replace(/[\r\n]+/g, " ").trim(),
         html: `<div style="font-family:sans-serif;max-width:540px;line-height:1.65;color:#1e293b;">
                  <p>Dear ${safeName},</p>
                  <p>${safeMsg}</p>
@@ -481,12 +444,19 @@ export const adminUpdateStudentEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => updateEmailSchema.parse(d))
   .handler(async ({ data, context }) => {
+    const {
+      isOwnerEmail,
+      isTargetAdminOrOwner,
+      authUserHasEmail,
+      checkRateLimit,
+    } = await import("@/lib/server-security.server");
     const { admin, isOwnerCaller } = await verifyAdminCaller(context);
+    checkRateLimit(`admin-update-email:${context.userId}`, 10, 60_000);
     const oldEmail = data.oldEmail.toLowerCase();
     const newEmail = data.newEmail.toLowerCase();
 
-    if (getOwnerEmails().has(oldEmail) && !isOwnerCaller) {
-      throw new Error("Forbidden: Primary owner email cannot be changed.");
+    if ((isOwnerEmail(oldEmail) || isOwnerEmail(newEmail)) && !isOwnerCaller) {
+      throw new Error("Forbidden: Primary owner email cannot be changed or assigned.");
     }
 
     const { data: prof, error: pErr } = await (admin.from("profiles") as any)
@@ -499,11 +469,10 @@ export const adminUpdateStudentEmail = createServerFn({ method: "POST" })
       throw new Error("No student account found with that old email.");
     }
 
-    // Double-check target auth user isn't an owner email either
-    const { data: targetUser } = await admin.auth.admin.getUserById(prof.id);
-    const targetEmail = (targetUser?.user?.email ?? "").toLowerCase().trim();
-    if (targetEmail && getOwnerEmails().has(targetEmail) && !isOwnerCaller) {
-      throw new Error("Forbidden: Primary owner email cannot be changed.");
+    // Protect owner and fellow admin accounts from non-owner email reassignment
+    const target = await isTargetAdminOrOwner(admin, prof.id);
+    if ((target.isOwner || target.isAdmin) && !isOwnerCaller) {
+      throw new Error("Forbidden: Owner or admin email cannot be changed.");
     }
 
     // Prevent overwriting onto an email already owned by another account
@@ -514,6 +483,10 @@ export const adminUpdateStudentEmail = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existingNew?.id) {
       throw new Error("This new email is already linked to another account.");
+    }
+
+    if (await authUserHasEmail(admin, newEmail, prof.id)) {
+      throw new Error("This new email is already linked to another auth account.");
     }
 
     const { error: authErr } = await admin.auth.admin.updateUserById(prof.id, {
@@ -538,6 +511,8 @@ export const logStudentActivity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => logActivitySchema.parse(d))
   .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import("@/lib/server-security.server");
+    checkRateLimit(`student-activity:${context.userId}`, 30, 60_000);
     const admin = await getAdminClient();
     // Always record against authenticated user (never trust client-supplied userId)
     const { data: prof } = await (admin.from("profiles") as any)

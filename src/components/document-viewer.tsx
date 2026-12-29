@@ -108,14 +108,28 @@ export function DocumentViewer({ url, title, trigger, open: externalOpen, onClos
             )}
 
             {embedUrl ? (
-              <iframe
-                src={embedUrl}
-                title={title}
-                onLoad={() => setLoading(false)}
-                referrerPolicy="no-referrer"
-                className="h-full w-full border-0 bg-white"
-                allow="autoplay"
-              />
+              <>
+                <iframe
+                  src={embedUrl}
+                  title={title}
+                  onLoad={() => setLoading(false)}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full border-0 bg-white"
+                  allow="autoplay"
+                />
+                {/* Deter one-click Google Drive / Docs pop-out icon in top-right corner */}
+                {isDrive && (
+                  <div
+                    aria-hidden="true"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onContextMenu={handleContextMenu}
+                    className="absolute top-0 right-0 z-[26] h-14 w-16 bg-transparent cursor-default"
+                  />
+                )}
+              </>
             ) : (
               <div className="flex h-full flex-col items-center justify-center p-6 text-center text-slate-500">
                 <AlertCircle className="h-10 w-10 text-amber-500 mb-2" />

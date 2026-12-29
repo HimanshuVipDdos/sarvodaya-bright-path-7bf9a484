@@ -2,52 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
-const KNOWN_OWNER_EMAILS = [
-  "hr152830@gmail.com",
-  "info@sarvodayaadhyeta.in",
-];
-
 async function verifyAdminCaller(context: { userId: string; supabase: any }) {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-  let isAuthorized = false;
-  let callerEmail = "";
-
-  try {
-    const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (isAdminRpc) isAuthorized = true;
-  } catch {
-    // ignore
-  }
-
-  if (!isAuthorized) {
-    const { data: roleRow } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .eq("role", "admin")
-      .maybeSingle();
-    if (roleRow) isAuthorized = true;
-  }
-
-  try {
-    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-    callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-    if (callerEmail && KNOWN_OWNER_EMAILS.includes(callerEmail)) {
-      isAuthorized = true;
-    }
-  } catch {
-    // ignore
-  }
-
-  if (!isAuthorized) {
-    throw new Error("Unauthorized: Only administrators can manage team roles.");
-  }
-
-  return { supabaseAdmin, callerEmail };
+  const { requireAdminRole } = await import("@/lib/server-security.server");
+  return requireAdminRole(context);
 }
 
 export const getMyAdminStatus = createServerFn({ method: "GET" })
@@ -65,13 +22,10 @@ export const getMyAdminStatus = createServerFn({ method: "GET" })
 
     let isOwner = false;
     try {
+      const { isOwnerEmail } = await import("@/lib/server-security.server");
       const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
       const callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-      const envOwners = (process.env.OWNER_EMAILS || "")
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean);
-      if (callerEmail && (KNOWN_OWNER_EMAILS.includes(callerEmail) || envOwners.includes(callerEmail))) {
+      if (isOwnerEmail(callerEmail) && authUser.user?.email_confirmed_at) {
         isOwner = true;
         isAdmin = true;
       }
@@ -331,18 +285,20 @@ export const revokeAdmin = createServerFn({ method: "POST" })
       throw new Error("You cannot revoke your own owner/admin role.");
     }
 
-    const envOwners = (process.env.OWNER_EMAILS || "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    const { isOwnerEmail } = await import("@/lib/server-security.server");
     const { data: authTarget } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
     const targetEmail = (authTarget?.user?.email ?? "").toLowerCase().trim();
-    if (targetEmail && (KNOWN_OWNER_EMAILS.includes(targetEmail) || envOwners.includes(targetEmail))) {
+    if (isOwnerEmail(targetEmail)) {
       throw new Error("Primary founder/owner admin access cannot be revoked.");
     }
 
     const query = data.role_id
-      ? supabaseAdmin.from("user_roles").delete().eq("id", data.role_id)
+      ? supabaseAdmin
+          .from("user_roles")
+          .delete()
+          .eq("id", data.role_id)
+          .eq("user_id", data.user_id)
+          .eq("role", "admin")
       : supabaseAdmin.from("user_roles").delete().eq("user_id", data.user_id).eq("role", "admin");
 
     const { error } = await query;
@@ -361,13 +317,10 @@ export const toggleUserAdminRole = createServerFn({ method: "POST" })
       if (data.user_id === context.userId) {
         throw new Error("You cannot revoke your own admin role.");
       }
-      const envOwners = (process.env.OWNER_EMAILS || "")
-        .split(",")
-        .map((e) => e.trim().toLowerCase())
-        .filter(Boolean);
+      const { isOwnerEmail } = await import("@/lib/server-security.server");
       const { data: authTarget } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
       const targetEmail = (authTarget?.user?.email ?? "").toLowerCase().trim();
-      if (targetEmail && (KNOWN_OWNER_EMAILS.includes(targetEmail) || envOwners.includes(targetEmail))) {
+      if (isOwnerEmail(targetEmail)) {
         throw new Error("Primary founder/owner admin access cannot be revoked.");
       }
     }

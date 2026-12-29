@@ -28,15 +28,26 @@ export const syncCbtAttemptProgress = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: attempt, error: attErr } = await (supabaseAdmin as any)
       .from("cbt_attempts")
-      .select("id,user_id,status")
+      .select("id,test_id,user_id,status")
       .eq("id", data.attempt_id)
       .maybeSingle();
     if (attErr || !attempt || attempt.user_id !== context.userId || attempt.status !== "in_progress") {
       return { ok: false };
     }
 
+    const candidateQIds = data.answers.filter((a) => a.selected_option !== null).map((a) => a.question_id);
+    if (candidateQIds.length === 0) return { ok: true, synced: 0 };
+
+    // Only accept answers for questions that genuinely belong to this attempt's test
+    const { data: validQs } = await (supabaseAdmin as any)
+      .from("cbt_questions")
+      .select("id")
+      .eq("test_id", attempt.test_id)
+      .in("id", candidateQIds);
+    const validQSet = new Set((validQs ?? []).map((q: any) => String(q.id)));
+
     const rows = data.answers
-      .filter((a) => a.selected_option !== null)
+      .filter((a) => a.selected_option !== null && validQSet.has(a.question_id))
       .map((a) => ({
         attempt_id: attempt.id,
         question_id: a.question_id,
@@ -249,9 +260,11 @@ export const gradePracticeReattempt = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: test } = await (supabaseAdmin as any)
       .from("cbt_tests")
-      .select("negative_marking,negative_marks")
+      .select("description,negative_marking,negative_marks,results_published")
       .eq("id", data.test_id)
       .maybeSingle();
+
+    const { testType } = parseCbtTestMeta(test?.description);
 
     const { data: officialRow } = await (supabaseAdmin as any)
       .from("cbt_attempts")
@@ -262,6 +275,16 @@ export const gradePracticeReattempt = createServerFn({ method: "POST" })
       .order("started_at", { ascending: true })
       .limit(1)
       .maybeSingle();
+
+    // Prevent answer-key oracle abuse during live exams or before results are declared
+    if (testType !== "practice") {
+      if (!officialRow) {
+        throw new Error("Forbidden: Submit your official attempt before practicing or checking answers.");
+      }
+      if (test?.results_published === false) {
+        throw new Error("Forbidden: Results for this test have not been declared yet.");
+      }
+    }
 
     const allQuestions = await fetchAllPaginated((from, to) =>
       supabaseAdmin
@@ -564,7 +587,7 @@ export const submitGuestTestAttempt = createServerFn({ method: "POST" })
 
     const { data: test, error: testErr } = await (supabaseAdmin as any)
       .from("cbt_tests")
-      .select("id,is_published,access_mode,negative_marking,negative_marks")
+      .select("id,is_published,access_mode,negative_marking,negative_marks,question_limit")
       .eq("id", data.test_id)
       .maybeSingle();
     if (testErr) throw new Error(testErr.message);
@@ -608,7 +631,16 @@ export const submitGuestTestAttempt = createServerFn({ method: "POST" })
         .range(from, to)
     );
 
-    const qIdSet = data.question_ids && data.question_ids.length > 0 ? new Set(data.question_ids) : null;
+    // Prevent leaderboard cheating via trimmed question_ids: only honor client subset when it
+    // consists solely of valid questions in this test AND matches the test's question_limit.
+    const allQIdSet = new Set(allQuestions.map((q) => String(q.id)));
+    const rawUniqueQIds = Array.from(new Set(data.question_ids ?? [])).filter((id) => allQIdSet.has(id));
+    const expectedLimit =
+      test.question_limit && test.question_limit > 0
+        ? Math.min(Number(test.question_limit), allQuestions.length)
+        : allQuestions.length;
+    const useSubset = rawUniqueQIds.length === expectedLimit && expectedLimit < allQuestions.length;
+    const qIdSet = useSubset ? new Set(rawUniqueQIds) : null;
     const questions = qIdSet ? allQuestions.filter((q) => qIdSet.has(q.id)) : allQuestions;
 
     const negativeMarkingOn = !!test?.negative_marking;

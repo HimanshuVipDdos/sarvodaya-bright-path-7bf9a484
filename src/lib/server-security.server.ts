@@ -10,8 +10,6 @@ const TRUSTED_REDIRECT_HOSTS = new Set([
   "www.sarvodayadhyeta.online",
   "sarvodayaadhyeta.in",
   "www.sarvodayaadhyeta.in",
-  "localhost",
-  "127.0.0.1",
 ]);
 
 const DEFAULT_REDIRECT_URL = "https://www.sarvodayadhyeta.online/reset-password";
@@ -27,7 +25,7 @@ export function escapeHtml(value: unknown): string {
 
 /**
  * Allows password-reset and auth redirects only to trusted Sarvodaya origins
- * (or localhost during local development). Prevents open-redirect token theft.
+ * (and localhost only outside production). Prevents open-redirect token theft.
  */
 export function sanitizeRedirectUrl(
   rawUrl: string | undefined | null,
@@ -38,9 +36,18 @@ export function sanitizeRedirectUrl(
     const parsed = new URL(rawUrl.trim());
     const host = parsed.hostname.toLowerCase();
     const isLocal = host === "localhost" || host === "127.0.0.1";
+    if (isLocal && process.env.NODE_ENV === "production") return fallback;
     if (!isLocal && parsed.protocol !== "https:") return fallback;
     if (isLocal && parsed.protocol !== "http:" && parsed.protocol !== "https:") return fallback;
-    if (TRUSTED_REDIRECT_HOSTS.has(host)) return parsed.toString();
+    if (parsed.username || parsed.password) return fallback;
+    if (
+      isLocal ||
+      TRUSTED_REDIRECT_HOSTS.has(host) ||
+      host.endsWith(".sarvodayadhyeta.online") ||
+      host.endsWith(".sarvodayaadhyeta.in")
+    ) {
+      return parsed.toString();
+    }
     return fallback;
   } catch {
     return fallback;
@@ -91,7 +98,7 @@ export async function requireAdminRole(context: { userId: string; supabase: any 
   try {
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-    if (isOwnerEmail(callerEmail)) {
+    if (isOwnerEmail(callerEmail) && authUser.user?.email_confirmed_at) {
       isAuthorized = true;
       isOwner = true;
     }
@@ -125,7 +132,7 @@ export async function requireAdminOrTeacherRole(context: { userId: string; supab
   try {
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-    if (isOwnerEmail(callerEmail)) {
+    if (isOwnerEmail(callerEmail) && authUser.user?.email_confirmed_at) {
       isAdmin = true;
       isOwner = true;
     }
@@ -182,4 +189,95 @@ export function safeCompareStrings(a: string, b: string): boolean {
   const bufB = Buffer.from(b);
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Checks whether a target user holds the admin role (or owner email).
+ */
+export async function isTargetAdminOrOwner(
+  supabaseAdmin: any,
+  userId: string,
+  knownEmail?: string | null,
+): Promise<{ isAdmin: boolean; isOwner: boolean; email: string }> {
+  let email = (knownEmail || "").toLowerCase().trim();
+  if (!email) {
+    try {
+      const { data: targetUser } = await supabaseAdmin.auth.admin.getUserById(userId);
+      email = (targetUser?.user?.email ?? "").toLowerCase().trim();
+    } catch {
+      // ignore
+    }
+  }
+  const isOwner = isOwnerEmail(email);
+  if (isOwner) return { isAdmin: true, isOwner: true, email };
+
+  const { data: roleRow } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .maybeSingle();
+
+  return { isAdmin: Boolean(roleRow), isOwner: false, email };
+}
+
+/**
+ * Checks whether any Supabase Auth user already uses `email` (excluding `excludeUserId`).
+ */
+export async function authUserHasEmail(
+  supabaseAdmin: any,
+  email: string,
+  excludeUserId: string,
+): Promise<boolean> {
+  const needle = email.toLowerCase().trim();
+  let page = 1;
+  while (page <= 25) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) break;
+    const users = data?.users ?? [];
+    if (users.some((u: any) => u.id !== excludeUserId && (u.email ?? "").toLowerCase().trim() === needle)) {
+      return true;
+    }
+    if (users.length < 200) break;
+    page += 1;
+  }
+  return false;
+}
+
+function getStreamSigningKey(): Buffer {
+  const seed = process.env.STREAM_SIGNING_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!seed) {
+    throw new Error("Stream signing key is not configured.");
+  }
+  return crypto.createHmac("sha256", seed).update("sarvodaya-stream-ticket-v1").digest();
+}
+
+/**
+ * Mints a short-lived HMAC-SHA256 stream ticket bound to (videoId, userId, exp)
+ * so the client never has to pass a full Supabase access JWT in a URL query string.
+ */
+export function mintStreamTicket(
+  userId: string,
+  videoId: string,
+  ttlSeconds = 1200,
+): { u: string; exp: string; sig: string } {
+  const exp = String(Math.floor(Date.now() / 1000) + ttlSeconds);
+  const payload = `${videoId}:${userId}:${exp}`;
+  const sig = crypto.createHmac("sha256", getStreamSigningKey()).update(payload).digest("base64url");
+  return { u: userId, exp, sig };
+}
+
+export function verifyStreamTicket(
+  videoId: string,
+  userId: string,
+  expStr: string,
+  sig: string,
+): boolean {
+  if (!userId || !expStr || !sig || !/^\d+$/.test(expStr)) return false;
+  const expSec = Number(expStr);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(expSec) || expSec < nowSec || expSec > nowSec + 3600) return false;
+  const payload = `${videoId}:${userId}:${expStr}`;
+  const expected = crypto.createHmac("sha256", getStreamSigningKey()).update(payload).digest("base64url");
+  return safeCompareStrings(expected, sig);
 }

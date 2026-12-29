@@ -109,11 +109,13 @@ export const sendPasswordRecovery = createServerFn({ method: "POST" })
   .validator((input: unknown) => sendSchema.parse(input))
   .handler(async ({ data }) => {
     const { sanitizeRedirectUrl, checkRateLimit } = await import("@/lib/server-security.server");
-    const identifierKey = data.identifier.trim().toLowerCase();
-    checkRateLimit(`recovery-send:${identifierKey}`, 3, 15 * 60_000);
-    checkRateLimit(`recovery-send-global`, 40, 60_000);
+    const identifierKey = data.identifier.trim().toLowerCase().replace(/[^a-z0-9@._+-]/g, "");
+    checkRateLimit(`recovery-send-raw:${identifierKey}`, 5, 15 * 60_000);
+    checkRateLimit(`recovery-send-global`, 500, 60_000);
 
     const email = await resolveEmailFromIdentifier(data.identifier);
+    // Rate-limit on canonical resolved email so phone formatting/email switching cannot bypass limits
+    checkRateLimit(`recovery-send:${email}`, 3, 15 * 60_000);
     const publicClient = getPublicSupabaseClient();
 
     if (data.sendOtpOnly) {
@@ -142,10 +144,13 @@ export const verifyPasswordRecoveryOtp = createServerFn({ method: "POST" })
   .validator((input: unknown) => verifySchema.parse(input))
   .handler(async ({ data }) => {
     const { checkRateLimit } = await import("@/lib/server-security.server");
-    const identifierKey = data.identifier.trim().toLowerCase();
-    checkRateLimit(`recovery-verify:${identifierKey}`, 6, 10 * 60_000);
+    const identifierKey = data.identifier.trim().toLowerCase().replace(/[^a-z0-9@._+-]/g, "");
+    checkRateLimit(`recovery-verify-raw:${identifierKey}`, 10, 10 * 60_000);
+    checkRateLimit(`recovery-verify-global`, 120, 60_000);
 
     const email = await resolveEmailFromIdentifier(data.identifier);
+    // Key OTP brute-force limit on canonical resolved email so attackers cannot bypass by rotating phone formats
+    checkRateLimit(`recovery-verify:${email}`, 6, 10 * 60_000);
     const publicClient = getPublicSupabaseClient();
 
     let res = await publicClient.auth.verifyOtp({

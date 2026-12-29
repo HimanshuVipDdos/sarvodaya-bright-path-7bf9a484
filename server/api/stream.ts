@@ -1,9 +1,148 @@
+import crypto from 'node:crypto';
 import { defineEventHandler, getQuery, getHeader, setResponseHeader, setResponseStatus, createError } from 'h3';
 import ytdl from '@distube/ytdl-core';
 
 // In-memory cache for resolved direct stream URLs (15 min TTL, bounded size)
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 500;
+const TRUSTED_STREAM_HOSTS = new Set([
+  'sarvodayadhyeta.online',
+  'www.sarvodayadhyeta.online',
+  'sarvodayaadhyeta.in',
+  'www.sarvodayaadhyeta.in',
+]);
+const KNOWN_OWNER_EMAILS = new Set(['hr152830@gmail.com', 'info@sarvodayaadhyeta.in']);
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+function extractYouTubeIdFromValue(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const target = raw.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(target)) return target;
+  const m = target.match(
+    /(?:youtu\.be\/|(?:www\.|m\.|music\.)?youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|e\/|live\/|shorts\/|watch\?.*?v=)|[?&](?:v|vi)=)([a-zA-Z0-9_-]{11})/i,
+  );
+  return m?.[1] ?? null;
+}
+
+function isOwnerEmail(email: string): boolean {
+  const normalized = email.toLowerCase().trim();
+  if (!normalized) return false;
+  if (KNOWN_OWNER_EMAILS.has(normalized)) return true;
+  const envOwners = (process.env.OWNER_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return envOwners.includes(normalized);
+}
+
+function verifyOriginOrReferer(event: any): void {
+  const origin = getHeader(event, 'origin');
+  const referer = getHeader(event, 'referer');
+  const raw = origin || referer;
+  if (!raw) return;
+
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    const requestHost = (getHeader(event, 'host') || '').split(':')[0].toLowerCase();
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const allowed =
+      (requestHost && host === requestHost) ||
+      TRUSTED_STREAM_HOSTS.has(host) ||
+      host.endsWith('.sarvodayadhyeta.online') ||
+      host.endsWith('.sarvodayaadhyeta.in') ||
+      (isLocal && process.env.NODE_ENV !== 'production');
+    if (!allowed) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: 'Forbidden',
+        message: 'Hotlinking protected video streams is not allowed.',
+      });
+    }
+  } catch (err: any) {
+    if (err?.statusCode === 403) throw err;
+    throw createError({ statusCode: 403, statusMessage: 'Forbidden', message: 'Invalid request origin.' });
+  }
+}
+
+function verifyStreamTicket(videoId: string, userId: string, expStr: string, sig: string): boolean {
+  const seed = process.env.STREAM_SIGNING_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!seed || !userId || !expStr || !sig || !/^\d+$/.test(expStr)) return false;
+  const expSec = Number(expStr);
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(expSec) || expSec < nowSec || expSec > nowSec + 3600) return false;
+  const key = crypto.createHmac('sha256', seed).update('sarvodaya-stream-ticket-v1').digest();
+  const expected = crypto.createHmac('sha256', key).update(`${videoId}:${userId}:${expStr}`).digest('base64url');
+  const a = Buffer.from(expected);
+  const b = Buffer.from(sig);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isPrivateOrBlockedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+  // IPv4 private / loopback / link-local / CGNAT
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  // IPv6 loopback / unique-local / link-local / IPv4-mapped
+  if (host.includes(':')) {
+    if (host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80') || host.startsWith('::ffff:')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function assertSafeStreamUrl(rawUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw createError({ statusCode: 502, statusMessage: 'Bad Gateway', message: 'Invalid upstream stream URL.' });
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || isPrivateOrBlockedHost(parsed.hostname)) {
+    throw createError({ statusCode: 502, statusMessage: 'Bad Gateway', message: 'Blocked unsafe upstream stream target.' });
+  }
+  return parsed.toString();
+}
+
+async function fetchSafeUpstream(rawUrl: string, headers: Record<string, string>, maxRedirects = 3): Promise<Response> {
+  let currentUrl = assertSafeStreamUrl(rawUrl);
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const res = await fetch(currentUrl, { headers, redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (!location || hop === maxRedirects) {
+        throw createError({ statusCode: 502, statusMessage: 'Bad Gateway', message: 'Too many upstream redirects.' });
+      }
+      currentUrl = assertSafeStreamUrl(new URL(location, currentUrl).toString());
+      continue;
+    }
+    return res;
+  }
+  throw createError({ statusCode: 502, statusMessage: 'Bad Gateway', message: 'Upstream redirect limit reached.' });
+}
 
 const PUBLIC_RESOLVERS = [
   'https://pipedapi.kavin.rocks',
@@ -33,12 +172,25 @@ function setResolvedCache(videoId: string, entry: ResolvedProxyTarget) {
 
 async function verifyStreamAuthorization(event: any, videoId: string): Promise<void> {
   const query = getQuery(event);
+  const ticketUser = typeof query.u === 'string' ? query.u.trim() : '';
+  const ticketExp = typeof query.exp === 'string' ? query.exp.trim() : '';
+  const ticketSig = typeof query.sig === 'string' ? query.sig.trim() : '';
+
+  // Preferred: short-lived HMAC-signed ticket bound to (videoId, userId, exp)
+  if (ticketUser && ticketExp && ticketSig) {
+    if (!verifyStreamTicket(videoId, ticketUser, ticketExp, ticketSig)) {
+      throw createError({
+        statusCode: 401,
+        statusMessage: 'Unauthorized',
+        message: 'Invalid or expired stream ticket.',
+      });
+    }
+    return;
+  }
+
+  // Fallback: Authorization Bearer JWT (never accept raw session JWT in query string)
   const authHeader = getHeader(event, 'authorization') || '';
-  const token = authHeader.startsWith('Bearer ')
-    ? authHeader.slice(7).trim()
-    : typeof query.t === 'string'
-      ? query.t.trim()
-      : '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
   if (!token || token.split('.').length !== 3) {
     throw createError({
@@ -73,25 +225,29 @@ async function verifyStreamAuthorization(event: any, videoId: string): Promise<v
   }
   const userId = userRes.user.id;
 
-  // Admins and teachers may stream all platform videos
+  // Admins, teachers, and confirmed owners may stream all platform videos
   const { data: roles } = await admin
     .from('user_roles')
     .select('role')
     .eq('user_id', userId);
   const isStaff = (roles ?? []).some((r: any) => r.role === 'admin' || r.role === 'teacher');
   const email = (userRes.user.email || '').toLowerCase().trim();
-  const isOwner = ['hr152830@gmail.com', 'info@sarvodayaadhyeta.in'].includes(email);
+  const isOwner = isOwnerEmail(email) && Boolean(userRes.user.email_confirmed_at);
   if (isStaff || isOwner) return;
 
-  // Otherwise require active enrollment in a batch that owns this videoId
+  // Escape SQL LIKE wildcards (%, _, \) AND verify exact extracted 11-char YouTube ID match
+  const pattern = `%${escapeLike(videoId)}%`;
   const [{ data: lectures }, { data: liveClasses }] = await Promise.all([
-    admin.from('lectures').select('batch_id, video_url').ilike('video_url', `%${videoId}%`).limit(20),
-    admin.from('live_classes').select('batch_id, youtube_url').ilike('youtube_url', `%${videoId}%`).limit(20),
+    admin.from('lectures').select('batch_id, video_url').ilike('video_url', pattern).limit(30),
+    admin.from('live_classes').select('batch_id, youtube_url').ilike('youtube_url', pattern).limit(30),
   ]);
 
   const batchIds = Array.from(
     new Set(
-      [...(lectures ?? []), ...(liveClasses ?? [])]
+      [
+        ...(lectures ?? []).filter((r: any) => extractYouTubeIdFromValue(r.video_url) === videoId),
+        ...(liveClasses ?? []).filter((r: any) => extractYouTubeIdFromValue(r.youtube_url) === videoId),
+      ]
         .map((r: any) => r.batch_id)
         .filter(Boolean),
     ),
@@ -105,20 +261,23 @@ async function verifyStreamAuthorization(event: any, videoId: string): Promise<v
     });
   }
 
-  const { data: enrollment } = await admin
+  const { data: enrollments } = await admin
     .from('enrollments')
-    .select('id')
+    .select('id, expires_at')
     .eq('user_id', userId)
     .in('batch_id', batchIds)
-    .in('status', ['active', 'approved'])
-    .limit(1)
-    .maybeSingle();
+    .in('status', ['active', 'approved']);
 
-  if (!enrollment?.id) {
+  const now = Date.now();
+  const hasValidEnrollment = (enrollments ?? []).some(
+    (e: any) => !e.expires_at || new Date(e.expires_at).getTime() >= now,
+  );
+
+  if (!hasValidEnrollment) {
     throw createError({
       statusCode: 403,
       statusMessage: 'Forbidden',
-      message: 'Active batch enrollment required to stream this video.',
+      message: 'Active non-expired batch enrollment required to stream this video.',
     });
   }
 }
@@ -238,6 +397,9 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // Reject cross-origin hotlinking attempts
+  verifyOriginOrReferer(event);
+
   // Enforce authenticated + actively enrolled batch access before resolving/proxying video
   await verifyStreamAuthorization(event, videoId);
 
@@ -265,9 +427,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const upstreamRes = await fetch(target.url, {
-      headers: upstreamHeaders,
-    });
+    const upstreamRes = await fetchSafeUpstream(target.url, upstreamHeaders);
 
     if (!upstreamRes.ok && upstreamRes.status !== 206) {
       throw createError({
@@ -290,6 +450,8 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, 'Content-Disposition', 'inline');
     setResponseHeader(event, 'X-Content-Type-Options', 'nosniff');
     setResponseHeader(event, 'X-Download-Options', 'noopen');
+    setResponseHeader(event, 'X-Frame-Options', 'DENY');
+    setResponseHeader(event, 'Referrer-Policy', 'no-referrer');
 
     const contentLength = upstreamRes.headers.get('content-length');
     if (contentLength) setResponseHeader(event, 'Content-Length', contentLength);

@@ -258,7 +258,7 @@ export function TheaterModal({
       <div className="flex-1 min-h-0 overflow-y-auto">
         {panelMode === "chat" ? (
           isLive && (liveClassId || currentLecture?.id) ? (
-            <LiveChat liveClassId={(liveClassId || currentLecture?.id)!} canModerate={true} className="h-full rounded-none border-0" />
+            <LiveChat liveClassId={(liveClassId || currentLecture?.id)!} canModerate={false} className="h-full rounded-none border-0" />
           ) : (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center text-zinc-400 select-none">
               <MessageCircle className="h-10 w-10 text-zinc-600 mb-3" />
@@ -615,6 +615,16 @@ export function TheaterModal({
                 referrerPolicy="no-referrer"
                 className="w-full h-full border-0 bg-white"
                 allow="autoplay"
+              />
+              {/* Deter one-click Google Drive / Docs pop-out icon in top-right corner */}
+              <div
+                aria-hidden="true"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+                className="absolute top-0 right-0 z-[26] h-14 w-16 bg-transparent cursor-default"
               />
               <DynamicWatermark variant="tiled" />
             </div>

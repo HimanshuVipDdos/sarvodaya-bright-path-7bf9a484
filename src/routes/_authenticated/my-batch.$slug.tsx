@@ -1189,21 +1189,13 @@ function BatchPortal() {
                         </div>
                         {pdfUrl && (
                           <div className="flex items-center gap-2 shrink-0">
-                            <a
-                              href={pdfUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 text-xs font-bold shadow-xs"
+                            <button
+                              type="button"
+                              onClick={() => openDoc(pdfUrl, m.title)}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 text-xs font-bold shadow-xs transition cursor-pointer"
                             >
-                              View PDF
-                            </a>
-                            <a
-                              href={pdfUrl}
-                              download
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 text-xs font-bold"
-                            >
-                              Download
-                            </a>
+                              View Protected PDF
+                            </button>
                           </div>
                         )}
                       </div>

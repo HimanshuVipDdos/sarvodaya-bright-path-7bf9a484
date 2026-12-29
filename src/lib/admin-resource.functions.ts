@@ -36,60 +36,15 @@ const adminDeleteResourceSchema = z
   })
   .strict();
 
-const KNOWN_OWNER_EMAILS = [
-  "hr152830@gmail.com",
-  "info@sarvodayaadhyeta.in",
-];
-
 export const adminSaveResource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => adminSaveResourceSchema.parse(input))
   .handler(async ({ data: input, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // 1. Verify caller is admin or owner
-    let isAuthorized = false;
-
-    // A) Check RPC has_role
-    try {
-      const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
-      if (isAdminRpc) isAuthorized = true;
-    } catch {
-      // ignore
-    }
-
-    // B) Check user_roles table directly with service role
-    if (!isAuthorized) {
-      const { data: roleRow } = await supabaseAdmin
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", context.userId)
-        .eq("role", "admin")
-        .maybeSingle();
-      if (roleRow) isAuthorized = true;
-    }
-
-    // C) Check caller email against known owner emails
-    let callerEmail = "";
-    try {
-      const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-      callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
-      if (callerEmail && KNOWN_OWNER_EMAILS.includes(callerEmail)) {
-        isAuthorized = true;
-      }
-    } catch {
-      // ignore
-    }
-
-    if (!isAuthorized) {
-      throw new Error("Unauthorized: Only administrators can modify resources.");
-    }
+    const { requireAdminRole } = await import("@/lib/server-security.server");
+    const { supabaseAdmin, isOwner } = await requireAdminRole(context);
 
     // Self-healing: if caller is authorized as owner but missing in user_roles, ensure row exists
-    if (callerEmail && KNOWN_OWNER_EMAILS.includes(callerEmail)) {
+    if (isOwner) {
       try {
         await supabaseAdmin.from("user_roles").upsert(
           { user_id: context.userId, role: "admin" },
@@ -105,6 +60,9 @@ export const adminSaveResource = createServerFn({ method: "POST" })
     // strip the unknown column and retry gracefully instead of failing the whole upload.
     const anyClient = supabaseAdmin as unknown as { from: (t: string) => any };
     const cleanPayload: Record<string, unknown> = { ...input.data };
+    if (input.id) {
+      delete cleanPayload.id;
+    }
 
     for (let attempt = 0; attempt < 5; attempt++) {
       const query = input.id
@@ -138,41 +96,8 @@ export const adminDeleteResource = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => adminDeleteResourceSchema.parse(input))
   .handler(async ({ data: input, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    let isAuthorized = false;
-
-    try {
-      const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
-      if (isAdminRpc) isAuthorized = true;
-    } catch {}
-
-    if (!isAuthorized) {
-      const { data: roleRow } = await supabaseAdmin
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", context.userId)
-        .eq("role", "admin")
-        .maybeSingle();
-      if (roleRow) isAuthorized = true;
-    }
-
-    if (!isAuthorized) {
-      try {
-        const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-        const email = (authUser.user?.email ?? "").toLowerCase().trim();
-        if (email && KNOWN_OWNER_EMAILS.includes(email)) {
-          isAuthorized = true;
-        }
-      } catch {}
-    }
-
-    if (!isAuthorized) {
-      throw new Error("Unauthorized: Only administrators can delete resources.");
-    }
+    const { requireAdminRole } = await import("@/lib/server-security.server");
+    const { supabaseAdmin } = await requireAdminRole(context);
 
     const anyClient = supabaseAdmin as unknown as { from: (t: string) => any };
     const { error } = await anyClient
@@ -187,7 +112,7 @@ export const adminDeleteResource = createServerFn({ method: "POST" })
 const adminBulkQuestionsSchema = z
   .object({
     test_id: z.string().uuid(),
-    rows: z.array(z.record(z.unknown())).min(1),
+    rows: z.array(z.record(z.unknown())).min(1).max(2000),
   })
   .strict();
 
@@ -195,40 +120,8 @@ export const adminBulkInsertQuestions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => adminBulkQuestionsSchema.parse(input))
   .handler(async ({ data: input, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    let isAuthorized = false;
-    try {
-      const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
-        _user_id: context.userId,
-        _role: "admin",
-      });
-      if (isAdminRpc) isAuthorized = true;
-    } catch {}
-
-    if (!isAuthorized) {
-      const { data: roleRow } = await supabaseAdmin
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", context.userId)
-        .eq("role", "admin")
-        .maybeSingle();
-      if (roleRow) isAuthorized = true;
-    }
-
-    if (!isAuthorized) {
-      try {
-        const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-        const email = (authUser.user?.email ?? "").toLowerCase().trim();
-        if (email && KNOWN_OWNER_EMAILS.includes(email)) {
-          isAuthorized = true;
-        }
-      } catch {}
-    }
-
-    if (!isAuthorized) {
-      throw new Error("Unauthorized: Only administrators can upload questions.");
-    }
+    const { requireAdminRole } = await import("@/lib/server-security.server");
+    const { supabaseAdmin } = await requireAdminRole(context);
 
     const sanitizedRows = input.rows.map((r) => ({
       ...r,

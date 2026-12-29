@@ -3,6 +3,7 @@ import katex from "katex";
 import "katex/contrib/mhchem";
 import "katex/dist/katex.min.css";
 import { cn } from "@/lib/utils";
+import { isSafeHttpUrl } from "@/lib/url-safety";
 
 const LATEX_SYMBOLS: Record<string, string> = {
   times: "×",
@@ -407,10 +408,12 @@ export function MathText({
       {imgSegments.map((seg, segIdx) => {
         const imgMatch = seg.match(/^!\[(.*?)\]\((.*?)\)$/);
         if (imgMatch) {
+          const imgUrl = imgMatch[2].trim();
+          if (!isSafeHttpUrl(imgUrl)) return null;
           return (
             <img
               key={`img-${segIdx}`}
-              src={imgMatch[2]}
+              src={imgUrl}
               alt={imgMatch[1] || "Question image"}
               className="max-w-full max-h-[320px] object-contain rounded-lg shadow-sm my-2 inline-block"
             />

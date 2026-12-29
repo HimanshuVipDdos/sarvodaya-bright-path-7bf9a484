@@ -211,14 +211,18 @@ export const adminBanOrRemoveStudent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => banActionSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Error("Forbidden");
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { requireAdminRole, isTargetAdminOrOwner } = await import(
+      "@/lib/server-security.server"
+    );
+    const { supabaseAdmin, isOwner: isOwnerCaller } = await requireAdminRole(context);
     const now = Date.now();
+
+    if (data.action !== "unban") {
+      const target = await isTargetAdminOrOwner(supabaseAdmin, data.userId);
+      if ((target.isOwner || target.isAdmin) && !isOwnerCaller) {
+        throw new Error("Forbidden: Cannot ban or remove an owner or fellow admin.");
+      }
+    }
 
     if (data.action === "remove_from_batch") {
       if (data.streamId) {

@@ -18,7 +18,7 @@ const submitUpiSchema = z.object({
 const reviewUpiSchema = z.object({
   enrollment_id: z.string().uuid("Invalid enrollment ID"),
   decision: z.enum(["approve", "reject"]),
-  rejection_reason: z.string().trim().optional(),
+  rejection_reason: z.string().trim().max(300).optional(),
 });
 
 export const getMyBatchEnrollmentStatus = createServerFn({ method: "GET" })
@@ -40,6 +40,8 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => submitUpiSchema.parse(input))
   .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import("@/lib/server-security.server");
+    checkRateLimit(`upi-submit:${context.userId}`, 5, 15 * 60_000);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // 1. Fetch authoritative batch price
@@ -91,10 +93,11 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
         (!Array.isArray(promo.batch_ids) || promo.batch_ids.length === 0 || promo.batch_ids.includes(data.batch_id))
       ) {
         appliedPromoRow = promo;
+        const safeVal = Math.max(0, Number(promo.discount_value) || 0);
         const disc =
           promo.discount_type === "percent"
-            ? Math.min(finalAmount, Math.round((finalAmount * promo.discount_value) / 100))
-            : Math.min(finalAmount, promo.discount_value);
+            ? Math.min(finalAmount, Math.round((finalAmount * Math.min(100, safeVal)) / 100))
+            : Math.min(finalAmount, safeVal);
         finalAmount = Math.max(1, finalAmount - disc);
       }
     }
@@ -125,13 +128,8 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
       throw new Error(upErr.message);
     }
 
-    if (appliedPromoRow) {
-      await (supabaseAdmin as any)
-        .from("promo_codes")
-        .update({ used_count: (appliedPromoRow.used_count || 0) + 1 })
-        .eq("id", appliedPromoRow.id);
-    }
-
+    // NOTE: Promo `used_count` is incremented upon admin approval (not on unverified
+    // pending submissions) so attackers cannot exhaust promo codes with fake UTRs.
     return {
       ok: true,
       enrollment: upserted,
@@ -204,7 +202,7 @@ export const reviewUpiEnrollment = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: existing, error: fetchErr } = await (supabaseAdmin.from("enrollments") as any)
-      .select("id, batch_id, amount_paid_inr, status")
+      .select("id, batch_id, amount_paid_inr, status, payment_ref")
       .eq("id", data.enrollment_id)
       .maybeSingle();
 
@@ -248,6 +246,31 @@ export const reviewUpiEnrollment = createServerFn({ method: "POST" })
         })
         .eq("id", data.enrollment_id);
       if (fallbackErr) throw new Error(fallbackErr.message);
+    }
+
+    // Increment promo usage on approval (with optimistic compare-and-swap on used_count)
+    if (existing.status !== "active" && typeof existing.payment_ref === "string" && existing.payment_ref.startsWith("PROMO:")) {
+      const promoCode = existing.payment_ref.slice("PROMO:".length).trim().toUpperCase();
+      if (promoCode) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const { data: promo } = await (supabaseAdmin as any)
+            .from("promo_codes")
+            .select("id, used_count, max_uses")
+            .eq("code", promoCode)
+            .maybeSingle();
+          if (!promo) break;
+          const prevCount = Number(promo.used_count) || 0;
+          if (promo.max_uses && prevCount >= Number(promo.max_uses)) break;
+          const { data: updatedPromo } = await (supabaseAdmin as any)
+            .from("promo_codes")
+            .update({ used_count: prevCount + 1 })
+            .eq("id", promo.id)
+            .eq("used_count", prevCount)
+            .select("id")
+            .maybeSingle();
+          if (updatedPromo?.id) break;
+        }
+      }
     }
 
     const { recordEnrollmentTeacherSplitsHelper } = await import("@/lib/teacher-earnings.functions");

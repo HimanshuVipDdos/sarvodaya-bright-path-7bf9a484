@@ -113,7 +113,7 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
 
       if (uid) {
         const [{ data: roles }, myBan] = await Promise.all([
-          supabase.from("user_roles").select("role").eq("user_id", uid).eq("role", "admin"),
+          supabase.from("user_roles").select("role").eq("user_id", uid).in("role", ["admin", "teacher"]),
           fetchMyBan().catch(() => null),
         ]);
         setIsCurrentUserAdmin((roles && roles.length > 0) || canModerate);
@@ -357,8 +357,8 @@ export function LiveChat({ liveClassId, canModerate = false, className, onViewSt
     const optimisticMsg: ChatMessage = {
       id: tempId,
       live_class_id: liveClassId,
-      user_id: userId,
-      user_name: userName || "You",
+      user_id: currentUserId || "me",
+      user_name: "You",
       message: trimmed.slice(0, 500),
       created_at: new Date().toISOString(),
     };
