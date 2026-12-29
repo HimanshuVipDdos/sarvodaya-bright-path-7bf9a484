@@ -100,7 +100,6 @@ function AdminLandingSettingsPage() {
           .from("notifications")
           .update({
             body: payload.body,
-            updated_at: new Date().toISOString(),
           })
           .eq("id", record.id);
         if (error) throw error;
