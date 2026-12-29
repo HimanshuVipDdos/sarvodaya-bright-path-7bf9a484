@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { listAllComplaints, updateComplaintStatus } from "@/lib/support-promo.functions";
+import { listAllSupportTickets, updateSupportTicketStatus } from "@/lib/support-promo.functions";
 
 export const Route = createFileRoute("/_authenticated/support-desk")({
   component: SupportDeskPage,
@@ -47,7 +47,7 @@ function SupportDeskPage() {
 
   const { data: tickets = [], isLoading } = useQuery({
     queryKey: ["support-desk-tickets"],
-    queryFn: async () => (await listAllComplaints()) ?? [],
+    queryFn: async () => (await listAllSupportTickets()) ?? [],
   });
 
   const filtered = useMemo(() => {
@@ -71,7 +71,7 @@ function SupportDeskPage() {
 
   const actionMutation = useMutation({
     mutationFn: async (vars: { id: string; status: string; adminReply?: string }) => {
-      await updateComplaintStatus({
+      await updateSupportTicketStatus({
         data: {
           id: vars.id,
           status: vars.status,
