@@ -371,7 +371,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <MaintenanceGate pathname={pathname}>
-      <div className={isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") || pathname.startsWith("/support-desk") ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-16 md:pb-0"}>
+      <div className={isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") || pathname.startsWith("/support-desk") ? "flex min-h-screen flex-col" : "flex min-h-screen flex-col pb-24 md:pb-0"}>
         {isTakingTest || pathname.startsWith("/admin") || pathname.startsWith("/teacher") || pathname.startsWith("/support-desk") ? (
           <div className="flex-1">
             <Outlet />

@@ -19,6 +19,7 @@ import {
   X,
   MessageSquare,
   LifeBuoy,
+  Headphones,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ const ADMIN_SECTIONS = [
       { to: "/admin/broadcast", label: "Broadcast & Mail", icon: Megaphone },
       { to: "/admin/support-promos", label: "Support & Promos", icon: MessageSquare },
       { to: "/admin/student-support", label: "Student Support", icon: LifeBuoy },
+      { to: "/support-desk", label: "Care Desk CRM", icon: Headphones },
       { to: "/admin/landing-settings", label: "Site Settings", icon: Settings },
     ],
   },
