@@ -31,13 +31,8 @@ export const getBatchStudentsForMail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({ batchId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Error("Forbidden");
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { requireAdminRole } = await import("@/lib/server-security.server");
+    const { supabaseAdmin } = await requireAdminRole(context);
     const { data: enrollments, error: enrErr } = await (supabaseAdmin.from("enrollments") as any)
       .select("user_id")
       .eq("batch_id", data.batchId)
@@ -62,11 +57,9 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => broadcastSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", {
-      _user_id: context.userId,
-      _role: "admin",
-    });
-    if (!isAdmin) throw new Error("Forbidden");
+    const { requireAdminRole, checkRateLimit } = await import("@/lib/server-security.server");
+    const { supabaseAdmin } = await requireAdminRole(context);
+    checkRateLimit(`broadcast-email:${context.userId}`, 10, 60_000);
 
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) {
@@ -79,8 +72,6 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
       process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
     const isNoReply = data.audience === "student";
     const fromEmail = isNoReply ? getNoReplyFromEmail(platformFromEmail) : platformFromEmail;
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let targetEmails: string[] = [];
 
@@ -218,6 +209,15 @@ export const sendGuaranteedPasswordResetEmail = createServerFn({ method: "POST" 
       .parse(input),
   )
   .handler(async ({ data }) => {
+    const { sanitizeRedirectUrl, checkRateLimit, escapeHtml } = await import(
+      "@/lib/server-security.server"
+    );
+    const email = data.email.trim().toLowerCase();
+
+    // Prevent email bombing / Resend quota drain (max 3 requests per email per 15 min)
+    checkRateLimit(`pwd-reset:${email}`, 3, 15 * 60_000);
+    checkRateLimit(`pwd-reset-global`, 60, 60_000);
+
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) {
       throw new Error("RESEND_API_KEY is not configured on the server.");
@@ -225,21 +225,32 @@ export const sendGuaranteedPasswordResetEmail = createServerFn({ method: "POST" 
     const fromEmail =
       process.env.RESEND_FROM_EMAIL || "Sarvodaya Adhyeta <info@sarvodayadhyeta.online>";
 
+    const safeRedirectTo = sanitizeRedirectUrl(
+      data.redirectTo,
+      "https://www.sarvodayadhyeta.online/reset-password",
+    );
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const email = data.email.trim().toLowerCase();
 
     const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
       type: "recovery",
       email,
       options: {
-        redirectTo: data.redirectTo || "https://www.sarvodayadhyeta.online/reset-password",
+        redirectTo: safeRedirectTo,
       },
     });
-    if (linkErr) throw new Error(linkErr.message);
+    // Avoid email enumeration: if the email does not exist, still return ok silently
+    if (linkErr) {
+      const msg = (linkErr.message || "").toLowerCase();
+      if (msg.includes("not found") || msg.includes("no user") || msg.includes("invalid")) {
+        return { ok: true };
+      }
+      throw new Error("Could not process password reset request.");
+    }
 
     const actionLink = linkData?.properties?.action_link;
     if (!actionLink) {
-      throw new Error("Could not generate password reset link.");
+      return { ok: true };
     }
 
     const html = `
@@ -252,7 +263,7 @@ export const sendGuaranteedPasswordResetEmail = createServerFn({ method: "POST" 
           Click the button below to set a new password for your Sarvodaya Adhyeta account:
         </p>
         <div style="margin:24px 0;">
-          <a href="${actionLink}" style="display:inline-block;background:#4f46e5;color:#ffffff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;text-decoration:none;">
+          <a href="${escapeHtml(actionLink)}" style="display:inline-block;background:#4f46e5;color:#ffffff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;text-decoration:none;">
             Reset Password
           </a>
         </div>

@@ -1,37 +1,115 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { DEFAULT_RESET_REDIRECT } from "@/lib/url-safety";
 
-function getServiceClient() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) {
-    throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY on server");
-  }
-  return createClient(url, key, { auth: { persistSession: false } });
+const KNOWN_OWNER_EMAILS = [
+  "hr152830@gmail.com",
+  "info@sarvodayaadhyeta.in",
+];
+
+function getOwnerEmails(): Set<string> {
+  const envOwners = (process.env.OWNER_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set([...KNOWN_OWNER_EMAILS, ...envOwners]);
 }
 
-export const adminSendPasswordReset = createServerFn({ method: "POST" })
-  .inputValidator((d: { email: string }) => {
-    if (!d?.email || !d.email.includes("@")) throw new Error("Valid email required");
-    return { email: d.email.trim() };
+async function verifyAdminCaller(context: { userId: string; supabase: any }) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  let isAuthorized = false;
+
+  try {
+    const { data: isAdminRpc } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (isAdminRpc) isAuthorized = true;
+  } catch {
+    // ignore
+  }
+
+  if (!isAuthorized) {
+    const { data: roleRow } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleRow) isAuthorized = true;
+  }
+
+  let callerEmail = "";
+  try {
+    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    callerEmail = (authUser.user?.email ?? "").toLowerCase().trim();
+    if (callerEmail && getOwnerEmails().has(callerEmail)) {
+      isAuthorized = true;
+    }
+  } catch {
+    // ignore
+  }
+
+  if (!isAuthorized) {
+    throw new Error("Unauthorized: Only administrators can perform account recovery actions.");
+  }
+
+  return {
+    supabaseAdmin,
+    callerEmail,
+    isOwnerCaller: Boolean(callerEmail && getOwnerEmails().has(callerEmail)),
+  };
+}
+
+const resetSchema = z
+  .object({
+    email: z.string().trim().email("Valid email required").max(254),
   })
-  .handler(async ({ data }) => {
-    const supabase = getServiceClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(data.email);
+  .strict();
+
+const userIdSchema = z
+  .object({
+    userId: z.string().uuid("Valid userId UUID required"),
+  })
+  .strict();
+
+const recoverEmailSchema = z
+  .object({
+    userId: z.string().uuid("Valid userId UUID required"),
+    newEmail: z.string().trim().email("Valid new email required").max(254),
+  })
+  .strict();
+
+export const adminSendPasswordReset = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => resetSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await verifyAdminCaller(context);
+    const email = data.email.toLowerCase();
+    const { error } = await supabaseAdmin.auth.resetPasswordForEmail(email, {
+      redirectTo: DEFAULT_RESET_REDIRECT,
+    });
     if (error) throw new Error(error.message);
-    return { ok: true, message: `Password reset link sent to ${data.email}` };
+    return { ok: true, message: `Password reset link sent to ${email}` };
   });
 
 export const adminForceLogoutAll = createServerFn({ method: "POST" })
-  .inputValidator((d: { userId: string }) => {
-    if (!d?.userId) throw new Error("Valid userId required");
-    return { userId: d.userId };
-  })
-  .handler(async ({ data }) => {
-    const supabase = getServiceClient();
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => userIdSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, isOwnerCaller } = await verifyAdminCaller(context);
+
+    // Protect primary founder/owner accounts from non-owner force logout
+    const { data: targetUser } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const targetEmail = (targetUser?.user?.email ?? "").toLowerCase().trim();
+    if (targetEmail && getOwnerEmails().has(targetEmail) && !isOwnerCaller) {
+      throw new Error("Forbidden: Cannot revoke primary owner sessions.");
+    }
+
     // supabase.auth.admin.signOut expects a JWT, not a UUID.
     // Applying a 1s ban briefly invalidates active sessions via GoTrue Admin API.
-    const { error } = await supabase.auth.admin.updateUserById(data.userId, {
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
       ban_duration: "1s",
     });
     if (error) throw new Error(error.message);
@@ -39,33 +117,42 @@ export const adminForceLogoutAll = createServerFn({ method: "POST" })
   });
 
 export const adminRecoverEmail = createServerFn({ method: "POST" })
-  .inputValidator((d: { userId: string; newEmail: string }) => {
-    if (!d?.userId || !d?.newEmail || !d.newEmail.includes("@")) {
-      throw new Error("Valid userId and newEmail required");
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => recoverEmailSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin, isOwnerCaller } = await verifyAdminCaller(context);
+    const newEmail = data.newEmail.toLowerCase();
+
+    // Protect primary founder/owner accounts from email reassignment by non-owners
+    const { data: targetUser } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    const targetEmail = (targetUser?.user?.email ?? "").toLowerCase().trim();
+    if (targetEmail && getOwnerEmails().has(targetEmail) && !isOwnerCaller) {
+      throw new Error("Forbidden: Primary owner email cannot be changed by another admin.");
     }
-    return { userId: d.userId, newEmail: d.newEmail.trim() };
-  })
-  .handler(async ({ data }) => {
-    const supabase = getServiceClient();
-    const { data: existing } = await supabase
+
+    const { data: existing } = await supabaseAdmin
       .from("profiles")
       .select("id, full_name, email")
-      .ilike("email", data.newEmail)
+      .ilike("email", newEmail)
       .neq("id", data.userId)
       .maybeSingle();
     if (existing?.id) {
       throw new Error(
-        `This email is already linked to another account (${existing.full_name || existing.email}). Please use a unique email.`
+        `This email is already linked to another account (${existing.full_name || existing.email}). Please use a unique email.`,
       );
     }
-    const { error } = await supabase.auth.admin.updateUserById(data.userId, {
-      email: data.newEmail,
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
+      email: newEmail,
       email_confirm: true,
     });
     if (error) throw new Error(error.message);
-    await supabase.auth.admin.updateUserById(data.userId, { ban_duration: "1s" }).catch(() => {});
+    await (supabaseAdmin.from("profiles") as any)
+      .update({ email: newEmail })
+      .eq("id", data.userId)
+      .catch(() => {});
+    await supabaseAdmin.auth.admin.updateUserById(data.userId, { ban_duration: "1s" }).catch(() => {});
     return {
       ok: true,
-      message: `Email recovered to ${data.newEmail} and all previous sessions revoked.`,
+      message: `Email recovered to ${newEmail} and all previous sessions revoked.`,
     };
   });

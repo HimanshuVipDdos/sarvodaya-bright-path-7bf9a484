@@ -15,10 +15,10 @@ const submitCbtSchema = z.object({
   bookmarked_question_ids: z.array(z.string()).optional(),
   proctoring_logs: z.array(z.object({
     question_number: z.number(),
-    question_id: z.string().optional(),
-    reason: z.string(),
-    timestamp: z.string(),
-  })).optional(),
+    question_id: z.string().max(80).optional(),
+    reason: z.string().max(240),
+    timestamp: z.string().max(80),
+  })).max(200).optional(),
 }).strict();
 
 export const syncCbtAttemptProgress = createServerFn({ method: "POST" })
@@ -155,7 +155,7 @@ export const startCbtAttempt = createServerFn({ method: "POST" })
       }
     }
 
-    const selectCols = isEffectivePractice
+    const selectCols = testType === "practice"
       ? "id,question_text,option_a,option_b,option_c,option_d,correct_option,marks,sort_order,topic"
       : "id,question_text,option_a,option_b,option_c,option_d,marks,sort_order,topic";
 
@@ -236,6 +236,16 @@ export const gradePracticeReattempt = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    // Verify the caller is authorized to access this test under RLS
+    const { data: accessibleTest, error: accessErr } = await (context.supabase as any)
+      .from("cbt_tests")
+      .select("id")
+      .eq("id", data.test_id)
+      .maybeSingle();
+    if (accessErr || !accessibleTest) {
+      throw new Error("Forbidden: You do not have access to this test.");
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: test } = await (supabaseAdmin as any)
       .from("cbt_tests")

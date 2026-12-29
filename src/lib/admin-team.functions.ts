@@ -331,9 +331,13 @@ export const revokeAdmin = createServerFn({ method: "POST" })
       throw new Error("You cannot revoke your own owner/admin role.");
     }
 
+    const envOwners = (process.env.OWNER_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
     const { data: authTarget } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
     const targetEmail = (authTarget?.user?.email ?? "").toLowerCase().trim();
-    if (targetEmail && KNOWN_OWNER_EMAILS.includes(targetEmail)) {
+    if (targetEmail && (KNOWN_OWNER_EMAILS.includes(targetEmail) || envOwners.includes(targetEmail))) {
       throw new Error("Primary founder/owner admin access cannot be revoked.");
     }
 
@@ -353,8 +357,19 @@ export const toggleUserAdminRole = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await verifyAdminCaller(context);
 
-    if (!data.make_admin && data.user_id === context.userId) {
-      throw new Error("You cannot revoke your own admin role.");
+    if (!data.make_admin) {
+      if (data.user_id === context.userId) {
+        throw new Error("You cannot revoke your own admin role.");
+      }
+      const envOwners = (process.env.OWNER_EMAILS || "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+      const { data: authTarget } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
+      const targetEmail = (authTarget?.user?.email ?? "").toLowerCase().trim();
+      if (targetEmail && (KNOWN_OWNER_EMAILS.includes(targetEmail) || envOwners.includes(targetEmail))) {
+        throw new Error("Primary founder/owner admin access cannot be revoked.");
+      }
     }
 
     if (data.make_admin) {

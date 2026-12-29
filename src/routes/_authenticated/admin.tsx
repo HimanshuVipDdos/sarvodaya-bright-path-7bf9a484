@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createFileRoute, Link, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -55,16 +55,6 @@ const ADMIN_SECTIONS = [
 function StandaloneAdminLayout() {
   const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem("sarvodaya_admin_gate") !== "1") {
-        window.location.replace("/");
-      }
-    } catch {
-      window.location.replace("/");
-    }
-  }, []);
 
   const navContent = (
     <>
@@ -195,7 +185,7 @@ function StandaloneAdminLayout() {
   );
 }
 
-// This layout route strictly protects all /admin/* routes
+// This layout route strictly protects all /admin/* routes via server-verified role check
 export const Route = createFileRoute("/_authenticated/admin")({
   beforeLoad: async () => {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -206,14 +196,16 @@ export const Route = createFileRoute("/_authenticated/admin")({
     }
     if (!user) throw redirect({ to: "/auth" });
 
-    // Verify admin or teacher role
-    const { data: roles, error } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id);
-
-    if (error || !roles?.some(r => r.role === "admin" || r.role === "teacher")) {
-      // If neither admin nor teacher, kick back to student dashboard
+    try {
+      const { getMyAdminStatus } = await import("@/lib/admin-team.functions");
+      const status = await getMyAdminStatus();
+      if (!status?.isAdmin && !status?.isTeacher) {
+        throw redirect({ to: "/dashboard" });
+      }
+    } catch (err) {
+      // Re-throw TanStack Router redirects
+      if (err && typeof err === "object" && "options" in err) throw err;
+      // Fail closed on server verification errors
       throw redirect({ to: "/dashboard" });
     }
   },

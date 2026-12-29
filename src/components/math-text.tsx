@@ -344,7 +344,7 @@ function renderKatexToSpan(tex: string, displayMode: boolean, key: string) {
       displayMode,
       throwOnError: false,
       strict: false,
-      trust: true,
+      trust: false,
     });
     if (displayMode) {
       return (

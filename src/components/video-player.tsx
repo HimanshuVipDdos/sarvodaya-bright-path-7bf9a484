@@ -23,7 +23,13 @@ import { useVideoFullscreen } from "@/hooks/use-video-fullscreen";
 import { cn, getStorageUrl } from "@/lib/utils";
 import { resolveVideoStream, type ResolvedStream } from "@/lib/stream-resolver";
 import { supabase } from "@/integrations/supabase/client";
-import { useDevToolsGuard, DevToolsSecurityOverlay } from "./video-security";
+import { useDevToolsGuard, DevToolsSecurityOverlay, DynamicWatermark } from "./video-security";
+
+const ALLOWED_YT_ORIGINS = new Set([
+  "https://www.youtube.com",
+  "https://www.youtube-nocookie.com",
+  "https://youtube.com",
+]);
 
 function decodeHtmlEntities(input: string): string {
   return input
@@ -559,7 +565,7 @@ function CustomYouTubePlayer({
     try {
       iframeRef.current?.contentWindow?.postMessage(
         JSON.stringify({ event: "command", func, args }),
-        "*"
+        "https://www.youtube-nocookie.com"
       );
     } catch {}
   }, []);
@@ -657,7 +663,8 @@ function CustomYouTubePlayer({
   // Listen for YouTube postMessage events (onReady, infoDelivery, stateChange, onError)
   useEffect(() => {
     const handleMsg = (e: MessageEvent) => {
-      if (typeof e.origin === "string" && !e.origin.includes("youtube")) return;
+      if (!ALLOWED_YT_ORIGINS.has(e.origin)) return;
+      if (!iframeRef.current || e.source !== iframeRef.current.contentWindow) return;
       try {
         const d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
         if (!d) return;
@@ -666,7 +673,10 @@ function CustomYouTubePlayer({
           setReady(true);
           setYtApiStalled(false);
           try {
-            iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
+            iframeRef.current?.contentWindow?.postMessage(
+              JSON.stringify({ event: "listening" }),
+              "https://www.youtube-nocookie.com",
+            );
           } catch {}
           if (pendingPlayRef.current) {
             pendingPlayRef.current = false;
@@ -715,7 +725,10 @@ function CustomYouTubePlayer({
 
   const initYTPlayer = useCallback(() => {
     try {
-      iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "listening" }),
+        "https://www.youtube-nocookie.com",
+      );
     } catch {}
 
     const w = typeof window !== "undefined" ? (window as any) : null;
@@ -838,7 +851,10 @@ function CustomYouTubePlayer({
   useEffect(() => {
     const pollInterval = window.setInterval(() => {
       try {
-        iframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*");
+        iframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "listening" }),
+          "https://www.youtube-nocookie.com",
+        );
       } catch {}
 
       try {
@@ -1241,10 +1257,13 @@ function CustomYouTubePlayer({
   const remainingTime = Math.max(0, duration - displayTime);
 
   const cleanId = (videoId || "").trim();
+  const isValidId = /^[a-zA-Z0-9_-]{11}$/.test(cleanId);
   const originParam = typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : "";
-  const embedSrc = `https://www.youtube-nocookie.com/embed/${cleanId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`;
+  const embedSrc = isValidId
+    ? `https://www.youtube-nocookie.com/embed/${cleanId}?autoplay=0&controls=0&disablekb=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1&enablejsapi=1&fs=0${initialTime && initialTime > 0 ? `&start=${Math.floor(initialTime)}` : ""}${originParam ? `&origin=${originParam}` : ""}`
+    : "";
 
-  if (!cleanId || cleanId.length < 5) {
+  if (!isValidId) {
     return (
       <div className="relative flex h-full w-full flex-col items-center justify-center bg-zinc-950 p-6 text-center text-white select-none">
         <AlertTriangle className="h-10 w-10 text-amber-400 mb-3" />
@@ -1328,6 +1347,9 @@ function CustomYouTubePlayer({
 
       {/* Real-time DevTools Blackout Security Overlay */}
       {isDevToolsOpen && <DevToolsSecurityOverlay />}
+
+      {/* Forensic Drifting Student Watermark */}
+      <DynamicWatermark variant="floating" onTamperDetected={handleDevToolsDetected} />
 
       {/* 1. INITIAL COVER BEFORE START: 100% Zero YouTube Splash & Zero YouTube Play Button */}
       {!hasStarted && (
@@ -2517,6 +2539,9 @@ function CustomHtml5Player({
       {/* Real-time DevTools Blackout Security Overlay */}
       {isDevToolsOpen && <DevToolsSecurityOverlay />}
 
+      {/* Forensic Drifting Student Watermark */}
+      <DynamicWatermark variant="floating" />
+
       {/* Gesture Ripple Animations (Double tap left/right) */}
       <AnimatePresence>
         {seekRipple === "left" && (
@@ -3044,6 +3069,7 @@ function BunnyEmbedPlayer({
   scheduledAt?: string | null;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const { isDevToolsOpen, handleContextMenu } = useDevToolsGuard();
   const isSimulive = Boolean(isLive && scheduledAt);
   const srcWithParams = useMemo(() => {
     if (!isSimulive) return embedUrl;
@@ -3125,15 +3151,22 @@ function BunnyEmbedPlayer({
   }, [isSimulive, scheduledAt, srcWithParams]);
 
   return (
-    <iframe
-      ref={iframeRef}
-      src={srcWithParams}
-      title={title || "Video Lecture"}
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-      allowFullScreen
-      referrerPolicy="no-referrer"
-      className="w-full h-full border-0"
-    />
+    <div
+      className="protected-content relative w-full h-full bg-black select-none overflow-hidden"
+      onContextMenu={handleContextMenu}
+    >
+      <iframe
+        ref={iframeRef}
+        src={srcWithParams}
+        title={title || "Video Lecture"}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowFullScreen
+        referrerPolicy="no-referrer"
+        className="w-full h-full border-0"
+      />
+      <DynamicWatermark variant="floating" />
+      {isDevToolsOpen && <DevToolsSecurityOverlay />}
+    </div>
   );
 }
 
@@ -3191,14 +3224,28 @@ export function VideoPlayer({
   const displayTitle = title || embedInfo?.extractedTitle;
   const displaySubtitle = subtitle || (embedInfo?.isSpoilShield ? "SpoilShield" : undefined);
 
+  const [streamToken, setStreamToken] = useState<string>("");
+
   useEffect(() => {
     setStreamMode("youtube");
     setDirectTried(false);
     setFallbackTime(0);
   }, [src]);
 
-  const directStreamUrl = embedInfo?.type === "youtube" && embedInfo.videoId
-    ? `/api/stream?v=${embedInfo.videoId}`
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session?.access_token) {
+        setStreamToken(data.session.access_token);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [src]);
+
+  const directStreamUrl = embedInfo?.type === "youtube" && embedInfo.videoId && streamToken
+    ? `/api/stream?v=${embedInfo.videoId}&t=${encodeURIComponent(streamToken)}`
     : null;
 
   if (!src?.trim()) {
@@ -3239,17 +3286,26 @@ export function VideoPlayer({
             scheduledAt={scheduledAt}
           />
         ) : embedInfo.type === "drive" ? (
-          <iframe
-            src={embedInfo.embedUrl}
-            title={displayTitle || "Video Lecture"}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="origin"
-            className="w-full h-full border-0"
-          />
+          <div
+            className="protected-content relative w-full h-full bg-black select-none overflow-hidden"
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <iframe
+              src={embedInfo.embedUrl}
+              title={displayTitle || "Video Lecture"}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="origin"
+              className="w-full h-full border-0"
+            />
+            <DynamicWatermark variant="floating" />
+          </div>
         ) : embedInfo.type === "youtube" && embedInfo.videoId ? (
           streamMode === "standard" ? (
-            <div className="relative w-full h-full bg-black overflow-hidden">
+            <div
+              className="protected-content relative w-full h-full bg-black overflow-hidden select-none"
+              onContextMenu={(e) => e.preventDefault()}
+            >
               <iframe
                 key={`std-${embedInfo.videoId}`}
                 src={`https://www.youtube-nocookie.com/embed/${embedInfo.videoId}?autoplay=1&controls=0&disablekb=1&rel=0&modestbranding=1&iv_load_policy=3&cc_load_policy=0&playsinline=1${fallbackTime > 0 ? `&start=${Math.floor(fallbackTime)}` : ""}`}
@@ -3259,6 +3315,7 @@ export function VideoPlayer({
                 referrerPolicy={(embedInfo.type as string) === "bunny" ? "no-referrer" : "origin"}
                 className="w-full h-full border-0"
               />
+              <DynamicWatermark variant="floating" />
               <button
                 type="button"
                 onClick={() => setStreamMode("youtube")}

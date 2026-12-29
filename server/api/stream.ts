@@ -1,11 +1,10 @@
 import { defineEventHandler, getQuery, getHeader, setResponseHeader, setResponseStatus, createError } from 'h3';
 import ytdl from '@distube/ytdl-core';
 
-// In-memory cache for resolved direct stream URLs (15 min TTL)
-const streamUrlCache = new Map<string, { url: string; timestamp: number }>();
+// In-memory cache for resolved direct stream URLs (15 min TTL, bounded size)
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 500;
 
-// Multiple public API mirrors as backup resolvers
 const PUBLIC_RESOLVERS = [
   'https://pipedapi.kavin.rocks',
   'https://api.piped.privacy.com.de',
@@ -17,6 +16,112 @@ const PUBLIC_RESOLVERS = [
 
 type ResolvedProxyTarget = { url: string; isHls: boolean; timestamp: number };
 const resolvedCache = new Map<string, ResolvedProxyTarget>();
+
+function setResolvedCache(videoId: string, entry: ResolvedProxyTarget) {
+  if (resolvedCache.size >= MAX_CACHE_ENTRIES) {
+    const now = Date.now();
+    for (const [k, v] of resolvedCache) {
+      if (now - v.timestamp > CACHE_TTL_MS) resolvedCache.delete(k);
+    }
+    if (resolvedCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = resolvedCache.keys().next().value;
+      if (oldestKey) resolvedCache.delete(oldestKey);
+    }
+  }
+  resolvedCache.set(videoId, entry);
+}
+
+async function verifyStreamAuthorization(event: any, videoId: string): Promise<void> {
+  const query = getQuery(event);
+  const authHeader = getHeader(event, 'authorization') || '';
+  const token = authHeader.startsWith('Bearer ')
+    ? authHeader.slice(7).trim()
+    : typeof query.t === 'string'
+      ? query.t.trim()
+      : '';
+
+  if (!token || token.split('.').length !== 3) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: 'Unauthorized',
+      message: 'Authentication required to stream protected lecture videos.',
+    });
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Service Unavailable',
+      message: 'Stream authorization service is not configured.',
+    });
+  }
+
+  const { createClient } = await import('@supabase/supabase-js');
+  const admin = createClient(supabaseUrl, serviceKey, {
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: userRes, error: authErr } = await admin.auth.getUser(token);
+  if (authErr || !userRes?.user?.id) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: 'Unauthorized',
+      message: 'Invalid or expired session token.',
+    });
+  }
+  const userId = userRes.user.id;
+
+  // Admins and teachers may stream all platform videos
+  const { data: roles } = await admin
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId);
+  const isStaff = (roles ?? []).some((r: any) => r.role === 'admin' || r.role === 'teacher');
+  const email = (userRes.user.email || '').toLowerCase().trim();
+  const isOwner = ['hr152830@gmail.com', 'info@sarvodayaadhyeta.in'].includes(email);
+  if (isStaff || isOwner) return;
+
+  // Otherwise require active enrollment in a batch that owns this videoId
+  const [{ data: lectures }, { data: liveClasses }] = await Promise.all([
+    admin.from('lectures').select('batch_id, video_url').ilike('video_url', `%${videoId}%`).limit(20),
+    admin.from('live_classes').select('batch_id, youtube_url').ilike('youtube_url', `%${videoId}%`).limit(20),
+  ]);
+
+  const batchIds = Array.from(
+    new Set(
+      [...(lectures ?? []), ...(liveClasses ?? [])]
+        .map((r: any) => r.batch_id)
+        .filter(Boolean),
+    ),
+  );
+
+  if (batchIds.length === 0) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: 'Forbidden',
+      message: 'This video is not authorized for streaming via this endpoint.',
+    });
+  }
+
+  const { data: enrollment } = await admin
+    .from('enrollments')
+    .select('id')
+    .eq('user_id', userId)
+    .in('batch_id', batchIds)
+    .in('status', ['active', 'approved'])
+    .limit(1)
+    .maybeSingle();
+
+  if (!enrollment?.id) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: 'Forbidden',
+      message: 'Active batch enrollment required to stream this video.',
+    });
+  }
+}
 
 async function resolveDirectStreamUrl(videoId: string): Promise<ResolvedProxyTarget | null> {
   // 1. Check cache first
@@ -43,7 +148,7 @@ async function resolveDirectStreamUrl(videoId: string): Promise<ResolvedProxyTar
       const hlsFormat = info.formats.find((f) => f.isHLS && f.url);
       if (hlsFormat?.url) {
         const entry = { url: hlsFormat.url, isHls: true, timestamp: Date.now() };
-        resolvedCache.set(videoId, entry);
+        setResolvedCache(videoId, entry);
         return entry;
       }
     }
@@ -55,14 +160,14 @@ async function resolveDirectStreamUrl(videoId: string): Promise<ResolvedProxyTar
 
     if (format?.url) {
       const entry = { url: format.url, isHls: Boolean(format.isHLS), timestamp: Date.now() };
-      resolvedCache.set(videoId, entry);
+      setResolvedCache(videoId, entry);
       return entry;
     }
 
     const anyHls = info.formats.find((f) => f.isHLS && f.url);
     if (anyHls?.url) {
       const entry = { url: anyHls.url, isHls: true, timestamp: Date.now() };
-      resolvedCache.set(videoId, entry);
+      setResolvedCache(videoId, entry);
       return entry;
     }
   } catch (err: any) {
@@ -104,7 +209,7 @@ async function resolveDirectStreamUrl(videoId: string): Promise<ResolvedProxyTar
     const resolved = await Promise.any(mirrorPromises);
     clearTimeout(timer);
     if (resolved) {
-      resolvedCache.set(videoId, resolved);
+      setResolvedCache(videoId, resolved);
       return resolved;
     }
   } catch {
@@ -125,13 +230,16 @@ export default defineEventHandler(async (event) => {
     if (match) videoId = match[1];
   }
 
-  if (!videoId || videoId.length !== 11) {
+  if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Bad Request',
       message: 'A valid 11-character YouTube video ID is required (?v=...).',
     });
   }
+
+  // Enforce authenticated + actively enrolled batch access before resolving/proxying video
+  await verifyStreamAuthorization(event, videoId);
 
   // Resolve target stream URL
   const target = await resolveDirectStreamUrl(videoId);
@@ -193,9 +301,9 @@ export default defineEventHandler(async (event) => {
   } catch (err: any) {
     console.error(`[API /api/stream] Error streaming chunk for ${videoId}:`, err?.message || err);
     throw createError({
-      statusCode: 500,
+      statusCode: err?.statusCode || 500,
       statusMessage: 'Streaming Error',
-      message: err?.message || 'Failed to proxy video stream',
+      message: 'Failed to proxy video stream.',
     });
   }
 });

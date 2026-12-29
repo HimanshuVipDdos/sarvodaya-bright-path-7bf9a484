@@ -81,15 +81,40 @@ const dashboardQuery = queryOptions({
       const userId = userData.user?.id;
       if (!userId) return { profile: null, enrollments: [], roles: [], config: defaultDashboardConfig, streak: { current_streak: 0, longest_streak: 0 }, liveClasses: [], attempts: [] };
 
-      const [profile, enrollments, roles, configRow, streakResult, liveClassesRes, attemptsRes] = await Promise.all([
+      const [profile, enrollments, roles, configRow, streakResult, attemptsRes] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", userId).maybeSingle().then(res => res, () => ({ data: null, error: null })),
         supabase.from("enrollments").select("*, batch:batches(*)").eq("user_id", userId).then(res => res, () => ({ data: [], error: null })),
         supabase.from("user_roles").select("role").eq("user_id", userId).then(res => res, () => ({ data: [], error: null })),
         supabase.from("notifications").select("body").eq("category", "dashboard_config").eq("title", "dashboard_settings").maybeSingle().then(res => res, () => ({ data: null, error: null })),
         supabase.rpc("record_daily_activity" as never).then(res => res.data ?? { current_streak: 0, longest_streak: 0 }, () => ({ current_streak: 0, longest_streak: 0 })),
-        supabase.from("live_classes").select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url").then(res => res, () => ({ data: [], error: null })),
         supabase.from("cbt_attempts").select("id, test_id, status, score, max_score, correct_count, wrong_count, submitted_at, started_at, test:cbt_tests(title)").eq("user_id", userId).order("started_at", { ascending: false }).limit(25).then(res => res, () => ({ data: [], error: null })),
       ]);
+
+      // Fetch live_classes ONLY for batches where the user has an active/approved enrollment (or all if staff)
+      const userRoles = (roles?.data ?? []).map((r: any) => r.role);
+      const isStaff = userRoles.includes("admin") || userRoles.includes("teacher");
+      const activeBatchIds = Array.from(
+        new Set(
+          ((enrollments?.data ?? []) as any[])
+            .filter((e) => e.status === "active" || e.status === "approved")
+            .map((e) => e.batch_id)
+            .filter(Boolean),
+        ),
+      );
+
+      let liveClassesRes: { data: any[]; error: any } = { data: [], error: null };
+      if (activeBatchIds.length > 0) {
+        liveClassesRes = await supabase
+          .from("live_classes")
+          .select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url")
+          .in("batch_id", activeBatchIds)
+          .then(res => res as any, () => ({ data: [], error: null }));
+      } else if (isStaff) {
+        liveClassesRes = await supabase
+          .from("live_classes")
+          .select("id, batch_id, title, is_live, scheduled_at, end_at, duration_minutes, recorded_lecture_id, subject, chapter, faculty, thumbnail_url, youtube_url")
+          .then(res => res as any, () => ({ data: [], error: null }));
+      }
 
       let config = defaultDashboardConfig;
       if (configRow?.data?.body) {
@@ -103,7 +128,7 @@ const dashboardQuery = queryOptions({
       return {
         profile: profile?.data ?? null,
         enrollments: enrollments?.data ?? [],
-        roles: (roles?.data ?? []).map((r: any) => r.role),
+        roles: userRoles,
         config,
         streak: (streakResult ?? { current_streak: 0, longest_streak: 0 }) as { current_streak: number; longest_streak: number; is_new_day?: boolean; streak_broken?: boolean },
         liveClasses: liveClassesRes?.data ?? [],
@@ -157,6 +182,7 @@ function Dashboard() {
   const { liveEnrolledClasses, todayUpcomingClasses } = useMemo(() => {
     const enrolledBatchMap = new Map<string, any>();
     ((data?.enrollments as any[]) ?? []).forEach((e) => {
+      if (e.status !== "active" && e.status !== "approved") return;
       const b = Array.isArray(e.batch) ? e.batch[0] : e.batch;
       if (b?.id) enrolledBatchMap.set(b.id, b);
     });
@@ -192,11 +218,12 @@ function Dashboard() {
     return { liveEnrolledClasses: liveList, todayUpcomingClasses: upcomingList };
   }, [data?.enrollments, (data as any)?.liveClasses, nowTime]);
 
-  // Derive unique enrolled batches
+  // Derive unique actively enrolled batches
   const enrolledBatches = useMemo(() => {
     const list: any[] = [];
     const seen = new Set<string>();
     ((data?.enrollments as any[]) ?? []).forEach((e: any) => {
+      if (e.status !== "active" && e.status !== "approved") return;
       const b = Array.isArray(e.batch) ? e.batch[0] : e.batch;
       if (b?.id && !seen.has(b.id)) {
         seen.add(b.id);

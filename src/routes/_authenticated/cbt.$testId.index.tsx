@@ -45,6 +45,11 @@ import { StudentDiagramViewer } from "@/components/cbt/student-diagram-viewer";
 import { PyqBadge } from "@/components/cbt/pyq-badge";
 import { MathText } from "@/components/math-text";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  DynamicWatermark,
+  DevToolsSecurityOverlay,
+  useDevToolsGuard,
+} from "@/components/video-security";
 
 // -- Intelligent Section Icon & Badge Helper for Any Exam --
 function getSectionMeta(name: string) {
@@ -501,6 +506,10 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   // Test state
   const [started, setStarted] = useState(false);
+  const { isDevToolsOpen, handleContextMenu } = useDevToolsGuard({
+    enabled: started,
+    blockCopy: true,
+  });
   const [langMode, setLangMode] = useState<"both" | "en" | "hi">(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("sarvodaya_cbt_lang");
@@ -1539,9 +1548,12 @@ function TestRunner({ testId, data }: { testId: string; data: any }) {
 
   return (
     <div
-      onContextMenu={(e) => e.preventDefault()}
-      className="cbt-exam-lock h-[100dvh] flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
+      onContextMenu={handleContextMenu}
+      className="cbt-exam-lock relative h-[100dvh] flex flex-col bg-slate-100 text-slate-900 font-sans select-none overflow-hidden"
     >
+      {/* Subtle forensic watermark overlay (pointer-events-none) */}
+      <DynamicWatermark variant="subtle" />
+      {isDevToolsOpen && <DevToolsSecurityOverlay />}
       
       {/* ================= 1. OFFICIAL NTA HEADER (OR CALM MARKS-APP PRACTICE HEADER) ================= */}
       <header

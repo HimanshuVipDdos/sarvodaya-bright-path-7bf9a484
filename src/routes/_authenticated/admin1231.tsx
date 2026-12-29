@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
-// Secret standalone Admin Portal entry route: /admin1231
+// Admin Portal entry route: /admin1231 (strictly server-verified role check)
 export const Route = createFileRoute("/_authenticated/admin1231")({
   beforeLoad: async () => {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -12,22 +12,17 @@ export const Route = createFileRoute("/_authenticated/admin1231")({
     }
     if (!user) throw redirect({ to: "/auth" });
 
-    const { data: roles, error } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", user.id);
-
-    if (error || !roles?.some((r) => r.role === "admin" || r.role === "teacher")) {
+    try {
+      const { getMyAdminStatus } = await import("@/lib/admin-team.functions");
+      const status = await getMyAdminStatus();
+      if (!status?.isAdmin && !status?.isTeacher) {
+        await supabase.auth.signOut();
+        throw redirect({ to: "/auth" });
+      }
+    } catch (err) {
+      if (err && typeof err === "object" && "options" in err) throw err;
       await supabase.auth.signOut();
       throw redirect({ to: "/auth" });
-    }
-
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.setItem("sarvodaya_admin_gate", "1");
-      } catch {
-        // ignore storage errors
-      }
     }
 
     throw redirect({ to: "/admin" });

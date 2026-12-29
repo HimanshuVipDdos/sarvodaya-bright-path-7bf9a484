@@ -50,7 +50,7 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (batchErr) throw new Error(batchErr.message);
-    if (!batch) throw new Error("Batch not found.");
+    if (!batch || batch.is_active === false) throw new Error("Batch not found or no longer active.");
 
     // 2. Check existing enrollment for this user + batch
     const { data: existingSelf } = await supabaseAdmin
@@ -86,6 +86,7 @@ export const submitUpiEnrollment = createServerFn({ method: "POST" })
         .maybeSingle();
       if (
         promo &&
+        (!promo.expires_at || new Date(promo.expires_at).getTime() >= Date.now()) &&
         (!promo.max_uses || promo.used_count < promo.max_uses) &&
         (!Array.isArray(promo.batch_ids) || promo.batch_ids.length === 0 || promo.batch_ids.includes(data.batch_id))
       ) {

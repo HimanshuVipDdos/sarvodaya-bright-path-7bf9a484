@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -31,6 +31,25 @@ import {
 } from "@/lib/support-promo.functions";
 
 export const Route = createFileRoute("/_authenticated/support-desk")({
+  beforeLoad: async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    let user = sessionData?.session?.user ?? null;
+    if (!user) {
+      const { data } = await supabase.auth.getUser();
+      user = data?.user ?? null;
+    }
+    if (!user) throw redirect({ to: "/auth" });
+    try {
+      const { getMyAdminStatus } = await import("@/lib/admin-team.functions");
+      const status = await getMyAdminStatus();
+      if (!status?.isAdmin) {
+        throw redirect({ to: "/dashboard" });
+      }
+    } catch (err) {
+      if (err && typeof err === "object" && "options" in err) throw err;
+      throw redirect({ to: "/dashboard" });
+    }
+  },
   component: SupportDeskPage,
 });
 

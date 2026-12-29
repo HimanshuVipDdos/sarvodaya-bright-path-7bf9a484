@@ -63,7 +63,33 @@ export const submitModeratedLiveComment = createServerFn({ method: "POST" })
   .validator((input: unknown) => submitCommentSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { checkRateLimit } = await import("@/lib/server-security.server");
     const userId = context.userId;
+
+    checkRateLimit(`live-chat:${userId}`, 20, 60_000);
+
+    // 0. Verify live class exists and caller is enrolled (or staff)
+    const [{ data: liveClass }, { data: roles }] = await Promise.all([
+      (supabaseAdmin.from("live_classes") as any)
+        .select("id, batch_id")
+        .eq("id", data.liveClassId)
+        .maybeSingle(),
+      (supabaseAdmin.from("user_roles") as any).select("role").eq("user_id", userId),
+    ]);
+    if (!liveClass) {
+      throw new Error("Live class not found.");
+    }
+    const isModerator = (roles ?? []).some((r: any) => r.role === "admin" || r.role === "teacher");
+    if (!isModerator && liveClass.batch_id) {
+      const { data: enrollment } = await (supabaseAdmin.from("enrollments") as any)
+        .select("status")
+        .eq("user_id", userId)
+        .eq("batch_id", liveClass.batch_id)
+        .maybeSingle();
+      if (!enrollment || !["active", "approved"].includes(enrollment.status)) {
+        throw new Error("Forbidden: Active batch enrollment required to comment.");
+      }
+    }
 
     // 1. Check active ban / 24h cooldown
     let existingBan: any = null;
@@ -92,13 +118,12 @@ export const submitModeratedLiveComment = createServerFn({ method: "POST" })
       }
     }
 
-    // 2. Fetch user profile name & role
-    const [{ data: profile }, { data: roles }] = await Promise.all([
-      (supabaseAdmin.from("profiles") as any).select("full_name").eq("id", userId).maybeSingle(),
-      (supabaseAdmin.from("user_roles") as any).select("role").eq("user_id", userId),
-    ]);
+    // 2. Fetch user profile name
+    const { data: profile } = await (supabaseAdmin.from("profiles") as any)
+      .select("full_name")
+      .eq("id", userId)
+      .maybeSingle();
     const userName = profile?.full_name || "Student";
-    const isModerator = (roles ?? []).some((r: any) => r.role === "admin" || r.role === "teacher");
 
     // 3. Run multi-language profanity check (admins/moderators bypass false positives if desired, or check students)
     const profanity = isModerator

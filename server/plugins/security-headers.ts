@@ -19,6 +19,9 @@ export default defineNitroPlugin((nitroApp) => {
 
     // 6. Permissions-Policy - explicitly allow autoplay, fullscreen, encrypted-media
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=(), browsing-topics=(), autoplay=*, fullscreen=*, encrypted-media=*, picture-in-picture=*';
+    response.headers['Cross-Origin-Opener-Policy'] = 'same-origin-allow-popups';
+    response.headers['X-Permitted-Cross-Domain-Policies'] = 'none';
+    response.headers['X-Download-Options'] = 'noopen';
 
     // 7. Content-Security-Policy (CSP) — strict, but with the specific
     // exceptions the video player genuinely needs.

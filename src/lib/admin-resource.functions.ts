@@ -17,12 +17,14 @@ const ALLOWED_TABLES = [
   "hero_slides",
 ] as const;
 
+const ALLOWED_ROW_KEYS = ["id", "slug", "test_id", "user_id"] as const;
+
 const adminSaveResourceSchema = z
   .object({
     table: z.enum(ALLOWED_TABLES),
     data: z.record(z.unknown()),
     id: z.string().optional().nullable(),
-    rowKey: z.string().default("id"),
+    rowKey: z.enum(ALLOWED_ROW_KEYS).default("id"),
   })
   .strict();
 
@@ -30,7 +32,7 @@ const adminDeleteResourceSchema = z
   .object({
     table: z.enum(ALLOWED_TABLES),
     id: z.string(),
-    rowKey: z.string().default("id"),
+    rowKey: z.enum(ALLOWED_ROW_KEYS).default("id"),
   })
   .strict();
 

@@ -1,3 +1,5 @@
+import { isSafeHttpUrl } from "@/lib/url-safety";
+
 /**
  * Utilities for normalizing and embedding PDF / Google Drive / Office documents
  * safely inside the Sarvodaya web portal.
@@ -69,8 +71,13 @@ export function normalizePdfUrl(input: string | null | undefined): string {
   }
 
   // Prepend https:// if domain lacks protocol
-  if (/^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}/.test(url) && !/^https?:\/\//i.test(url)) {
+  if (/^(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}/.test(url) && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) {
     url = `https://${url}`;
+  }
+
+  // Block unsafe schemes (javascript:, data:, vbscript:, file:, etc.)
+  if (!isSafeHttpUrl(url)) {
+    return "";
   }
 
   return url;
@@ -84,7 +91,7 @@ export function normalizePdfUrl(input: string | null | undefined): string {
 export function toEmbeddableDocumentUrl(url: string | null | undefined): string {
   if (!url) return "";
   const clean = normalizePdfUrl(url);
-  if (!clean) return "";
+  if (!clean || !isSafeHttpUrl(clean)) return "";
 
   // Google Drive preview URL is directly embeddable
   const driveId = extractDriveFileId(clean);

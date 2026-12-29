@@ -108,6 +108,11 @@ const sendSchema = z.object({
 export const sendPasswordRecovery = createServerFn({ method: "POST" })
   .validator((input: unknown) => sendSchema.parse(input))
   .handler(async ({ data }) => {
+    const { sanitizeRedirectUrl, checkRateLimit } = await import("@/lib/server-security.server");
+    const identifierKey = data.identifier.trim().toLowerCase();
+    checkRateLimit(`recovery-send:${identifierKey}`, 3, 15 * 60_000);
+    checkRateLimit(`recovery-send-global`, 40, 60_000);
+
     const email = await resolveEmailFromIdentifier(data.identifier);
     const publicClient = getPublicSupabaseClient();
 
@@ -118,8 +123,9 @@ export const sendPasswordRecovery = createServerFn({ method: "POST" })
       });
       if (error) throw new Error(error.message);
     } else {
+      const safeRedirectTo = sanitizeRedirectUrl(data.redirectTo);
       const { error } = await publicClient.auth.resetPasswordForEmail(email, {
-        redirectTo: data.redirectTo,
+        redirectTo: safeRedirectTo,
       });
       if (error) throw new Error(error.message);
     }
@@ -135,6 +141,10 @@ const verifySchema = z.object({
 export const verifyPasswordRecoveryOtp = createServerFn({ method: "POST" })
   .validator((input: unknown) => verifySchema.parse(input))
   .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/server-security.server");
+    const identifierKey = data.identifier.trim().toLowerCase();
+    checkRateLimit(`recovery-verify:${identifierKey}`, 6, 10 * 60_000);
+
     const email = await resolveEmailFromIdentifier(data.identifier);
     const publicClient = getPublicSupabaseClient();
 

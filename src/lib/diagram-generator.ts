@@ -1,3 +1,5 @@
+import { escapeXml } from "@/lib/url-safety";
+
 /**
  * Sarvodaya CBT - Diagram Generator & Smart Detector Engine
  * Generates crisp vector SVG diagrams for:
@@ -206,14 +208,14 @@ export interface VennDiagramOptions {
 
 export function generateVennDiagramSvg(options: VennDiagramOptions): string {
   const is3Set = options.type === "3_set";
-  const title = options.title || (is3Set ? "3-Set Venn Diagram" : "2-Set Venn Diagram");
+  const title = escapeXml(options.title || (is3Set ? "3-Set Venn Diagram" : "2-Set Venn Diagram"));
 
   if (!is3Set) {
-    const lA = options.labelA || "Group A";
-    const lB = options.labelB || "Group B";
-    const cA = options.countA ?? "15";
-    const cB = options.countB ?? "20";
-    const cAB = options.countAB ?? "8";
+    const lA = escapeXml(options.labelA || "Group A");
+    const lB = escapeXml(options.labelB || "Group B");
+    const cA = escapeXml(options.countA ?? "15");
+    const cB = escapeXml(options.countB ?? "20");
+    const cAB = escapeXml(options.countAB ?? "8");
 
     return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="100%" height="100%" style="background:#ffffff; border-radius:16px;">
@@ -258,16 +260,16 @@ export function generateVennDiagramSvg(options: VennDiagramOptions): string {
   }
 
   // 3-Set Venn Diagram
-  const lA = options.labelA || "Doctors (डॉक्टर)";
-  const lB = options.labelB || "Teachers (शिक्षक)";
-  const lC = options.labelC || "Lawyers (वकील)";
-  const cA = options.countA ?? "18";
-  const cB = options.countB ?? "24";
-  const cC = options.countC ?? "16";
-  const cAB = options.countAB ?? "7";
-  const cBC = options.countBC ?? "9";
-  const cAC = options.countAC ?? "6";
-  const cABC = options.countABC ?? "4";
+  const lA = escapeXml(options.labelA || "Doctors (डॉक्टर)");
+  const lB = escapeXml(options.labelB || "Teachers (शिक्षक)");
+  const lC = escapeXml(options.labelC || "Lawyers (वकील)");
+  const cA = escapeXml(options.countA ?? "18");
+  const cB = escapeXml(options.countB ?? "24");
+  const cC = escapeXml(options.countC ?? "16");
+  const cAB = escapeXml(options.countAB ?? "7");
+  const cBC = escapeXml(options.countBC ?? "9");
+  const cAC = escapeXml(options.countAC ?? "6");
+  const cABC = escapeXml(options.countABC ?? "4");
 
   return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 420" width="100%" height="100%" style="background:#ffffff; border-radius:16px;">
@@ -326,10 +328,10 @@ export interface CircuitDiagramOptions {
 }
 
 export function generateCircuitDiagramSvg(options: CircuitDiagramOptions): string {
-  const title = options.title || "Electrical Circuit (विद्युत परिपथ)";
-  const vLabel = options.voltageLabel || "V = 12V";
-  const r1 = options.r1Label || "R₁ = 4 Ω";
-  const r2 = options.r2Label || "R₂ = 8 Ω";
+  const title = escapeXml(options.title || "Electrical Circuit (विद्युत परिपथ)");
+  const vLabel = escapeXml(options.voltageLabel || "V = 12V");
+  const r1 = escapeXml(options.r1Label || "R₁ = 4 Ω");
+  const r2 = escapeXml(options.r2Label || "R₂ = 8 Ω");
 
   if (options.type === "parallel" || options.type === "series_parallel") {
     const r3 = options.r3Label || "R₃ = 12 Ω";
@@ -439,11 +441,11 @@ export interface ParallelLinesOptions {
 }
 
 export function generateParallelLinesSvg(options: ParallelLinesOptions): string {
-  const angleKnown = options.angleKnown ?? "115°";
-  const angleTarget = options.angleTarget ?? "x°";
-  const l1 = options.line1Label || "AB";
-  const l2 = options.line2Label || "CD";
-  const title = options.title || `Parallel Lines (${l1} ∥ ${l2})`;
+  const angleKnown = escapeXml(options.angleKnown ?? "115°");
+  const angleTarget = escapeXml(options.angleTarget ?? "x°");
+  const rawL1 = options.line1Label || "AB"; const l1 = escapeXml(rawL1);
+  const rawL2 = options.line2Label || "CD"; const l2 = escapeXml(rawL2);
+  const title = escapeXml(options.title || `Parallel Lines (${rawL1} ∥ ${rawL2})`);
 
   return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320" width="100%" height="100%" style="background:#ffffff; border-radius:16px;">
@@ -455,13 +457,13 @@ export function generateParallelLinesSvg(options: ParallelLinesOptions): string 
 
   <!-- Parallel Line 1 (AB) -->
   <line x1="70" y1="120" x2="430" y2="120" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" />
-  <text x="60" y="125" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${l1[0] || "A"}</text>
-  <text x="440" y="125" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${l1[1] || "B"}</text>
+  <text x="60" y="125" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${escapeXml(rawL1[0] || "A")}</text>
+  <text x="440" y="125" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${escapeXml(rawL1[1] || "B")}</text>
 
   <!-- Parallel Line 2 (CD) -->
   <line x1="70" y1="220" x2="430" y2="220" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round" />
-  <text x="60" y="225" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${l2[0] || "C"}</text>
-  <text x="440" y="225" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${l2[1] || "D"}</text>
+  <text x="60" y="225" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${escapeXml(rawL2[0] || "C")}</text>
+  <text x="440" y="225" font-family="system-ui, sans-serif" font-size="14" font-weight="black" fill="#2563EB">${escapeXml(rawL2[1] || "D")}</text>
 
   <!-- Transversal Line -->
   <line x1="140" y1="65" x2="360" y2="275" stroke="#DC2626" stroke-width="2.5" stroke-linecap="round" />
@@ -501,15 +503,15 @@ export interface TriangleOptions {
 }
 
 export function generateTriangleSvg(options: TriangleOptions): string {
-  const vA = options.vertexA || "A";
-  const vB = options.vertexB || "B";
-  const vC = options.vertexC || "C";
-  const title = options.title || `Triangle ${vA}${vB}${vC} (त्रिभुज)`;
+  const vA = escapeXml(options.vertexA || "A");
+  const vB = escapeXml(options.vertexB || "B");
+  const vC = escapeXml(options.vertexC || "C");
+  const title = escapeXml(options.title || `Triangle ${options.vertexA || "A"}${options.vertexB || "B"}${options.vertexC || "C"} (त्रिभुज)`);
 
   if (options.type === "right_angled") {
-    const sAB = options.sideAB || "3 cm";
-    const sBC = options.sideBC || "4 cm";
-    const sCA = options.sideCA || "? (Hypotenuse)";
+    const sAB = escapeXml(options.sideAB || "3 cm");
+    const sBC = escapeXml(options.sideBC || "4 cm");
+    const sCA = escapeXml(options.sideCA || "? (Hypotenuse)");
 
     return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" width="100%" height="100%" style="background:#ffffff; border-radius:16px;">
@@ -543,9 +545,9 @@ export function generateTriangleSvg(options: TriangleOptions): string {
   }
 
   // General Scalene / Isosceles Triangle
-  const sAB = options.sideAB || "a";
-  const sBC = options.sideBC || "b";
-  const sCA = options.sideCA || "c";
+  const sAB = escapeXml(options.sideAB || "a");
+  const sBC = escapeXml(options.sideBC || "b");
+  const sCA = escapeXml(options.sideCA || "c");
 
   return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" width="100%" height="100%" style="background:#ffffff; border-radius:16px;">
@@ -586,7 +588,7 @@ export interface DirectionPathOptions {
 }
 
 export function generateDirectionPathSvg(options: DirectionPathOptions): string {
-  const title = options.title || "Direction & Distance Path (दिशा व दूरी)";
+  const title = escapeXml(options.title || "Direction & Distance Path (दिशा व दूरी)");
 
   return `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 340" width="100%" height="100%" style="background:#ffffff; border-radius:16px;">

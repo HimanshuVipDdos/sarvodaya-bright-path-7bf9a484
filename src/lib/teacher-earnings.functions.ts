@@ -351,18 +351,30 @@ export const markTeacherPayoutPaid = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const walletOtpStore = new Map<string, { otp: string; expiresAt: number }>();
+const walletOtpStore = new Map<string, { otp: string; expiresAt: number; attempts: number }>();
 
 export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const {
+      requireAdminOrTeacherRole,
+      generateSecureOtp,
+      checkRateLimit,
+    } = await import("@/lib/server-security.server");
+    const { supabaseAdmin } = await requireAdminOrTeacherRole(context);
+
+    checkRateLimit(`wallet-otp-send:${context.userId}`, 3, 10 * 60_000);
+
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const email = userRes?.user?.email;
     if (!email) throw new Error("No email found on your teacher account.");
 
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    walletOtpStore.set(context.userId, { otp, expiresAt: Date.now() + 10 * 60 * 1000 });
+    const otp = generateSecureOtp();
+    walletOtpStore.set(context.userId, {
+      otp,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      attempts: 0,
+    });
 
     const resendKey = process.env.RESEND_API_KEY;
     if (!resendKey) {
@@ -397,18 +409,51 @@ export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
 
 export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: unknown) => z.object({ otp: z.string().trim().length(6), walletBalance: z.number(), totalEarned: z.number() }).parse(input))
+  .validator((input: unknown) =>
+    z
+      .object({
+        otp: z.string().trim().length(6),
+        walletBalance: z.number().optional(),
+        totalEarned: z.number().optional(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
+    const { requireAdminOrTeacherRole, safeCompareStrings } = await import(
+      "@/lib/server-security.server"
+    );
+    const { supabaseAdmin } = await requireAdminOrTeacherRole(context);
+
     const entry = walletOtpStore.get(context.userId);
     if (!entry || entry.expiresAt < Date.now()) {
+      walletOtpStore.delete(context.userId);
       throw new Error("OTP expired or not requested. Please request a new OTP.");
     }
-    if (entry.otp !== data.otp) {
+    if (entry.attempts >= 5) {
+      walletOtpStore.delete(context.userId);
+      throw new Error("Too many invalid OTP attempts. Please request a new OTP.");
+    }
+    if (!safeCompareStrings(entry.otp, data.otp)) {
+      entry.attempts += 1;
+      walletOtpStore.set(context.userId, entry);
       throw new Error("Invalid OTP. Please check your email and try again.");
     }
     walletOtpStore.delete(context.userId);
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Recompute authoritative wallet totals from database (never trust client-supplied amounts)
+    const { data: earningsRows } = await (supabaseAdmin.from("teacher_earnings") as any)
+      .select("earned_amount_inr, payout_status")
+      .eq("teacher_user_id", context.userId);
+    let serverTotalEarned = 0;
+    let serverPending = 0;
+    for (const row of earningsRows ?? []) {
+      const amt = Number(row.earned_amount_inr) || 0;
+      serverTotalEarned += amt;
+      if (row.payout_status !== "paid") serverPending += amt;
+    }
+    serverTotalEarned = Math.round(serverTotalEarned * 100) / 100;
+    serverPending = Math.round(serverPending * 100) / 100;
+
     const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const email = userRes?.user?.email;
     const resendKey = process.env.RESEND_API_KEY;
@@ -437,8 +482,8 @@ export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
                  <p>Respected Teacher,</p>
                  <p>Every concept you simplify and every doubt you clear changes a student&apos;s life forever. We are truly grateful for your dedication, patience, and the pride you bring to Sarvodaya Adhyeta.</p>
                  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
-                   <p style="margin:4px 0;"><strong>Available Balance:</strong> ₹${data.walletBalance.toLocaleString("en-IN")}</p>
-                   <p style="margin:4px 0;"><strong>Total Earned:</strong> ₹${data.totalEarned.toLocaleString("en-IN")}</p>
+                   <p style="margin:4px 0;"><strong>Available Balance:</strong> ₹${serverPending.toLocaleString("en-IN")}</p>
+                   <p style="margin:4px 0;"><strong>Total Earned:</strong> ₹${serverTotalEarned.toLocaleString("en-IN")}</p>
                  </div>
                  <p style="color:#475569;font-size:13px;">Thank you for being the backbone of our students&apos; success.</p>
                </div>`,

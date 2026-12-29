@@ -590,3 +590,31 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* === Anti-Piracy Content Protection & Print Blackout === */
+.protected-content,
+.cbt-exam-lock {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media print {
+  .protected-content,
+  .cbt-exam-lock {
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  body::after {
+    content: "Protected Content — Printing & PDF export are disabled on Sarvodaya Adhyeta.";
+    display: block;
+    text-align: center;
+    padding: 4rem 2rem;
+    font-family: system-ui, sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+}

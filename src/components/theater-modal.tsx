@@ -14,6 +14,7 @@ import { VideoPlayer } from "@/components/video-player";
 import { LiveChat } from "@/components/live-chat";
 import { cn } from "@/lib/utils";
 import { toEmbeddableDocumentUrl } from "@/lib/document-utils";
+import { DynamicWatermark } from "@/components/video-security";
 
 export type TheaterLecture = {
   id: string;
@@ -607,13 +608,15 @@ export function TheaterModal({
                 </button>
               </div>
             </div>
-            <div className="flex-1 min-h-0 bg-zinc-900">
+            <div className="flex-1 min-h-0 bg-zinc-900 relative overflow-hidden protected-content select-none" onContextMenu={(e) => e.preventDefault()}>
               <iframe
                 src={toEmbeddableDocumentUrl(viewingDoc.url)}
                 title={viewingDoc.title}
-                className="w-full h-full border-0"
+                referrerPolicy="no-referrer"
+                className="w-full h-full border-0 bg-white"
                 allow="autoplay"
               />
+              <DynamicWatermark variant="tiled" />
             </div>
           </div>
         )}

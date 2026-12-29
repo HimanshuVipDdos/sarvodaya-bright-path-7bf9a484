@@ -92,15 +92,7 @@ function AdminStudentSupportPage() {
       const res = await adminRecoverEmail({
         data: { userId: selected.id, newEmail: newEmail.trim() },
       });
-      const { error: profErr } = await supabase
-        .from("profiles")
-        .update({ email: newEmail.trim() })
-        .eq("id", selected.id);
-      if (profErr) {
-        toast.warning(`Auth email updated, but profile sync failed: ${profErr.message}`);
-      } else {
-        toast.success(res.message);
-      }
+      toast.success(res.message);
       setSelected({ ...selected, email: newEmail.trim() });
       setNewEmail("");
     } catch (err: any) {
