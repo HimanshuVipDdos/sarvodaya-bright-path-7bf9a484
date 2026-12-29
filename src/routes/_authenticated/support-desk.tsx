@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Headphones,
   Search,
@@ -12,10 +13,20 @@ import {
   Phone,
   Mail,
   Lock,
+  BookOpen,
+  Users,
+  Scale,
+  Ban,
+  Check,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { listAllSupportTickets, updateSupportTicketStatus } from "@/lib/support-promo.functions";
+import {
+  listAllSupportTickets,
+  updateSupportTicketStatus,
+  listStudentActivityLogs,
+} from "@/lib/support-promo.functions";
 
 export const Route = createFileRoute("/_authenticated/support-desk")({
   component: SupportDeskPage,
@@ -31,15 +42,21 @@ const QUICK_REPLIES = [
     text: "Greetings from Sarvodaya Adhyeta! We have refreshed your account session. Please clear your browser cache and retry the lecture/test.",
   },
   {
-    label: "+ Need More Info",
+    label: "+ Need UTR / Info",
     text: "Thank you for contacting Sarvodaya Adhyeta Support. Please share your 12-digit UPI UTR number and registered mobile number so we can assist you faster.",
+  },
+  {
+    label: "+ Escalated to Main Admin",
+    text: "We have escalated your request to our Senior Admin team for verification. You will receive an update shortly on your registered email.",
   },
 ];
 
+type DeskTab = "tickets" | "leads" | "rules";
 type StatusFilter = "all" | "open" | "in_review" | "resolved";
 
 function SupportDeskPage() {
   const qc = useQueryClient();
+  const [deskTab, setDeskTab] = useState<DeskTab>("tickets");
   const [filter, setFilter] = useState<StatusFilter>("open");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -48,6 +65,12 @@ function SupportDeskPage() {
   const { data: tickets = [], isLoading } = useQuery({
     queryKey: ["support-desk-tickets"],
     queryFn: async () => (await listAllSupportTickets()) ?? [],
+  });
+
+  const { data: activityLogs = [] } = useQuery({
+    queryKey: ["support-desk-leads"],
+    queryFn: async () => (await listStudentActivityLogs()) ?? [],
+    enabled: deskTab === "leads",
   });
 
   const filtered = useMemo(() => {
@@ -59,7 +82,8 @@ function SupportDeskPage() {
       return (
         String(t.ticket_id || "").toLowerCase().includes(q) ||
         String(t.user_email || "").toLowerCase().includes(q) ||
-        String(t.subject || "").toLowerCase().includes(q)
+        String(t.subject || "").toLowerCase().includes(q) ||
+        String(t.user_phone || "").toLowerCase().includes(q)
       );
     });
   }, [tickets, filter, query]);
@@ -68,6 +92,25 @@ function SupportDeskPage() {
     () => (tickets as any[]).find((t) => t.id === selectedId) || filtered[0] || null,
     [tickets, selectedId, filtered]
   );
+
+  // Fetch detailed student context (profile + enrolled batches) for the active ticket
+  const { data: studentDetail } = useQuery({
+    queryKey: ["support-desk-student", activeTicket?.user_email],
+    enabled: Boolean(activeTicket?.user_email),
+    queryFn: async () => {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("id, full_name, email, phone")
+        .ilike("email", activeTicket.user_email)
+        .maybeSingle();
+      if (!profile?.id) return null;
+      const { data: enrollments } = await supabase
+        .from("enrollments")
+        .select("id, status, batch:batches(title)")
+        .eq("user_id", profile.id);
+      return { profile, enrollments: (enrollments as any[]) ?? [] };
+    },
+  });
 
   const actionMutation = useMutation({
     mutationFn: async (vars: { id: string; status: string; adminReply?: string }) => {
@@ -89,217 +132,393 @@ function SupportDeskPage() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-      {/* Top Bar */}
-      <header className="h-14 border-b border-[#E2E8F0] bg-white px-5 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-xl bg-[#2563EB] text-white flex items-center justify-center">
-            <Headphones className="h-4 w-4" />
+      {/* Standalone Top Header (NO student sidebar) */}
+      <header className="h-16 border-b border-[#E2E8F0] bg-[#0F172A] text-white px-5 flex items-center justify-between shrink-0 gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-9 w-9 rounded-xl bg-[#2563EB] flex items-center justify-center shrink-0">
+            <Headphones className="h-4.5 w-4.5" />
           </div>
-          <div>
-            <div className="font-display text-sm font-extrabold text-[#1E293B] leading-none">
-              Sarvodaya Support Desk
+          <div className="min-w-0">
+            <div className="font-display text-sm font-extrabold tracking-tight truncate">
+              Sarvodaya Care Desk
             </div>
-            <div className="text-[10px] font-medium text-[#475569] mt-0.5">
-              Restricted Agent Workspace · Destructive &amp; refund actions require Main Admin approval
+            <div className="text-[10px] text-slate-400 truncate">
+              Customer Care CRM · Read-only protection enabled
             </div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+
+        {/* Workspace Tabs */}
+        <nav className="flex items-center gap-1 bg-white/10 p-1 rounded-xl">
+          {[
+            { id: "tickets" as DeskTab, label: "Tickets", icon: Headphones },
+            { id: "leads" as DeskTab, label: "Counseling Leads", icon: Users },
+            { id: "rules" as DeskTab, label: "Rules & Policy", icon: Scale },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = deskTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setDeskTab(tab.id)}
+                className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  active ? "bg-white text-slate-900 shadow-xs" : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300 shrink-0">
           <Lock className="h-3 w-3" /> Safe Agent Mode
         </span>
       </header>
 
-      {/* 3-Pane CRM Workspace */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[300px_1fr_290px] overflow-hidden">
-        {/* Left Pane: Ticket Queue */}
-        <aside className="border-r border-[#E2E8F0] bg-white flex flex-col overflow-hidden">
-          <div className="p-3 border-b border-[#E2E8F0] space-y-2.5">
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search SA-CMP-... or email"
-                className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
-              />
-            </div>
-            <div className="flex gap-1">
-              {(["open", "in_review", "resolved", "all"] as StatusFilter[]).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setFilter(s)}
-                  className={`flex-1 cursor-pointer rounded-lg py-1 text-[10px] font-bold uppercase tracking-wide transition ${
-                    filter === s
-                      ? "bg-[#2563EB] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {s.replace("_", " ")}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
-            {isLoading ? (
-              <div className="p-4 text-xs text-slate-500">Loading tickets...</div>
-            ) : filtered.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500">No tickets in this queue.</div>
-            ) : (
-              filtered.map((t: any) => {
-                const isSelected = activeTicket?.id === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setSelectedId(t.id)}
-                    className={`w-full cursor-pointer text-left p-3.5 transition ${
-                      isSelected ? "bg-blue-50/70 border-l-2 border-l-[#2563EB]" : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold text-[#2563EB]">
-                        {t.ticket_id || "TICKET"}
-                      </span>
-                      <span className="text-[10px] font-semibold uppercase text-slate-500">
-                        {t.status || "open"}
-                      </span>
-                    </div>
-                    <div className="text-xs font-bold text-[#1E293B] truncate mt-1">
-                      {t.subject || "Student Issue"}
-                    </div>
-                    <div className="text-[11px] text-[#475569] truncate mt-0.5">
-                      {t.user_name || t.user_email || "Student"}
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </aside>
-
-        {/* Center Pane: Conversation & Reply */}
-        <main className="flex flex-col p-5 overflow-y-auto space-y-4">
-          {!activeTicket ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
-              Select a ticket from the queue to assist the student.
-            </div>
-          ) : (
-            <>
-              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3 shadow-2xs">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-bold text-[#2563EB]">
-                    {activeTicket.ticket_id}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                    {activeTicket.status === "resolved" ? (
-                      <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                    ) : (
-                      <Clock className="h-3 w-3 text-amber-600" />
-                    )}
-                    {String(activeTicket.status || "open").replace("_", " ")}
-                  </span>
+      <AnimatePresence mode="wait">
+        {deskTab === "tickets" && (
+          <motion.div
+            key="tickets"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+            className="flex-1 grid grid-cols-1 lg:grid-cols-[310px_1fr_310px] overflow-hidden"
+          >
+            {/* Left Pane: Ticket Queue */}
+            <aside className="border-r border-[#E2E8F0] bg-white flex flex-col overflow-hidden">
+              <div className="p-3 border-b border-[#E2E8F0] space-y-2.5">
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Ticket ID, email, or phone..."
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                  />
                 </div>
-                <h2 className="font-display text-lg font-extrabold text-[#1E293B]">
-                  {activeTicket.subject}
-                </h2>
-                <p className="text-sm text-[#475569] leading-relaxed whitespace-pre-wrap">
-                  {activeTicket.message || activeTicket.description}
-                </p>
-              </div>
-
-              {/* Quick Templates */}
-              <div className="flex flex-wrap gap-2">
-                {QUICK_REPLIES.map((qr) => (
-                  <button
-                    key={qr.label}
-                    type="button"
-                    onClick={() => setReply(qr.text)}
-                    className="cursor-pointer rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
-                  >
-                    {qr.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Reply Composer */}
-              <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3 shadow-2xs">
-                <textarea
-                  rows={4}
-                  value={reply}
-                  onChange={(e) => setReply(e.target.value)}
-                  placeholder="Write a helpful reply to the student..."
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      actionMutation.mutate({
-                        id: activeTicket.id,
-                        status: "in_review",
-                      })
-                    }
-                    className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 transition"
-                  >
-                    <ShieldAlert className="h-3.5 w-3.5" />
-                    Request Main Admin Approval
-                  </button>
-                  <div className="flex items-center gap-2">
+                <div className="flex gap-1">
+                  {(["open", "in_review", "resolved", "all"] as StatusFilter[]).map((s) => (
                     <button
+                      key={s}
                       type="button"
-                      disabled={!reply.trim() || actionMutation.isPending}
-                      onClick={() =>
-                        actionMutation.mutate({
-                          id: activeTicket.id,
-                          status: "resolved",
-                          adminReply: reply.trim(),
-                        })
-                      }
-                      className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
+                      onClick={() => setFilter(s)}
+                      className={`flex-1 cursor-pointer rounded-lg py-1 text-[10px] font-bold uppercase tracking-wide transition ${
+                        filter === s
+                          ? "bg-[#2563EB] text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
                     >
-                      <Send className="h-3.5 w-3.5" />
-                      Send Reply &amp; Resolve
+                      {s.replace("_", " ")}
                     </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+                {isLoading ? (
+                  <div className="p-4 text-xs text-slate-500">Loading tickets...</div>
+                ) : filtered.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">No tickets in this queue.</div>
+                ) : (
+                  filtered.map((t: any) => {
+                    const isSelected = activeTicket?.id === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setSelectedId(t.id)}
+                        className={`w-full cursor-pointer text-left p-3.5 transition ${
+                          isSelected ? "bg-blue-50/80 border-l-2 border-l-[#2563EB]" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-bold text-[#2563EB]">
+                            {t.ticket_id || "TICKET"}
+                          </span>
+                          <span className="text-[10px] font-semibold uppercase text-slate-500">
+                            {String(t.status || "open").replace("_", " ")}
+                          </span>
+                        </div>
+                        <div className="text-xs font-bold text-[#1E293B] truncate mt-1">
+                          {t.subject || "Student Issue"}
+                        </div>
+                        <div className="text-[11px] text-[#475569] truncate mt-0.5">
+                          {t.user_name || t.user_email || "Student"}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+
+            {/* Center Pane: Ticket Detail & Reply */}
+            <main className="flex flex-col p-5 overflow-y-auto space-y-4">
+              {!activeTicket ? (
+                <div className="flex-1 flex items-center justify-center text-sm text-slate-500">
+                  Select a ticket from the queue to assist the student.
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3 shadow-2xs">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-mono text-xs font-bold text-[#2563EB]">
+                        {activeTicket.ticket_id || "TICKET"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                        {activeTicket.status === "resolved" ? (
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                        ) : (
+                          <Clock className="h-3 w-3 text-amber-600" />
+                        )}
+                        {String(activeTicket.status || "open").replace("_", " ")}
+                      </span>
+                    </div>
+                    <h2 className="font-display text-lg font-extrabold text-[#1E293B]">
+                      {activeTicket.subject}
+                    </h2>
+                    <p className="text-sm text-[#475569] leading-relaxed whitespace-pre-wrap">
+                      {activeTicket.message || activeTicket.description}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {QUICK_REPLIES.map((qr) => (
+                      <button
+                        key={qr.label}
+                        type="button"
+                        onClick={() => setReply(qr.text)}
+                        className="cursor-pointer rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition"
+                      >
+                        {qr.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3 shadow-2xs">
+                    <textarea
+                      rows={4}
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      placeholder="Write a helpful reply to the student..."
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          actionMutation.mutate({
+                            id: activeTicket.id,
+                            status: "in_review",
+                          })
+                        }
+                        className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 transition"
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Request Main Admin Approval
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!reply.trim() || actionMutation.isPending}
+                        onClick={() =>
+                          actionMutation.mutate({
+                            id: activeTicket.id,
+                            status: "resolved",
+                            adminReply: reply.trim(),
+                          })
+                        }
+                        className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Send Reply &amp; Resolve
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </main>
+
+            {/* Right Pane: Detailed Student Context (Read-Only) */}
+            <aside className="border-l border-[#E2E8F0] bg-white p-5 space-y-4 overflow-y-auto">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Student Context (Read-Only)
+              </div>
+              {!activeTicket ? (
+                <div className="text-xs text-slate-500">No ticket selected.</div>
+              ) : (
+                <div className="space-y-4 text-xs">
+                  <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-3.5">
+                    <div className="flex items-center gap-2 text-[#1E293B] font-bold text-sm">
+                      <User className="h-4 w-4 text-[#2563EB]" />
+                      <span className="truncate">
+                        {studentDetail?.profile?.full_name || activeTicket.user_name || "Student"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[#475569]">
+                      <Mail className="h-3.5 w-3.5 text-slate-400" />
+                      <span className="truncate">
+                        {studentDetail?.profile?.email || activeTicket.user_email || "—"}
+                      </span>
+                    </div>
+                    {(studentDetail?.profile?.phone || activeTicket.user_phone) && (
+                      <a
+                        href={`tel:${studentDetail?.profile?.phone || activeTicket.user_phone}`}
+                        className="flex items-center gap-2 font-bold text-emerald-700 hover:underline"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        <span>{studentDetail?.profile?.phone || activeTicket.user_phone}</span>
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Enrolled Batches */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <BookOpen className="h-3.5 w-3.5" />
+                      Enrolled Batches ({studentDetail?.enrollments?.length ?? 0})
+                    </div>
+                    {!studentDetail?.enrollments?.length ? (
+                      <div className="text-[11px] text-slate-400">No batches enrolled yet.</div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {studentDetail.enrollments.map((en: any) => {
+                          const b = Array.isArray(en.batch) ? en.batch[0] : en.batch;
+                          return (
+                            <div
+                              key={en.id}
+                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2"
+                            >
+                              <span className="font-semibold text-[#1E293B] truncate">
+                                {b?.title || "Batch"}
+                              </span>
+                              <span className="text-[10px] font-bold uppercase text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                                {en.status || "active"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900 leading-relaxed">
+                    <strong>Strict Policy:</strong> Refunds, batch swaps, and email changes require{" "}
+                    <strong>Main Admin Approval</strong>. Always click the escalation button.
                   </div>
                 </div>
-              </div>
-            </>
-          )}
-        </main>
-
-        {/* Right Pane: Read-Only Student Context */}
-        <aside className="border-l border-[#E2E8F0] bg-white p-5 space-y-4 overflow-y-auto">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Student Context (Read-Only)
-          </div>
-          {!activeTicket ? (
-            <div className="text-xs text-slate-500">No ticket selected.</div>
-          ) : (
-            <div className="space-y-3 text-xs">
-              <div className="flex items-center gap-2 text-[#1E293B] font-bold">
-                <User className="h-4 w-4 text-slate-400" />
-                <span>{activeTicket.user_name || "Student"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-[#475569]">
-                <Mail className="h-4 w-4 text-slate-400" />
-                <span className="truncate">{activeTicket.user_email || "—"}</span>
-              </div>
-              {activeTicket.user_phone && (
-                <div className="flex items-center gap-2 text-[#475569]">
-                  <Phone className="h-4 w-4 text-slate-400" />
-                  <span>{activeTicket.user_phone}</span>
-                </div>
               )}
-              <div className="pt-3 border-t border-slate-100 rounded-xl bg-amber-50/70 border border-amber-200 p-3 text-[11px] text-amber-900">
-                <strong>Policy Reminder:</strong> For refunds, batch swaps, or email recovery, click{" "}
-                <strong>Request Main Admin Approval</strong> — never perform unverified account changes.
+            </aside>
+          </motion.div>
+        )}
+
+        {deskTab === "leads" && (
+          <motion.div
+            key="leads"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+            className="flex-1 p-6 max-w-5xl w-full mx-auto space-y-4 overflow-y-auto"
+          >
+            <div>
+              <h2 className="font-display text-xl font-extrabold text-[#1E293B]">
+                Counseling Leads (Batch Explorers)
+              </h2>
+              <p className="text-xs text-[#475569]">
+                Students who explored batches — call or email directly for helpful guidance.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white divide-y divide-slate-100 overflow-hidden shadow-2xs">
+              {(activityLogs as any[]).length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">No leads recorded yet.</div>
+              ) : (
+                (activityLogs as any[]).map((a) => (
+                  <div
+                    key={a.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-slate-50 transition text-xs"
+                  >
+                    <div>
+                      <span className="font-bold text-[#1E293B]">{a.user_name || "Student"}</span>
+                      <span className="text-[#475569]"> explored </span>
+                      <span className="font-semibold text-[#2563EB]">{a.target_title}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {a.user_phone && (
+                        <a
+                          href={`tel:${a.user_phone}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1 font-bold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <Phone className="h-3 w-3" /> Call {a.user_phone}
+                        </a>
+                      )}
+                      {a.user_email && (
+                        <a
+                          href={`mailto:${a.user_email}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-200"
+                        >
+                          <ExternalLink className="h-3 w-3" /> Email
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {deskTab === "rules" && (
+          <motion.div
+            key="rules"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+            className="flex-1 p-6 max-w-4xl w-full mx-auto space-y-5 overflow-y-auto"
+          >
+            <div>
+              <h2 className="font-display text-2xl font-extrabold text-[#1E293B]">
+                Customer Care Rules &amp; Compliance Policy
+              </h2>
+              <p className="text-sm text-[#475569] mt-1">
+                Har support agent ke liye yeh rules mandatory aur system-enforced hain.
+              </p>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-3">
+                <div className="flex items-center gap-2 font-bold text-emerald-800 text-sm">
+                  <Check className="h-4 w-4" /> Allowed Actions (Agent Can Do)
+                </div>
+                <ul className="space-y-2 text-xs text-emerald-950 list-disc pl-4">
+                  <li>View &amp; search tickets by Ticket ID, email, or phone.</li>
+                  <li>Send polite replies using approved quick templates.</li>
+                  <li>View student profile &amp; enrolled batches (Read-Only).</li>
+                  <li>Call counseling leads who explored batches.</li>
+                  <li>Escalate sensitive requests to Main Admin Approval.</li>
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5 space-y-3">
+                <div className="flex items-center gap-2 font-bold text-rose-800 text-sm">
+                  <Ban className="h-4 w-4" /> Strictly Blocked (Main Admin Only)
+                </div>
+                <ul className="space-y-2 text-xs text-rose-950 list-disc pl-4">
+                  <li>Changing student email or password without Video KYC + UTR.</li>
+                  <li>Issuing refunds or swapping batches without Main Admin approval.</li>
+                  <li>Deleting tickets, modifying prices, or editing batches.</li>
+                  <li>Toggling Maintenance Mode or publishing site updates.</li>
+                  <li>Sharing any student&apos;s phone/email outside official support.</li>
+                </ul>
               </div>
             </div>
-          )}
-        </aside>
-      </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
