@@ -538,6 +538,18 @@ a:active,
   animation: golden-shimmer 3.2s linear infinite;
 }
 
+/* === Global A-to-Z Display Typography & Surface Polish === */
+h1, h2, h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+.glass-strong {
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+
 /* === Modern Custom Scrollbar & Smooth Focus Polish === */
 ::-webkit-scrollbar {
   width: 7px;
