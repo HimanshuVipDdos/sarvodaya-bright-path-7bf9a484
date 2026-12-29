@@ -68,6 +68,7 @@ export const createSupportTicket = createServerFn({ method: "POST" })
         },
         body: JSON.stringify({
           from: "Sarvodaya Support <onboarding@resend.dev>",
+          reply_to: data.userEmail || "info.vertexsupport@gmail.com",
           to: [MAIN_ADMIN_EMAIL],
           subject: `[New Complaint ${ticket_code}] ${data.subject.trim()}`,
           html: `<p><strong>Ticket ID:</strong> ${ticket_code}</p>
@@ -142,6 +143,7 @@ export const updateSupportTicketStatus = createServerFn({ method: "POST" })
         },
         body: JSON.stringify({
           from: fromEmail,
+          reply_to: "info.vertexsupport@gmail.com",
           to: [updated.user_email],
           subject:
             data.status === "resolved"

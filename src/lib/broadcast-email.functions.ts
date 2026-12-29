@@ -173,6 +173,7 @@ export const sendBroadcastEmail = createServerFn({ method: "POST" })
       const slice = uniqueEmails.slice(i, i + CHUNK);
       const batchPayload = slice.map((to) => ({
         from: fromEmail,
+        reply_to: "info.vertexsupport@gmail.com",
         to: [to],
         subject: data.subject,
         html: htmlBody,
@@ -269,6 +270,7 @@ export const sendGuaranteedPasswordResetEmail = createServerFn({ method: "POST" 
       },
       body: JSON.stringify({
         from: fromEmail,
+        reply_to: "info.vertexsupport@gmail.com",
         to: [email],
         subject: "Reset Your Password — Sarvodaya Adhyeta",
         html,

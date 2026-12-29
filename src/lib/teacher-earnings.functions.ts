@@ -379,6 +379,7 @@ export const sendTeacherWalletOtp = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         from: fromEmail,
+        reply_to: "info.vertexsupport@gmail.com",
         to: [email],
         subject: "Your Teacher Wallet Verification OTP",
         html: `<p>Your 6-digit OTP to unlock your Teacher Wallet is:</p>
@@ -428,6 +429,7 @@ export const verifyTeacherWalletOtp = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         from: fromEmail,
+        reply_to: "info.vertexsupport@gmail.com",
         to: [email],
         subject: "With Gratitude — Your Sarvodaya Adhyeta Earnings Statement",
         html: `<div style="font-family:sans-serif;max-width:540px;line-height:1.65;color:#1e293b;">
