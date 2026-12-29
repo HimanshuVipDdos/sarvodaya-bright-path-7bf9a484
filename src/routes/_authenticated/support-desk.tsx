@@ -27,6 +27,7 @@ import {
   listAllSupportTickets,
   updateSupportTicketStatus,
   listStudentActivityLogs,
+  sendAdminSupportEmail,
 } from "@/lib/support-promo.functions";
 
 export const Route = createFileRoute("/_authenticated/support-desk")({
@@ -122,11 +123,27 @@ function SupportDeskPage() {
           admin_reply: vars.adminReply,
         } as any,
       });
+      if (vars.adminReply && activeTicket?.user_email) {
+        const ticketCode = activeTicket.ticket_id ? `[${activeTicket.ticket_id}] ` : "";
+        await sendAdminSupportEmail({
+          data: {
+            toEmail: activeTicket.user_email,
+            studentName: studentDetail?.profile?.full_name || activeTicket.user_name || "Aspirant",
+            subject: `Update on your support request ${ticketCode}— ${activeTicket.subject || "Sarvodaya Adhyeta"}`,
+            message: vars.adminReply,
+            ticketId: activeTicket.id,
+          },
+        });
+      }
     },
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["support-desk-tickets"] });
-      if (vars.adminReply) setReply("");
-      toast.success(`Ticket updated to ${vars.status.replace("_", " ")}`);
+      if (vars.adminReply) {
+        setReply("");
+        toast.success("Reply saved & warm email sent to student!");
+      } else {
+        toast.success(`Ticket updated to ${vars.status.replace("_", " ")}`);
+      }
     },
     onError: (err: any) => toast.error(err?.message || "Update failed"),
   });
