@@ -192,10 +192,7 @@ function Index() {
         </div>
       )}
 
-      {/* PROMOTIONAL SLIDER */}
-      <HeroSlider />
-
-      {/* PREMIUM INTERACTIVE HERO SECTION (Mouse Spotlight + 3D Tilt + Scroll Parallax) */}
+      {/* PREMIUM INTERACTIVE HERO SECTION (Above the Fold!) */}
       <PremiumHero pageConfig={pageConfig} />
 
       {/* ADMIN-MANAGED TRUST COUNTERS (Crisp MathonGo Floating White Card) */}
@@ -238,6 +235,9 @@ function Index() {
             </div>
           )}
       </section>
+
+      {/* PROMOTIONAL SLIDER (Moved below Hero so primary CTAs sit cleanly above the fold) */}
+      <HeroSlider />
 
       {/* 1-CLICK FREE ALL-INDIA CBT MOCK TEST BANNER */}
       <section className="bg-indigo-600 text-white border-b border-indigo-700">
