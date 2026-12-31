@@ -171,7 +171,7 @@ function Index() {
     .slice(0, 4);
 
   return (
-    <div className="relative bg-slate-50/50 text-slate-900 min-h-screen">
+    <div className="sa-3d-page relative bg-[#050814] text-white min-h-screen overflow-x-clip">
       {/* TOP ANNOUNCEMENT TICKER BANNER (ADMIN CUSTOMIZABLE) */}
       {pageConfig.announcement_bar_enabled && pageConfig.announcement_bar_text && (
         <div className="bg-slate-900 text-white text-xs font-medium py-2.5 px-4 text-center border-b border-slate-800 flex items-center justify-center gap-2 flex-wrap">
@@ -198,13 +198,14 @@ function Index() {
       {/* PREMIUM INTERACTIVE HERO SECTION (Mouse Spotlight + 3D Tilt + Scroll Parallax) */}
       <PremiumHero pageConfig={pageConfig} />
 
-      {/* ADMIN-MANAGED TRUST COUNTERS */}
-      <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-6">
+      {/* ADMIN-MANAGED TRUST COUNTERS (3D Obsidian Glass Strip) */}
+      <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10">
         {statsConfig.is_enabled && visibleCards.length > 0 && (
-            <div className="mt-8 sm:mt-10 relative z-10 border border-[#E2E8F0] bg-white/95 backdrop-blur-md rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.16)]">
+            <div className="mt-8 sm:mt-10 relative z-10 border border-white/12 bg-white/[0.045] backdrop-blur-2xl rounded-3xl py-7 px-4 sm:px-6 shadow-[0_24px_70px_-20px_rgba(0,0,0,0.75)] overflow-hidden">
+              <div className="pointer-events-none absolute top-0 left-8 right-8 h-[1px] bg-gradient-to-r from-transparent via-amber-400/70 to-transparent" />
               <div
                 className={cn(
-                  "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80",
+                  "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-white/10",
                   visibleCards.length === 1
                     ? "grid-cols-1 max-w-sm mx-auto divide-x-0"
                     : visibleCards.length === 2
@@ -222,15 +223,15 @@ function Index() {
                   return (
                     <div
                       key={card.id || card.title}
-                      className="group flex flex-col items-center text-center px-4 pt-4 sm:pt-0 transition-transform duration-200 hover:-translate-y-0.5"
+                      className="group flex flex-col items-center text-center px-4 pt-4 sm:pt-0 transition-transform duration-300 hover:-translate-y-1"
                     >
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 border border-slate-200/90 mb-2.5 shadow-2xs group-hover:bg-white group-hover:border-blue-200 group-hover:shadow-sm transition-all duration-200">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.07] border border-white/15 mb-3 shadow-inner group-hover:border-amber-400/50 group-hover:shadow-[0_0_24px_rgba(245,158,11,0.22)] transition-all duration-300">
                         <IconComp className={`w-5 h-5 ${colorObj.textClass}`} />
                       </div>
-                      <div className="font-display font-extrabold text-[#1E293B] text-xl sm:text-3xl tracking-tight tabular-nums whitespace-nowrap">
+                      <div className="font-display font-extrabold text-white text-xl sm:text-3xl tracking-tight tabular-nums whitespace-nowrap">
                         {displayValue}
                       </div>
-                      <div className="text-xs text-[#475569] mt-0.5 font-medium">{card.sub}</div>
+                      <div className="text-xs text-slate-300 mt-1 font-medium">{card.sub}</div>
                     </div>
                   );
                 })}

@@ -579,6 +579,43 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+/* === Full-Page 3D Obsidian Canvas for Main Landing Page === */
+.sa-3d-page {
+  background-color: #050814;
+  background-image:
+    radial-gradient(60% 45% at 15% 22%, rgba(79, 70, 229, 0.14) 0%, transparent 65%),
+    radial-gradient(50% 40% at 88% 58%, rgba(245, 158, 11, 0.09) 0%, transparent 65%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+}
+.sa-3d-page > section:not(:first-of-type) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.sa-3d-page .bg-white,
+.sa-3d-page .bg-slate-50,
+.sa-3d-page .bg-slate-50\/50,
+.sa-3d-page .bg-slate-50\/70 {
+  background-color: rgba(15, 23, 42, 0.58) !important;
+  backdrop-filter: blur(18px);
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+.sa-3d-page .text-slate-900,
+.sa-3d-page .text-slate-800,
+.sa-3d-page .text-\[\#1E293B\] {
+  color: #f8fafc !important;
+}
+.sa-3d-page .text-slate-600,
+.sa-3d-page .text-slate-500,
+.sa-3d-page .text-\[\#475569\] {
+  color: #cbd5e1 !important;
+}
+.sa-3d-page .border-slate-200,
+.sa-3d-page .border-slate-100,
+.sa-3d-page .border-slate-300 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
 /* === Accessibility: Respect Reduced Motion === */
 @media (prefers-reduced-motion: reduce) {
   *,
