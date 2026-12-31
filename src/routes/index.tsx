@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Section } from "@/components/section";
 import { InquiryForm } from "@/components/inquiry-form";
 import { HeroSlider } from "@/components/hero-slider";
+import { PremiumHero } from "@/components/premium-hero";
 import { Hero3DModel } from "@/components/hero-3d-model";
 import { Button } from "@/components/ui/button";
 import { BatchCard } from "@/components/edtech/batch-card";
@@ -194,126 +195,13 @@ function Index() {
       {/* PROMOTIONAL SLIDER */}
       <HeroSlider />
 
-      {/* HERO SECTION (Clean Editorial Indian Coaching Layout) */}
-      <section className="bg-gradient-to-br from-slate-50 via-white to-indigo-50/70 border-b border-slate-200 py-10 sm:py-16 lg:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 items-center gap-10 lg:gap-12">
-            <div className="lg:col-span-7 text-center lg:text-left">
-              {pageConfig.hero_badge_text && (
-                <div className="golden-shimmer-badge inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold mb-5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-amber-700" />
-                  <span>{pageConfig.hero_badge_text}</span>
-                </div>
-              )}
+      {/* PREMIUM INTERACTIVE HERO SECTION (Mouse Spotlight + 3D Tilt + Scroll Parallax) */}
+      <PremiumHero pageConfig={pageConfig} />
 
-              <h1 className="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold text-slate-900 leading-[1.14] tracking-tight">
-                {pageConfig.hero_headline_line1}{" "}
-                <span className="golden-shimmer-text block sm:inline">
-                  {pageConfig.hero_headline_highlight}
-                </span>
-              </h1>
-
-              <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-xl mx-auto lg:mx-0 leading-relaxed">
-                {pageConfig.hero_subtitle}
-              </p>
-
-              {/* Trust Strip */}
-              <div className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-3 text-xs font-semibold text-slate-700">
-                {pageConfig.hero_trust_rating && (
-                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
-                    <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                    <span>{pageConfig.hero_trust_rating}</span>
-                  </div>
-                )}
-                {pageConfig.hero_trust_students && (
-                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
-                    <Users className="h-3.5 w-3.5 text-indigo-600" />
-                    <span>{pageConfig.hero_trust_students}</span>
-                  </div>
-                )}
-                {pageConfig.hero_trust_selections && (
-                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
-                    <Trophy className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{pageConfig.hero_trust_selections}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Dual Action CTAs */}
-              <div className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-3">
-                <Button
-                  asChild
-                  size="lg"
-                  className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-7 h-12 text-sm sm:text-base shadow-sm cursor-pointer"
-                >
-                  <Link to={pageConfig.hero_primary_btn_link as any}>
-                    <span>{pageConfig.hero_primary_btn_text}</span>
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
-
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className="rounded-xl border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold px-6 h-12 text-sm sm:text-base"
-                >
-                  <Link to={pageConfig.hero_secondary_btn_link as any}>
-                    {pageConfig.hero_secondary_btn_text}
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 flex justify-center lg:justify-end">
-              <div className="w-full max-w-md rounded-2xl border border-indigo-100 bg-white p-6 shadow-xl shadow-indigo-900/5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-700">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    LIVE FREE MOCK
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-500">NTA-Pattern Portal</span>
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-extrabold text-slate-900 leading-snug">
-                    Live Free All-India CBT Mock
-                  </h3>
-                  <p className="text-xs font-semibold text-indigo-600 mt-1">
-                    UP Police • SSC • Railway
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                    <span>Bilingual EN/हिंदी</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
-                    <Trophy className="h-3.5 w-3.5 text-amber-500" /> Instant AIR Rank
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1">
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-600" /> Detailed Solutions
-                  </span>
-                </div>
-
-                <Button
-                  asChild
-                  size="lg"
-                  className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-11 text-sm shadow-sm cursor-pointer"
-                >
-                  <Link to="/mock-tests">
-                    <span>Attempt Free Now</span>
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {/* ADMIN-MANAGED TRUST COUNTERS */}
-          {statsConfig.is_enabled && visibleCards.length > 0 && (
-            <div className="mt-10 sm:mt-12 relative z-10 border border-[#E2E8F0] bg-white/95 backdrop-blur-md rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.16)]">
+      {/* ADMIN-MANAGED TRUST COUNTERS */}
+      <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-6">
+        {statsConfig.is_enabled && visibleCards.length > 0 && (
+            <div className="mt-8 sm:mt-10 relative z-10 border border-[#E2E8F0] bg-white/95 backdrop-blur-md rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.16)]">
               <div
                 className={cn(
                   "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80",
@@ -349,7 +237,6 @@ function Index() {
               </div>
             </div>
           )}
-        </div>
       </section>
 
       {/* 1-CLICK FREE ALL-INDIA CBT MOCK TEST BANNER */}
