@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { MaintenanceGate } from "@/components/maintenance-gate";
 import { ExamGoalModal } from "@/components/exam-goal-modal";
+import { NewYearPopup } from "@/components/new-year-popup";
 import { useEffect, type ReactNode } from "react";
 import { motion, MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
@@ -415,6 +416,7 @@ function RootComponent() {
         )}
         <GuestTestSync />
         <ExamGoalModal />
+        <NewYearPopup pathname={pathname} />
         <Toaster position="top-center" richColors />
       </div>
       </MaintenanceGate>
