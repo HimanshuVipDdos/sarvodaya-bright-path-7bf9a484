@@ -58,27 +58,26 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
       ref={sectionRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative overflow-hidden bg-[#050814] text-white border-b border-white/10 py-14 sm:py-20 lg:py-24"
+      className="relative overflow-hidden bg-gradient-to-b from-[#F5F8FF] via-white to-white text-slate-900 border-b border-slate-200/80 py-14 sm:py-20 lg:py-24"
     >
-      {/* Parallax Aurora & Micro-Grid Layer */}
+      {/* Subtle Pastel Aurora & Crisp Light Grid */}
       <motion.div style={{ y: bgY }} className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-36 left-1/4 h-[460px] w-[460px] rounded-full bg-indigo-600/30 blur-[130px]" />
-        <div className="absolute -bottom-32 right-1/4 h-[420px] w-[420px] rounded-full bg-amber-500/20 blur-[130px]" />
-        <div className="absolute top-1/3 -right-24 h-[340px] w-[340px] rounded-full bg-blue-500/20 blur-[110px]" />
+        <div className="absolute -top-36 left-1/4 h-[460px] w-[460px] rounded-full bg-blue-400/15 blur-[120px]" />
+        <div className="absolute -bottom-32 right-1/4 h-[420px] w-[420px] rounded-full bg-indigo-300/15 blur-[120px]" />
         <div
-          className="absolute inset-0 opacity-[0.07]"
+          className="absolute inset-0 opacity-[0.35]"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.5) 1px, transparent 1px)",
-            backgroundSize: "52px 52px",
+              "linear-gradient(to right, rgba(37,99,235,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.06) 1px, transparent 1px)",
+            backgroundSize: "56px 56px",
           }}
         />
       </motion.div>
 
-      {/* Interactive Cursor-Following Spotlight */}
+      {/* Interactive Cursor-Following Soft Glow */}
       <motion.div
         style={{ left: glowLeft, top: glowTop }}
-        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-[380px] w-[380px] rounded-full bg-gradient-to-tr from-indigo-500/25 via-blue-400/15 to-amber-400/20 blur-[90px]"
+        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 h-[380px] w-[380px] rounded-full bg-blue-400/12 blur-[90px]"
       />
 
       {/* Bottom Fade Accent Line */}
@@ -96,9 +95,9 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.45 }}
-                className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-amber-400/10 backdrop-blur-md px-4 py-1.5 text-xs font-bold text-amber-200 mb-6 shadow-[0_0_24px_rgba(245,158,11,0.18)]"
+                className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 py-1.5 text-xs font-bold text-blue-700 mb-6"
               >
-                <ShieldCheck className="h-3.5 w-3.5 text-amber-300" />
+                <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
                 <span>{pageConfig.hero_badge_text}</span>
               </motion.div>
             )}
@@ -107,10 +106,10 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.08 }}
-              className="font-display text-4xl sm:text-5xl lg:text-[3.7rem] font-black text-white leading-[1.09] tracking-tight"
+              className="font-display text-4xl sm:text-5xl lg:text-[3.7rem] font-black text-[#0F172A] leading-[1.09] tracking-tight"
             >
               {pageConfig.hero_headline_line1}{" "}
-              <span className="golden-sparkle-text block sm:inline">
+              <span className="text-[#2563EB] block sm:inline">
                 {pageConfig.hero_headline_highlight}
               </span>
             </motion.h1>
@@ -119,39 +118,39 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.16 }}
-              className="mt-5 text-base sm:text-lg text-slate-300/95 max-w-xl mx-auto lg:mx-0 leading-relaxed"
+              className="mt-5 text-base sm:text-lg text-[#475569] max-w-xl mx-auto lg:mx-0 leading-relaxed"
             >
               {pageConfig.hero_subtitle}
             </motion.p>
 
-            {/* Glass Trust Pills */}
+            {/* Clean Pill Trust Counters */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.24 }}
-              className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-2.5 text-xs font-semibold text-slate-200"
+              className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-2.5 text-xs font-semibold text-slate-700"
             >
               {pageConfig.hero_trust_rating && (
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] backdrop-blur-md px-3.5 py-2">
-                  <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
+                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+                  <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
                   <span>{pageConfig.hero_trust_rating}</span>
                 </div>
               )}
               {pageConfig.hero_trust_students && (
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] backdrop-blur-md px-3.5 py-2">
-                  <Users className="h-3.5 w-3.5 text-indigo-300" />
+                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+                  <Users className="h-3.5 w-3.5 text-blue-600" />
                   <span>{pageConfig.hero_trust_students}</span>
                 </div>
               )}
               {pageConfig.hero_trust_selections && (
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] backdrop-blur-md px-3.5 py-2">
-                  <Trophy className="h-3.5 w-3.5 text-emerald-400" />
+                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs">
+                  <Trophy className="h-3.5 w-3.5 text-emerald-600" />
                   <span>{pageConfig.hero_trust_selections}</span>
                 </div>
               )}
             </motion.div>
 
-            {/* Dual Action CTAs */}
+            {/* Dual Action CTAs (MathonGo Style) */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -162,7 +161,7 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
                 <Button
                   asChild
                   size="lg"
-                  className="rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:brightness-105 text-slate-950 font-extrabold px-8 h-12 text-sm sm:text-base shadow-[0_14px_38px_rgba(245,158,11,0.35)] cursor-pointer"
+                  className="rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold px-8 h-12 text-sm sm:text-base shadow-sm cursor-pointer"
                 >
                   <Link to={pageConfig.hero_primary_btn_link as any}>
                     <span>{pageConfig.hero_primary_btn_text}</span>
@@ -176,7 +175,7 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
                   asChild
                   variant="outline"
                   size="lg"
-                  className="rounded-2xl border-white/25 bg-white/[0.06] hover:bg-white/[0.12] text-white font-semibold px-7 h-12 text-sm sm:text-base backdrop-blur-md cursor-pointer"
+                  className="rounded-xl border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold px-7 h-12 text-sm sm:text-base cursor-pointer"
                 >
                   <Link to={pageConfig.hero_secondary_btn_link as any}>
                     {pageConfig.hero_secondary_btn_text}
@@ -197,49 +196,49 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
                 rotateY: tiltRotateY,
                 transformStyle: "preserve-3d",
               }}
-              className="relative w-full max-w-md rounded-3xl border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-6 sm:p-7 shadow-[0_32px_90px_rgba(0,0,0,0.55)] space-y-5"
+              className="relative w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-6 sm:p-7 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.14)] space-y-5"
             >
               {/* Top Shimmer Accent */}
-              <div className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+              <div className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-blue-500 to-transparent" />
 
               {/* Floating Top-Right Pill */}
               <motion.div
                 animate={{ y: [0, -6, 0] }}
                 transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
-                className="hidden sm:inline-flex items-center gap-1.5 absolute -top-4 -right-3 rounded-full border border-indigo-400/35 bg-[#0F172A] px-3.5 py-1 text-[11px] font-bold text-indigo-200 shadow-lg"
+                className="hidden sm:inline-flex items-center gap-1.5 absolute -top-4 -right-3 rounded-full border border-blue-200 bg-white px-3.5 py-1 text-[11px] font-bold text-blue-700 shadow-md"
               >
-                <Zap className="h-3 w-3 text-amber-400" />
+                <Zap className="h-3 w-3 text-amber-500" />
                 Zero-Lag CBT
               </motion.div>
 
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-[11px] font-bold text-emerald-300">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                   LIVE FREE MOCK
                 </span>
-                <span className="text-[11px] font-semibold text-slate-400">NTA-Pattern Portal</span>
+                <span className="text-[11px] font-semibold text-slate-500">NTA-Pattern Portal</span>
               </div>
 
               <div>
-                <h3 className="font-display text-xl font-extrabold text-white leading-snug">
+                <h3 className="font-display text-xl font-extrabold text-[#0F172A] leading-snug">
                   Live Free All-India CBT Mock
                 </h3>
-                <p className="text-xs font-semibold text-amber-300/90 mt-1">
+                <p className="text-xs font-semibold text-[#2563EB] mt-1">
                   JEE • NEET • UP Police • SSC • Railway
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-semibold text-slate-200">
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-semibold text-slate-700">
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-blue-600" />
                   Bilingual EN / हिंदी
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2">
-                  <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                  <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-500" />
                   Instant AIR Rank
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2 sm:col-span-2">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 sm:col-span-2">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   Detailed Step-by-Step Analysis &amp; Solutions
                 </span>
               </div>
