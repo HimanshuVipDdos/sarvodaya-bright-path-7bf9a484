@@ -307,20 +307,19 @@ function Index() {
                 to={item.href as any}
                 className="group relative flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-[0_14px_30px_-14px_rgba(37,99,235,0.2)]"
               >
-                {/* Right-edge pastel semicircular backdrop with real official exam logo */}
+                {/* Right-edge pastel semicircular backdrop with seamless circular emblem medallion */}
                 <div
                   className={cn(
-                    "pointer-events-none absolute -right-10 top-1/2 -translate-y-1/2 h-36 w-36 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105",
+                    "pointer-events-none absolute -right-8 top-1/2 -translate-y-1/2 h-40 w-40 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105",
                     item.semicircle,
                   )}
                 >
-                  <div className="flex h-20 w-20 -translate-x-4 items-center justify-center rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/70">
+                  <div className="flex h-[84px] w-[84px] -translate-x-5 items-center justify-center rounded-full bg-white p-2.5 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.04] transition-transform duration-300 group-hover:scale-105">
                     <img
                       src={item.logoUrl}
                       alt={item.logoAlt}
-                      loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-contain"
+                      className="h-full w-full object-contain mix-blend-multiply"
                     />
                   </div>
                 </div>
