@@ -350,19 +350,19 @@ function Dashboard() {
              title={`Best streak: ${streak.longest_streak} days`}
              className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold transition-all ${
                streak.current_streak > 0
-                 ? "bg-orange-50 border border-orange-200 text-orange-700"
-                 : "bg-slate-100 text-slate-500"
+                 ? "bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 text-orange-700 dark:text-orange-300"
+                 : "bg-slate-100 dark:bg-slate-800 border border-transparent dark:border-slate-700 text-slate-500 dark:text-slate-400"
              }`}
            >
              <span className={streak.current_streak > 0 ? "animate-pulse" : ""}>🔥</span>
              {streak.current_streak}
              {streak.current_streak > 0 && (
-               <span className="text-[10px] font-bold text-orange-400 hidden sm:inline">day{streak.current_streak !== 1 ? "s" : ""}</span>
+               <span className="text-[10px] font-bold text-orange-500 dark:text-orange-400 hidden sm:inline">day{streak.current_streak !== 1 ? "s" : ""}</span>
              )}
            </div>
            {/* XP placeholder */}
-           <div className="flex items-center gap-1.5 bg-slate-100 rounded-full px-3 py-1 text-sm font-semibold text-slate-600">
-             <span className="text-blue-500">⚡</span> 0
+           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 border border-transparent dark:border-slate-700 rounded-full px-3 py-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+             <span className="text-blue-500 dark:text-blue-400">⚡</span> 0
            </div>
          </div>
       </div>
