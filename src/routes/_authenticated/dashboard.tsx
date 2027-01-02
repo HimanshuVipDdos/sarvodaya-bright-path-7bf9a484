@@ -418,30 +418,30 @@ function Dashboard() {
                 </div>
               ))}
             {(inProgress || enrolledBatches[0]) && (
-              <div className="rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50 via-white to-slate-50 dark:from-indigo-950/60 dark:via-slate-900 dark:to-slate-900 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-[#F5F8FF] via-white to-white p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
                     Continue Where You Left Off
                   </div>
-                  <div className="mt-1 text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                  <div className="mt-1 text-base sm:text-lg font-extrabold text-slate-900">
                     {inProgress
                       ? `Resume Test: ${inProgress.test?.title || "CBT Mock Test"}`
                       : `Resume Classroom: ${enrolledBatches[0]?.title}`}
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     {inProgress
                       ? "Your answers are auto-saved. Jump right back into your active exam."
                       : "Pick up your latest lectures, PDFs, DPPs, and batch tests."}
                   </p>
                 </div>
                 {inProgress ? (
-                  <Button asChild className="shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+                  <Button asChild className="shrink-0 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold">
                     <Link to="/cbt/$testId" params={{ testId: inProgress.test_id }}>
                       <Play className="h-4 w-4 mr-1.5" /> Resume Test
                     </Link>
                   </Button>
                 ) : (
-                  <Button asChild className="shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">
+                  <Button asChild className="shrink-0 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold">
                     <Link to="/my-batch/$slug" params={{ slug: enrolledBatches[0].slug }}>
                       <Play className="h-4 w-4 mr-1.5" /> Open Classroom
                     </Link>

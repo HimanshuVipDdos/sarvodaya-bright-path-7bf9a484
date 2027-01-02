@@ -16,8 +16,6 @@ import {
   Menu,
   X,
   Shield,
-  Moon,
-  Sun,
   ChevronDown,
   Target,
   User,
@@ -33,24 +31,15 @@ import { cn, isClassLiveNow } from "@/lib/utils";
 export function AppLayout({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [dark, setDark] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("theme") === "dark";
-    }
-    return false;
-  });
-
-  // Apply / remove dark class on <html> whenever `dark` changes
+  // Enforce Bright Light-First brand policy (clear any legacy dark mode preference)
   useEffect(() => {
-    const root = document.documentElement;
-    if (dark) {
-      root.classList.add("dark");
-      localStorage.setItem("theme", "dark");
-    } else {
-      root.classList.remove("dark");
+    document.documentElement.classList.remove("dark");
+    try {
       localStorage.setItem("theme", "light");
+    } catch {
+      // ignore storage errors
     }
-  }, [dark]);
+  }, []);
 
   // Check if current logged-in user is a registered admin
   const { data: isAdmin = false } = useQuery({
@@ -405,18 +394,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <input
                   type="text"
                   placeholder="Search for batches..."
-                  className="h-10 w-full rounded-full border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-[13px] text-slate-700 placeholder:text-slate-400 focus:border-slate-300 focus:bg-white focus:outline-none focus:ring-4 focus:ring-slate-100 transition-all"
+                  className="h-10 w-full rounded-full border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-[13px] text-slate-800 placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100 transition-all"
                 />
               </div>
-
-              {/* Dark Mode Toggle */}
-              <button
-                onClick={() => setDark((d) => !d)}
-                aria-label="Toggle dark mode"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-500 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
 
               {/* Student Avatar + Profile Menu Dropdown */}
               <div ref={profileRef} className="relative pl-3 lg:border-l lg:border-slate-200">
