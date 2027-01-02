@@ -192,48 +192,167 @@ function Index() {
         </div>
       )}
 
-      {/* PREMIUM INTERACTIVE HERO SECTION (Above the Fold!) */}
+      {/* TOP PROMOTIONAL BANNER SLIDER (PW Style — Directly Under Navbar) */}
+      <HeroSlider />
+
+      {/* PW-STYLE ASYMMETRIC HERO SECTION */}
       <PremiumHero pageConfig={pageConfig} />
 
-      {/* ADMIN-MANAGED TRUST COUNTERS (Crisp MathonGo Floating White Card) */}
-      <section className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10">
+      {/* FLOATING ELEVATED WHITE STATS STRIP (Overlapping Bottom Edge of Hero — PW Signature!) */}
+      <section className="relative z-20 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-14 pb-8">
         {statsConfig.is_enabled && visibleCards.length > 0 && (
-            <div className="mt-8 sm:mt-10 relative z-10 border border-[#E2E8F0] bg-white rounded-2xl py-6 px-4 sm:px-6 shadow-[0_18px_50px_-20px_rgba(15,23,42,0.12)] overflow-hidden">
-              <div
-                className={cn(
-                  "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80",
-                  visibleCards.length === 1
-                    ? "grid-cols-1 max-w-sm mx-auto divide-x-0"
-                    : visibleCards.length === 2
-                      ? "grid-cols-2 max-w-2xl mx-auto"
-                      : visibleCards.length === 3
-                        ? "grid-cols-1 sm:grid-cols-3 max-w-4xl mx-auto"
-                        : "grid-cols-2 lg:grid-cols-4",
-                )}
-              >
-                {visibleCards.map((card) => {
-                  const IconComp = ICON_MAP[card.icon] || BookOpen;
-                  const colorObj = COLOR_MAP[card.color] || COLOR_MAP.blue;
-                  const displayValue = formatStatDisplayValue(card, actualCounts);
+          <div className="border border-slate-200/90 bg-white rounded-2xl py-6 px-4 sm:px-6 shadow-[0_16px_44px_-16px_rgba(15,23,42,0.14)] overflow-hidden">
+            <div
+              className={cn(
+                "grid gap-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200",
+                visibleCards.length === 1
+                  ? "grid-cols-1 max-w-sm mx-auto divide-x-0"
+                  : visibleCards.length === 2
+                    ? "grid-cols-2 max-w-2xl mx-auto"
+                    : visibleCards.length === 3
+                      ? "grid-cols-1 sm:grid-cols-3 max-w-4xl mx-auto"
+                      : "grid-cols-2 lg:grid-cols-4",
+              )}
+            >
+              {visibleCards.map((card) => {
+                const IconComp = ICON_MAP[card.icon] || BookOpen;
+                const colorObj = COLOR_MAP[card.color] || COLOR_MAP.blue;
+                const displayValue = formatStatDisplayValue(card, actualCounts);
 
-                  return (
-                    <div
-                      key={card.id || card.title}
-                      className="group flex flex-col items-center text-center px-4 pt-4 sm:pt-0 transition-transform duration-200 hover:-translate-y-0.5"
-                    >
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 border border-slate-200 mb-2.5 group-hover:bg-blue-50 group-hover:border-blue-200 transition-all duration-200">
-                        <IconComp className={`w-5 h-5 ${colorObj.textClass}`} />
-                      </div>
-                      <div className="font-display font-extrabold text-[#0F172A] text-xl sm:text-3xl tracking-tight tabular-nums whitespace-nowrap">
-                        {displayValue}
-                      </div>
-                      <div className="text-xs text-[#475569] mt-0.5 font-medium">{card.sub}</div>
+                return (
+                  <div
+                    key={card.id || card.title}
+                    className="group flex flex-col items-center text-center px-4 pt-4 sm:pt-0 transition-transform duration-200 hover:-translate-y-0.5"
+                  >
+                    <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl mb-2.5 transition-transform duration-200 group-hover:scale-105", colorObj.bgClass)}>
+                      <IconComp className={`w-6 h-6 ${colorObj.textClass}`} />
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="font-display font-extrabold text-[#111827] text-lg sm:text-2xl tracking-tight tabular-nums whitespace-nowrap">
+                      {displayValue}
+                    </div>
+                    <div className="text-xs text-[#4B5563] mt-0.5 font-medium">{card.sub}</div>
+                  </div>
+                );
+              })}
             </div>
-          )}
+          </div>
+        )}
+      </section>
+
+      {/* PW-STYLE EXAM CATEGORIES GRID (3 Columns × 6 Cards with Pastel Semicircle Backdrops) */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="text-center max-w-2xl mx-auto mb-10">
+          <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[#111827] tracking-tight">
+            Exam Categories
+          </h2>
+          <p className="mt-2.5 text-sm sm:text-base text-[#4B5563]">
+            Sarvodaya Adhyeta prepares students across top national &amp; state exams. Pick your goal and start learning today.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[
+            {
+              title: "IIT JEE",
+              chips: ["Class 11", "Class 12", "Dropper"],
+              semicircle: "bg-orange-100/90",
+              iconColor: "text-orange-600",
+              icon: Sparkles,
+              href: "/batches",
+            },
+            {
+              title: "NEET",
+              chips: ["Class 11", "Class 12", "Dropper"],
+              semicircle: "bg-rose-100/90",
+              iconColor: "text-rose-600",
+              icon: ShieldCheck,
+              href: "/batches",
+            },
+            {
+              title: "UP Police & SI",
+              chips: ["Constable", "UPSI", "Mock Tests"],
+              semicircle: "bg-blue-100/90",
+              iconColor: "text-[#2563EB]",
+              icon: Award,
+              href: "/batches",
+            },
+            {
+              title: "SSC & Railway",
+              chips: ["CGL", "CHSL", "RRB NTPC"],
+              semicircle: "bg-amber-100/90",
+              iconColor: "text-amber-600",
+              icon: Trophy,
+              href: "/batches",
+            },
+            {
+              title: "UPSC / UPPSC",
+              chips: ["Prelims", "Mains", "CSAT"],
+              semicircle: "bg-slate-200/80",
+              iconColor: "text-slate-700",
+              icon: BookOpen,
+              href: "/batches",
+            },
+            {
+              title: "Teaching & PET",
+              chips: ["CTET", "UPTET", "UPSSSC PET"],
+              semicircle: "bg-emerald-100/90",
+              iconColor: "text-emerald-600",
+              icon: Users,
+              href: "/batches",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.title}
+                to={item.href as any}
+                className="group relative flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-[0_14px_30px_-14px_rgba(37,99,235,0.2)]"
+              >
+                {/* Right-edge pastel semicircular backdrop (PW Signature!) */}
+                <div
+                  className={cn(
+                    "pointer-events-none absolute -right-10 top-1/2 -translate-y-1/2 h-36 w-36 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105",
+                    item.semicircle,
+                  )}
+                >
+                  <Icon className={cn("h-12 w-12 -translate-x-3", item.iconColor)} />
+                </div>
+
+                <div className="relative z-10 pr-24">
+                  <h3 className="font-display text-xl font-extrabold text-[#111827] tracking-tight">
+                    {item.title}
+                  </h3>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {item.chips.map((chip) => (
+                      <span
+                        key={chip}
+                        className="rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-700"
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative z-10 mt-6 inline-flex items-center gap-2.5 text-sm font-bold text-[#111827] group-hover:text-[#2563EB] transition-colors">
+                  <span>Explore Category</span>
+                  <span className="flex h-7 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-colors group-hover:bg-[#2563EB] group-hover:text-white">
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+
+        <div className="mt-8 text-center">
+          <Link
+            to="/batches"
+            className="inline-flex items-center gap-1 border-b border-dashed border-[#2563EB] pb-0.5 text-sm font-bold text-[#2563EB] hover:text-blue-700"
+          >
+            View All Categories
+          </Link>
+        </div>
       </section>
 
       {/* FREE FOR YOU — 6-TILE UTILITY STRIP (Clean Bright Editorial) */}
@@ -281,9 +400,6 @@ function Index() {
           })}
         </div>
       </section>
-
-      {/* PROMOTIONAL SLIDER (Moved below Hero so primary CTAs sit cleanly above the fold) */}
-      <HeroSlider />
 
       {/* 1-CLICK FREE ALL-INDIA CBT MOCK TEST BANNER */}
       <section className="bg-[#2563EB] text-white border-y border-blue-700">
