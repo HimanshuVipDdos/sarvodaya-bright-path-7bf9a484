@@ -332,7 +332,7 @@ function Dashboard() {
       {/* Top Header Area for Streak/XP + Study Live Indicator */}
       <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
          <div className="flex items-center gap-3">
-           <h1 className="text-2xl font-black text-slate-900 tracking-tight">{cfg.greeting || "Study"}</h1>
+           <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">{cfg.greeting || "Study"}</h1>
            {liveEnrolledClasses.length > 0 && (
              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-700">
                <span className="relative flex h-2 w-2">
@@ -418,17 +418,17 @@ function Dashboard() {
                 </div>
               ))}
             {(inProgress || enrolledBatches[0]) && (
-              <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-slate-50 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-r from-indigo-50 via-white to-slate-50 dark:from-indigo-950/60 dark:via-slate-900 dark:to-slate-900 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                     Continue Where You Left Off
                   </div>
-                  <div className="mt-1 text-base sm:text-lg font-extrabold text-slate-900">
+                  <div className="mt-1 text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100">
                     {inProgress
                       ? `Resume Test: ${inProgress.test?.title || "CBT Mock Test"}`
                       : `Resume Classroom: ${enrolledBatches[0]?.title}`}
                   </div>
-                  <p className="text-xs text-slate-600 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                     {inProgress
                       ? "Your answers are auto-saved. Jump right back into your active exam."
                       : "Pick up your latest lectures, PDFs, DPPs, and batch tests."}
@@ -557,25 +557,25 @@ function Dashboard() {
             )}
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tests Attempted</div>
-                <div className="mt-1.5 text-2xl font-extrabold text-slate-900">{testsAttempted}</div>
-                <div className="text-xs text-slate-500 mt-0.5">Completed mocks</div>
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tests Attempted</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-slate-900 dark:text-slate-100">{testsAttempted}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Completed mocks</div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Average Score</div>
-                <div className="mt-1.5 text-2xl font-extrabold text-indigo-600">{avgScorePct}%</div>
-                <div className="text-xs text-slate-500 mt-0.5">Across all attempts</div>
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Average Score</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">{avgScorePct}%</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Across all attempts</div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Overall Accuracy</div>
-                <div className="mt-1.5 text-2xl font-extrabold text-emerald-600">{accuracyPct}%</div>
-                <div className="text-xs text-slate-500 mt-0.5">{totalRight} right / {totalRight + totalWrong} attempted</div>
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Overall Accuracy</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{accuracyPct}%</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{totalRight} right / {totalRight + totalWrong} attempted</div>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Best Score</div>
-                <div className="mt-1.5 text-2xl font-extrabold text-amber-600">{bestScore}</div>
-                <div className="text-xs text-slate-500 mt-0.5">Highest marks scored</div>
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-2xs">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Best Score</div>
+                <div className="mt-1.5 text-2xl font-extrabold text-amber-600 dark:text-amber-400">{bestScore}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Highest marks scored</div>
               </div>
             </div>
           </div>
@@ -892,17 +892,17 @@ function Dashboard() {
 
       {/* SECTION: My Learning (High-Contrast Tinted Icon Containers) */}
       <div className="mb-10">
-        <h2 className="text-xl font-bold text-slate-800 mb-4 tracking-tight">My Learning</h2>
+        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 tracking-tight">My Learning</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* Card 1: My Batches */}
           <Link
             to="/my-batches"
-            className="bg-white hover:bg-indigo-50/40 transition-all rounded-2xl p-5 border border-indigo-200/80 shadow-xs flex flex-col justify-between group relative overflow-hidden"
+            className="bg-white dark:bg-slate-900/90 hover:bg-indigo-50/40 dark:hover:bg-slate-800/90 transition-all rounded-2xl p-5 border border-indigo-200/80 dark:border-indigo-500/25 shadow-xs flex flex-col justify-between group relative overflow-hidden"
           >
             <div>
               <div className="flex items-center justify-between mb-3.5">
-                <div className="bg-indigo-100/90 border border-indigo-200 w-12 h-12 rounded-xl flex items-center justify-center shadow-2xs">
-                  <BookOpen className="h-6 w-6 text-indigo-700" strokeWidth={2.2} />
+                <div className="bg-indigo-100/90 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-500/30 w-12 h-12 rounded-xl flex items-center justify-center shadow-2xs">
+                  <BookOpen className="h-6 w-6 text-indigo-700 dark:text-indigo-400" strokeWidth={2.2} />
                 </div>
                 {liveEnrolledClasses.length > 0 && (
                   <span className="relative overflow-hidden inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white live-badge-glow border border-red-300/40">
@@ -916,10 +916,10 @@ function Dashboard() {
                   </span>
                 )}
               </div>
-              <h3 className="font-bold text-slate-900 text-base mb-1">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base mb-1">
                 {(cfg as any).my_batches_title || "My Batches"}
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {(cfg as any).my_batches_desc || "View list of the batches in which you are enrolled"}
               </p>
             </div>
@@ -928,16 +928,16 @@ function Dashboard() {
           {/* Card 2: Recent Learning */}
           <Link
             to="/dashboard"
-            className="bg-white hover:bg-amber-50/40 transition-all rounded-2xl p-5 border border-amber-200/80 shadow-xs flex flex-col justify-between group"
+            className="bg-white dark:bg-slate-900/90 hover:bg-amber-50/40 dark:hover:bg-slate-800/90 transition-all rounded-2xl p-5 border border-amber-200/80 dark:border-amber-500/25 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-amber-100/90 border border-amber-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
-                <Clock className="h-6 w-6 text-amber-700" strokeWidth={2.2} />
+              <div className="bg-amber-100/90 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <Clock className="h-6 w-6 text-amber-700 dark:text-amber-400" strokeWidth={2.2} />
               </div>
-              <h3 className="font-bold text-slate-900 text-base mb-1">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base mb-1">
                 {cfg.recent_learning_title || "Recent Learning"}
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {cfg.recent_learning_desc || "View your past learning history"}
               </p>
             </div>
@@ -946,16 +946,16 @@ function Dashboard() {
           {/* Card 3: My Doubts */}
           <Link
             to="/my-doubts"
-            className="bg-white hover:bg-emerald-50/40 transition-all rounded-2xl p-5 border border-emerald-200/80 shadow-xs flex flex-col justify-between group"
+            className="bg-white dark:bg-slate-900/90 hover:bg-emerald-50/40 dark:hover:bg-slate-800/90 transition-all rounded-2xl p-5 border border-emerald-200/80 dark:border-emerald-500/25 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-emerald-100/90 border border-emerald-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
-                <MessageCircle className="h-6 w-6 text-emerald-700" strokeWidth={2.2} />
+              <div className="bg-emerald-100/90 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <MessageCircle className="h-6 w-6 text-emerald-700 dark:text-emerald-400" strokeWidth={2.2} />
               </div>
-              <h3 className="font-bold text-slate-900 text-base mb-1">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base mb-1">
                 {cfg.my_doubts_title || "My Doubts"}
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {cfg.my_doubts_desc || "View the list of your asked doubts in the lectures"}
               </p>
             </div>
@@ -965,21 +965,21 @@ function Dashboard() {
 
       {/* SECTION: Explore */}
       <div className="mb-10">
-        <h2 className="text-xl font-bold text-slate-800 mb-4 tracking-tight">Explore</h2>
+        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 tracking-tight">Explore</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {/* Card 1: PDF Bank */}
           <Link
             to="/free-study-material"
-            className="bg-white hover:bg-sky-50/40 transition-all rounded-2xl p-5 border border-sky-200/80 shadow-xs flex flex-col justify-between group"
+            className="bg-white dark:bg-slate-900/90 hover:bg-sky-50/40 dark:hover:bg-slate-800/90 transition-all rounded-2xl p-5 border border-sky-200/80 dark:border-sky-500/25 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-sky-100/90 border border-sky-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
-                <FileText className="h-6 w-6 text-sky-700" strokeWidth={2.2} />
+              <div className="bg-sky-100/90 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <FileText className="h-6 w-6 text-sky-700 dark:text-sky-400" strokeWidth={2.2} />
               </div>
-              <h3 className="font-bold text-slate-900 text-base mb-1">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base mb-1">
                 {cfg.pdf_bank_title || "PDF Bank"}
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {cfg.pdf_bank_desc || "Download your Study PDFs from one place"}
               </p>
             </div>
@@ -988,16 +988,16 @@ function Dashboard() {
           {/* Card 2: Bookmarks */}
           <Link
             to="/mock-tests"
-            className="bg-white hover:bg-purple-50/40 transition-all rounded-2xl p-5 border border-purple-200/80 shadow-xs flex flex-col justify-between group"
+            className="bg-white dark:bg-slate-900/90 hover:bg-purple-50/40 dark:hover:bg-slate-800/90 transition-all rounded-2xl p-5 border border-purple-200/80 dark:border-purple-500/25 shadow-xs flex flex-col justify-between group"
           >
             <div>
-              <div className="bg-purple-100/90 border border-purple-200 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
-                <Bookmark className="h-6 w-6 text-purple-700" strokeWidth={2.2} />
+              <div className="bg-purple-100/90 dark:bg-purple-500/15 border border-purple-200 dark:border-purple-500/30 w-12 h-12 rounded-xl flex items-center justify-center mb-3.5 shadow-2xs">
+                <Bookmark className="h-6 w-6 text-purple-700 dark:text-purple-400" strokeWidth={2.2} />
               </div>
-              <h3 className="font-bold text-slate-900 text-base mb-1">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base mb-1">
                 {cfg.bookmarks_title || "Bookmarks"}
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                 {cfg.bookmarks_desc || "View the list of your saved questions."}
               </p>
             </div>
