@@ -236,11 +236,57 @@ function Index() {
           )}
       </section>
 
+      {/* FREE FOR YOU — 6-TILE UTILITY STRIP (Clean Bright Editorial) */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex items-end justify-between gap-3 mb-5">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#2563EB]">
+              Free for You
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F172A] mt-0.5">
+              Everything you need to start today
+            </h2>
+          </div>
+          <Link to="/batches" className="text-xs font-bold text-[#2563EB] hover:underline whitespace-nowrap">
+            View All →
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+          {[
+            { to: "/mock-tests", label: "Daily CBT Mock", sub: "Free AIR rank", icon: Trophy, tint: "bg-blue-50 text-blue-600 border-blue-200" },
+            { to: "/free-study-material", label: "Free Notes & PDFs", sub: "Curated packs", icon: BookOpen, tint: "bg-emerald-50 text-emerald-600 border-emerald-200" },
+            { to: "/current-affairs", label: "Current Affairs", sub: "Daily updates", icon: Sparkles, tint: "bg-amber-50 text-amber-600 border-amber-200" },
+            { to: "/batches", label: "All Batches", sub: "Live & recorded", icon: Users, tint: "bg-indigo-50 text-indigo-600 border-indigo-200" },
+            { to: "/results", label: "Hall of Fame", sub: "Verified toppers", icon: Award, tint: "bg-rose-50 text-rose-600 border-rose-200" },
+            { to: "/contact", label: "Support Desk", sub: "Fast help", icon: ShieldCheck, tint: "bg-slate-100 text-slate-700 border-slate-200" },
+          ].map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <Link
+                key={tile.label}
+                to={tile.to as any}
+                className="sa-card p-4 flex flex-col items-start gap-2.5 group"
+              >
+                <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${tile.tint} transition-transform duration-200 group-hover:scale-105`}>
+                  <Icon className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <div className="font-display text-sm font-bold text-[#0F172A] leading-snug">
+                    {tile.label}
+                  </div>
+                  <div className="text-[11px] text-[#475569] mt-0.5">{tile.sub}</div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
       {/* PROMOTIONAL SLIDER (Moved below Hero so primary CTAs sit cleanly above the fold) */}
       <HeroSlider />
 
       {/* 1-CLICK FREE ALL-INDIA CBT MOCK TEST BANNER */}
-      <section className="bg-indigo-600 text-white border-b border-indigo-700">
+      <section className="bg-[#2563EB] text-white border-y border-blue-700">
         <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider mb-1">

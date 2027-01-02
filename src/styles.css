@@ -579,41 +579,46 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* === Full-Page 3D Obsidian Canvas for Main Landing Page === */
-.sa-3d-page {
-  background-color: #050814;
-  background-image:
-    radial-gradient(60% 45% at 15% 22%, rgba(79, 70, 229, 0.14) 0%, transparent 65%),
-    radial-gradient(50% 40% at 88% 58%, rgba(245, 158, 11, 0.09) 0%, transparent 65%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
+/* === 3-Layer Design Token Architecture (Clean Bright Editorial — MathonGo / Stripe) === */
+:root {
+  /* Layer 1: Primitive */
+  --sa-blue-600: #2563eb;
+  --sa-blue-700: #1d4ed8;
+  --sa-blue-50: #eff6ff;
+  --sa-slate-900: #0f172a;
+  --sa-slate-600: #475569;
+  --sa-slate-200: #e2e8f0;
+  --sa-amber-500: #f59e0b;
+  --sa-emerald-600: #059669;
+  --sa-rose-600: #e11d48;
+
+  /* Layer 2: Semantic */
+  --sa-surface-canvas: #ffffff;
+  --sa-surface-tint: #f5f8ff;
+  --sa-surface-card: #ffffff;
+  --sa-border-hairline: var(--sa-slate-200);
+  --sa-brand-primary: var(--sa-blue-600);
+  --sa-brand-accent: var(--sa-amber-500);
+  --sa-text-heading: var(--sa-slate-900);
+  --sa-text-body: var(--sa-slate-600);
+
+  /* Layer 3: Component */
+  --sa-card-radius: 1rem;
+  --sa-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --sa-card-shadow-hover: 0 12px 30px -12px rgba(37, 99, 235, 0.14);
 }
-.sa-3d-page > section:not(:first-of-type) {
-  border-color: rgba(255, 255, 255, 0.08);
+
+.sa-card {
+  background-color: var(--sa-surface-card);
+  border: 1px solid var(--sa-border-hairline);
+  border-radius: var(--sa-card-radius);
+  box-shadow: var(--sa-card-shadow);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
 }
-.sa-3d-page .bg-white,
-.sa-3d-page .bg-slate-50,
-.sa-3d-page .bg-slate-50\/50,
-.sa-3d-page .bg-slate-50\/70 {
-  background-color: rgba(15, 23, 42, 0.58) !important;
-  backdrop-filter: blur(18px);
-  border-color: rgba(255, 255, 255, 0.1) !important;
-}
-.sa-3d-page .text-slate-900,
-.sa-3d-page .text-slate-800,
-.sa-3d-page .text-\[\#1E293B\] {
-  color: #f8fafc !important;
-}
-.sa-3d-page .text-slate-600,
-.sa-3d-page .text-slate-500,
-.sa-3d-page .text-\[\#475569\] {
-  color: #cbd5e1 !important;
-}
-.sa-3d-page .border-slate-200,
-.sa-3d-page .border-slate-100,
-.sa-3d-page .border-slate-300 {
-  border-color: rgba(255, 255, 255, 0.12) !important;
+.sa-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sa-card-shadow-hover);
+  border-color: rgba(37, 99, 235, 0.35);
 }
 
 /* === Accessibility: Respect Reduced Motion === */
