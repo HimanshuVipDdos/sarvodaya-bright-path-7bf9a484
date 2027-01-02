@@ -256,66 +256,73 @@ function Index() {
               title: "IIT JEE",
               chips: ["Class 11", "Class 12", "Dropper"],
               semicircle: "bg-orange-100/90",
-              iconColor: "text-orange-600",
-              icon: Sparkles,
+              logoUrl: "https://upload.wikimedia.org/wikipedia/en/b/b0/National_Testing_Agency_logo.png",
+              logoAlt: "National Testing Agency (IIT JEE)",
               href: "/batches",
             },
             {
               title: "NEET",
               chips: ["Class 11", "Class 12", "Dropper"],
               semicircle: "bg-rose-100/90",
-              iconColor: "text-rose-600",
-              icon: ShieldCheck,
+              logoUrl: "https://upload.wikimedia.org/wikipedia/en/b/b0/National_Testing_Agency_logo.png",
+              logoAlt: "National Testing Agency (NEET)",
               href: "/batches",
             },
             {
               title: "UP Police & SI",
               chips: ["Constable", "UPSI", "Mock Tests"],
               semicircle: "bg-blue-100/90",
-              iconColor: "text-[#2563EB]",
-              icon: Award,
+              logoUrl: "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Logo_of_Uttar_Pradesh_Police.png/500px-Logo_of_Uttar_Pradesh_Police.png",
+              logoAlt: "Uttar Pradesh Police Official Emblem",
               href: "/batches",
             },
             {
               title: "SSC & Railway",
               chips: ["CGL", "CHSL", "RRB NTPC"],
               semicircle: "bg-amber-100/90",
-              iconColor: "text-amber-600",
-              icon: Trophy,
+              logoUrl: "https://upload.wikimedia.org/wikipedia/en/d/d5/Staff_Selection_Commission.webp",
+              logoAlt: "Staff Selection Commission Official Emblem",
               href: "/batches",
             },
             {
               title: "UPSC / UPPSC",
               chips: ["Prelims", "Mains", "CSAT"],
               semicircle: "bg-slate-200/80",
-              iconColor: "text-slate-700",
-              icon: BookOpen,
+              logoUrl: "https://upload.wikimedia.org/wikipedia/en/b/bf/Union_public_service_commission.jpg",
+              logoAlt: "Union Public Service Commission Official Emblem",
               href: "/batches",
             },
             {
               title: "Teaching & PET",
               chips: ["CTET", "UPTET", "UPSSSC PET"],
               semicircle: "bg-emerald-100/90",
-              iconColor: "text-emerald-600",
-              icon: Users,
+              logoUrl: "https://upload.wikimedia.org/wikipedia/en/thumb/9/95/CBSE_new_logo.svg/500px-CBSE_new_logo.svg.png",
+              logoAlt: "CBSE CTET Official Emblem",
               href: "/batches",
             },
           ].map((item) => {
-            const Icon = item.icon;
             return (
               <Link
                 key={item.title}
                 to={item.href as any}
                 className="group relative flex min-h-[178px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-[0_14px_30px_-14px_rgba(37,99,235,0.2)]"
               >
-                {/* Right-edge pastel semicircular backdrop (PW Signature!) */}
+                {/* Right-edge pastel semicircular backdrop with real official exam logo */}
                 <div
                   className={cn(
                     "pointer-events-none absolute -right-10 top-1/2 -translate-y-1/2 h-36 w-36 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105",
                     item.semicircle,
                   )}
                 >
-                  <Icon className={cn("h-12 w-12 -translate-x-3", item.iconColor)} />
+                  <div className="flex h-20 w-20 -translate-x-4 items-center justify-center rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/70">
+                    <img
+                      src={item.logoUrl}
+                      alt={item.logoAlt}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
                 </div>
 
                 <div className="relative z-10 pr-24">
