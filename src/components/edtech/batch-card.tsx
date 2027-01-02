@@ -53,7 +53,7 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
         batch._isLive
           ? "border-red-300 shadow-md ring-1 ring-red-200"
           : featured
-            ? "border-indigo-200/90 shadow-sm hover:shadow-xl hover:border-indigo-300"
+            ? "border-blue-200/90 shadow-sm hover:shadow-xl hover:border-blue-300"
             : "border-slate-200 shadow-sm hover:shadow-xl hover:border-slate-300",
       )}
     >
@@ -116,7 +116,7 @@ export function BatchCard({ batch, featured = false }: BatchCardProps) {
         </div>
 
         <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-600">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#2563EB]">
             {batch.exam_category}
           </span>
           <span className="text-xs font-medium text-slate-500 flex items-center gap-1">

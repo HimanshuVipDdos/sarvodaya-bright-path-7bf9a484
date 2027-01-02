@@ -88,44 +88,44 @@ function ResultsPage() {
   }, [allSelections, selectedCategory, search]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#16140F]">
+    <div className="min-h-screen bg-[#F5F8FF] text-slate-900">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-        {/* Vidyagram-Inspired Editorial Header */}
+        {/* Clean Bright Editorial Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E1DA] bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7A5600] mb-3">
-              <Trophy className="h-3.5 w-3.5 text-[#E8A500]" />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#2563EB] mb-3 shadow-xs">
+              <Trophy className="h-3.5 w-3.5 text-[#F59E0B]" />
               <span>Sarvodaya Hall of Fame</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#16140F]">
-              Success <em className="not-italic text-[#B07B00]">stories</em>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+              Success <em className="not-italic text-[#2563EB]">stories</em>
             </h1>
-            <p className="mt-1.5 max-w-xl text-sm text-[#5C574F]">
+            <p className="mt-1.5 max-w-xl text-sm text-slate-600">
               Students who turned consistent CBT practice and structured guidance into final selections across UP &amp; Central exams.
             </p>
           </div>
           <a
             href="mailto:info@sarvodayadhyeta.online?subject=My%20Selection%20at%20Sarvodaya%20Adhyeta"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#FFD400] px-5 py-2.5 text-sm font-extrabold text-[#16140F] shadow-sm transition-transform duration-150 hover:-translate-y-0.5 hover:bg-[#F2C900]"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-blue-700"
           >
             <Mail className="h-4 w-4" />
             + Share Your Result
           </a>
         </div>
 
-        {/* Dark Obsidian + Gold Stats Banner (Vidyagram Signature) */}
-        <div className="relative overflow-hidden rounded-[22px] bg-[#16140F] p-6 sm:p-8 text-[#F2F0EC] shadow-lg">
-          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-[#FFD400]/15 blur-3xl" />
+        {/* Clean Trust-Blue Stats Banner */}
+        <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#2563EB] via-blue-600 to-indigo-700 p-6 sm:p-8 text-white shadow-md">
+          <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-white/15 blur-3xl" />
           <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#F2C14E]">
+              <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
                 Verified Selections Tracked
               </div>
               <div className="mt-1 flex items-baseline gap-3">
-                <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#FFD400] tabular-nums">
+                <span className="text-4xl sm:text-5xl font-black tracking-tight text-white tabular-nums">
                   {allSelections.length}+
                 </span>
-                <span className="text-xs sm:text-sm text-[#9A958C]">
+                <span className="text-xs sm:text-sm text-blue-100">
                   across UP Police, SSC, Railways, UPSSSC &amp; Teaching
                 </span>
               </div>
@@ -141,14 +141,14 @@ function ResultsPage() {
                     onClick={() => setSelectedCategory(active ? "All" : cat)}
                     className={`flex flex-col items-center justify-center rounded-2xl border px-3.5 py-2 text-center transition-colors cursor-pointer ${
                       active
-                        ? "border-[#FFD400] bg-[#FFD400]/15 text-[#FFD400]"
-                        : "border-white/15 bg-white/[0.04] text-[#F2F0EC] hover:border-[#FFD400]/50"
+                        ? "border-amber-300 bg-white text-[#2563EB] shadow-sm"
+                        : "border-white/20 bg-white/10 text-white hover:bg-white/20"
                     }`}
                   >
                     <span className="text-base font-extrabold tabular-nums leading-none">
                       {categoryCounts[cat] ?? 0}
                     </span>
-                    <span className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#B8B2A7]">
+                    <span className={`mt-1 text-[10px] font-semibold uppercase tracking-wide ${active ? "text-slate-600" : "text-blue-100"}`}>
                       {cat}
                     </span>
                   </button>
@@ -160,31 +160,31 @@ function ResultsPage() {
 
         {/* Featured Topper Spotlight Card */}
         {spotlight && selectedCategory === "All" && !search.trim() && (
-          <div className="grid overflow-hidden rounded-[20px] border border-[#E4E1DA] bg-white shadow-sm md:grid-cols-[0.85fr_1.15fr]">
-            <div className="relative flex min-h-[260px] items-end justify-center overflow-hidden bg-[#1D1810] p-6 pb-0">
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#FFD400]/20 via-transparent to-transparent" />
+          <div className="grid overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-sm md:grid-cols-[0.85fr_1.15fr]">
+            <div className="relative flex min-h-[260px] items-end justify-center overflow-hidden bg-gradient-to-br from-blue-50 via-indigo-50 to-amber-50 p-6 pb-0">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-blue-600/10 via-transparent to-transparent" />
               <img
                 src={spotlight.photo_url!}
                 alt={spotlight.student_name}
                 decoding="async"
                 onError={() => setBrokenPhotos((prev) => new Set(prev).add(spotlight.id))}
-                className="relative h-64 w-56 rounded-t-2xl object-cover object-top shadow-2xl ring-2 ring-[#FFD400]/40"
+                className="relative h-64 w-56 rounded-t-2xl object-cover object-top shadow-lg ring-2 ring-white"
               />
             </div>
             <div className="flex flex-col justify-center gap-3 p-6 sm:p-8">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-[#FFD400] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#16140F]">
-                <BadgeCheck className="h-3.5 w-3.5" /> Featured Selection
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-amber-100 border border-amber-200 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-800">
+                <BadgeCheck className="h-3.5 w-3.5 text-amber-600" /> Featured Selection
               </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#16140F]">
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
                 {spotlight.student_name}
               </h2>
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-extrabold text-[#B07B00]">{compactRank(spotlight.rank_or_marks)}</span>
-                <span className="text-[#9A958C]">•</span>
-                <span className="font-semibold text-[#5C574F]">{spotlight.exam_name}</span>
+                <span className="font-extrabold text-[#2563EB]">{compactRank(spotlight.rank_or_marks)}</span>
+                <span className="text-slate-300">•</span>
+                <span className="font-semibold text-slate-600">{spotlight.exam_name}</span>
               </div>
               {spotlight.testimonial && (
-                <blockquote className="mt-1 border-l-[3px] border-[#FFD400] pl-4 text-sm leading-relaxed text-[#3E3A34] italic">
+                <blockquote className="mt-1 border-l-[3px] border-[#2563EB] pl-4 text-sm leading-relaxed text-slate-600 italic">
                   &ldquo;{spotlight.testimonial}&rdquo;
                 </blockquote>
               )}
@@ -204,8 +204,8 @@ function ResultsPage() {
                   onClick={() => setSelectedCategory(cat)}
                   className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#16140F] text-[#FFD400] shadow-xs"
-                      : "border border-[#E4E1DA] bg-white text-[#5C574F] hover:border-[#B07B00]/50 hover:text-[#16140F]"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-[#2563EB]"
                   }`}
                 >
                   {cat}
@@ -215,18 +215,18 @@ function ResultsPage() {
           </div>
 
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9A958C]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, exam, rank..."
-              className="h-10 w-full rounded-xl border border-[#E4E1DA] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#B07B00]"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100"
             />
           </div>
         </div>
 
-        <div className="text-xs font-semibold text-[#7A746A]">
+        <div className="text-xs font-semibold text-slate-500">
           Showing {Math.min(visibleCount, filtered.length)} of {filtered.length} selections ({allSelections.length}+ total)
         </div>
 
@@ -241,7 +241,7 @@ function ResultsPage() {
                   key={r.id}
                   className="group flex flex-col transition-transform duration-150 will-change-transform hover:-translate-y-0.5"
                 >
-                  <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] bg-[#1D1810] shadow-xs">
+                  <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[14px] bg-slate-100 border border-slate-200 shadow-xs">
                     <img
                       src={r.photo_url!}
                       alt={r.student_name}
@@ -250,15 +250,15 @@ function ResultsPage() {
                       onError={() => setBrokenPhotos((prev) => new Set(prev).add(r.id))}
                       className="h-full w-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]"
                     />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                    <span className="absolute bottom-2.5 left-2.5 max-w-[85%] truncate rounded-md bg-[#FFD400] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-[#16140F] shadow-sm">
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-slate-900/75 via-slate-900/20 to-transparent" />
+                    <span className="absolute bottom-2.5 left-2.5 max-w-[85%] truncate rounded-md bg-[#F59E0B] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-slate-950 shadow-sm">
                       {rankText}
                     </span>
                   </div>
-                  <h3 className="mt-2.5 text-sm font-bold leading-snug text-[#16140F] line-clamp-1">
+                  <h3 className="mt-2.5 text-sm font-bold leading-snug text-slate-900 line-clamp-1">
                     {r.student_name}
                   </h3>
-                  <div className="text-[11px] font-semibold text-[#B07B00] line-clamp-1">
+                  <div className="text-[11px] font-semibold text-[#2563EB] line-clamp-1">
                     {r.exam_name}
                   </div>
                 </div>
@@ -275,24 +275,24 @@ function ResultsPage() {
             return (
               <div
                 key={r.id}
-                className="flex h-full flex-col rounded-[14px] border border-[#E4E1DA] bg-white p-4 shadow-[0_1px_4px_rgba(22,20,15,0.04)] transition-transform duration-150 hover:-translate-y-0.5"
+                className="flex h-full flex-col rounded-[14px] border border-slate-200 bg-white p-4 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#16140F] text-sm font-extrabold text-[#FFD400]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 border border-blue-100 text-sm font-extrabold text-[#2563EB]">
                     {initials}
                   </div>
-                  <span className="max-w-[65%] truncate rounded-md bg-[#FFD400]/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#7A5600]">
+                  <span className="max-w-[65%] truncate rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-800">
                     {rankText}
                   </span>
                 </div>
-                <h3 className="mt-3 text-sm font-bold leading-snug text-[#16140F] line-clamp-1">
+                <h3 className="mt-3 text-sm font-bold leading-snug text-slate-900 line-clamp-1">
                   {r.student_name}
                 </h3>
-                <div className="mt-0.5 text-[11px] font-semibold text-[#B07B00] line-clamp-1">
+                <div className="mt-0.5 text-[11px] font-semibold text-[#2563EB] line-clamp-1">
                   {r.exam_name}
                 </div>
                 {r.testimonial && (
-                  <p className="mt-2.5 border-t border-[#F0EDE6] pt-2 text-[11px] leading-relaxed text-[#5C574F] line-clamp-3">
+                  <p className="mt-2.5 border-t border-slate-100 pt-2 text-[11px] leading-relaxed text-slate-500 line-clamp-3">
                     &ldquo;{r.testimonial}&rdquo;
                   </p>
                 )}
@@ -306,7 +306,7 @@ function ResultsPage() {
             <button
               type="button"
               onClick={() => setVisibleCount((v) => v + 60)}
-              className="rounded-xl bg-[#16140F] px-7 py-3 text-sm font-bold text-[#FFD400] shadow-sm transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer"
+              className="rounded-xl bg-[#2563EB] px-7 py-3 text-sm font-bold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-blue-700 cursor-pointer"
             >
               Load More Selections ({filtered.length - visibleCount} remaining)
             </button>

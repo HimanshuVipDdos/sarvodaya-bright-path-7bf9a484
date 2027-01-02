@@ -372,6 +372,55 @@ function renderKatexToSpan(tex: string, displayMode: boolean, key: string) {
   }
 }
 
+function SafeDiagramImage({
+  src,
+  alt,
+  className,
+  watermarked = false,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  watermarked?: boolean;
+}) {
+  const [failed, setFailed] = React.useState(false);
+
+  if (failed) {
+    return (
+      <span className="my-1.5 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
+        <span>Diagram unavailable</span>
+      </span>
+    );
+  }
+
+  if (watermarked) {
+    return (
+      <span className="relative my-1.5 inline-block overflow-hidden rounded-lg shadow-sm bg-white">
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className={className}
+        />
+        <span className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[11px] font-bold tracking-[0.22em] uppercase text-slate-600/20">
+          © Sarvodaya Adhyeta
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
+
 export function MathText({
   text,
   className,
@@ -385,7 +434,7 @@ export function MathText({
 
   if (isPureImageUrl(text)) {
     return (
-      <img
+      <SafeDiagramImage
         src={text.trim()}
         alt="content"
         className="max-w-full max-h-[320px] object-contain rounded-lg shadow-sm"
@@ -411,7 +460,7 @@ export function MathText({
           const imgUrl = imgMatch[2].trim();
           if (!isSafeHttpUrl(imgUrl)) return null;
           return (
-            <img
+            <SafeDiagramImage
               key={`img-${segIdx}`}
               src={imgUrl}
               alt={imgMatch[1] || "Question image"}
@@ -424,20 +473,16 @@ export function MathText({
         if (diagMatch) {
           const diagUrl = diagMatch[1].trim();
           return (
-            <span key={`diag-${segIdx}`} className="relative my-1.5 inline-block overflow-hidden rounded-lg shadow-sm bg-white">
-              <img
-                src={diagUrl}
-                alt="Diagram"
-                loading="lazy"
-                className={cn(
-                  "max-w-full object-contain block",
-                  inline ? "max-h-48" : "max-h-[300px]",
-                )}
-              />
-              <span className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[11px] font-bold tracking-[0.22em] uppercase text-slate-600/20">
-                © Sarvodaya Adhyeta
-              </span>
-            </span>
+            <SafeDiagramImage
+              key={`diag-${segIdx}`}
+              src={diagUrl}
+              alt="Diagram"
+              watermarked
+              className={cn(
+                "max-w-full object-contain block",
+                inline ? "max-h-48" : "max-h-[300px]",
+              )}
+            />
           );
         }
 

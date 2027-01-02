@@ -51,7 +51,7 @@ export function TopperCard({ topper }: TopperCardProps) {
         "group relative flex h-full flex-col items-center rounded-2xl border border-t-[3px] bg-white px-5 pt-6 pb-5 text-center shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition-transform duration-150 will-change-transform hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-12px_rgba(15,23,42,0.16)]",
         isTopRank
           ? "border-amber-200 border-t-amber-500 bg-gradient-to-b from-amber-50/50 via-white to-white"
-          : "border-slate-200/90 border-t-indigo-600",
+          : "border-slate-200/90 border-t-[#2563EB]",
       )}
     >
       {/* Crisp Prestige Portrait Ring + Verified Badge */}
@@ -61,7 +61,7 @@ export function TopperCard({ topper }: TopperCardProps) {
             "h-24 w-24 rounded-full p-[3px] shadow-xs",
             isTopRank
               ? "bg-gradient-to-br from-amber-400 via-yellow-500 to-orange-500"
-              : "bg-gradient-to-br from-indigo-600 via-violet-500 to-amber-400",
+              : "bg-gradient-to-br from-[#2563EB] via-blue-500 to-amber-400",
           )}
         >
           <div className="h-full w-full overflow-hidden rounded-full bg-white p-[2px]">
@@ -95,7 +95,7 @@ export function TopperCard({ topper }: TopperCardProps) {
           "mb-2.5 inline-flex max-w-full items-center gap-1 rounded-full border px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-wide whitespace-nowrap",
           isTopRank
             ? "border-amber-300 bg-amber-100/90 text-amber-900"
-            : "border-indigo-200 bg-indigo-50/90 text-indigo-800",
+            : "border-blue-200 bg-blue-50/90 text-[#2563EB]",
         )}
       >
         <Trophy className="h-3 w-3 shrink-0 text-amber-600" />

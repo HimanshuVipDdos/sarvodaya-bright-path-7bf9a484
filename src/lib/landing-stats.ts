@@ -188,6 +188,13 @@ export function formatStatDisplayValue(
 
   if (card.mode === "actual" && card.db_metric) {
     const raw = actualCounts?.[card.db_metric] ?? 0;
+    if (raw <= 0) {
+      const fallback = card.custom_value || card.title;
+      if (fallback && fallback !== "0") {
+        return `${prefix}${fallback}${suffix}`.trim();
+      }
+      return card.title || "—";
+    }
     const formatted = Intl.NumberFormat("en-IN").format(raw);
     return `${prefix}${formatted}${suffix}`.trim();
   }
