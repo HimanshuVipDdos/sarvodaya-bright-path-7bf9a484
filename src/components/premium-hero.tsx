@@ -12,6 +12,9 @@ import { Button } from "@/components/ui/button";
 export function PremiumHero({ pageConfig }: { pageConfig: any }) {
   const headlinePrefix = pageConfig?.hero_headline_line1 || "Bharat's";
   const headlineHighlight = pageConfig?.hero_headline_highlight || "Trusted & Affordable";
+  const isDefaultPwHeadline =
+    headlinePrefix.trim().toLowerCase() === "bharat's" &&
+    headlineHighlight.trim().toLowerCase().includes("trusted");
   const subtitle =
     pageConfig?.hero_subtitle ||
     "Unlock your potential with Sarvodaya Adhyeta — live interactive classes, NTA-pattern CBT mocks & curated notes built for real selections.";
@@ -21,10 +24,26 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
   const secondaryBtnLink = pageConfig?.hero_secondary_btn_link || "/mock-tests";
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-[#F8FAFF] via-[#F2F5FF] to-[#EEF2FF] text-slate-900 pt-10 pb-20 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28">
-      {/* Soft ambient blobs matching PW light editorial gradient */}
-      <div className="pointer-events-none absolute -top-28 -left-24 h-[380px] w-[380px] rounded-full bg-blue-300/20 blur-[100px]" />
-      <div className="pointer-events-none absolute -bottom-24 right-0 h-[360px] w-[360px] rounded-full bg-indigo-300/20 blur-[100px]" />
+    <section className="sa-hero-texture relative overflow-hidden text-slate-900 pt-10 pb-20 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28 antialiased">
+      {/* Ultra-crisp subtle SVG grain layer (zero pixelation or color banding at any DPI) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.03]"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+          backgroundRepeat: "repeat",
+        }}
+      />
+      {/* Crisp multi-stop radial ambient sheen (no blurry banding) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(60% 55% at 15% 15%, rgba(37,99,235,0.08) 0%, rgba(37,99,235,0) 70%), radial-gradient(50% 50% at 85% 80%, rgba(245,158,11,0.07) 0%, rgba(245,158,11,0) 70%)",
+        }}
+      />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-12 items-center gap-10 lg:gap-8">
@@ -34,13 +53,16 @@ export function PremiumHero({ pageConfig }: { pageConfig: any }) {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="font-display text-4xl sm:text-[2.85rem] lg:text-[3.35rem] font-extrabold text-[#111827] leading-[1.14] tracking-tight"
+              style={{ textRendering: "optimizeLegibility" }}
+              className="font-display text-4xl sm:text-[3rem] lg:text-[3.55rem] font-extrabold text-[#0F172A] leading-[1.12] tracking-[-0.025em]"
             >
-              <span>{headlinePrefix} </span>
-              <span className="text-[#2563EB] block sm:inline">
+              <span className="block sm:inline">{headlinePrefix} </span>
+              <span className="sa-gold-shimmer inline-block pb-1">
                 {headlineHighlight}
               </span>
-              <span className="block mt-0.5">Educational Platform</span>
+              {isDefaultPwHeadline && (
+                <span className="block mt-0.5">Educational Platform</span>
+              )}
             </motion.h1>
 
             <motion.p
